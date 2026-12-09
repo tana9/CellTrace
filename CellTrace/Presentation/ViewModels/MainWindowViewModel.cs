@@ -28,17 +28,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     private string? queuedPath;
     private bool closed;
 
-    /// <param name="watchFile">Starts watching a workbook file; the callback may run on any thread and is marshalled by the caller.</param>
+    /// <param name="fileWatcher">Reports saves of the shown workbook; it must report on the UI thread.</param>
     /// <param name="dialogs">Asks the user for files and report options; without it the dialog commands do nothing.</param>
     public MainWindowViewModel(OpenWorkbook openWorkbook, ExportWorkbookReport exportReport,
-        IRecentWorkbooks recent, Func<string, Action, IDisposable> watchFile, IErrorLog log,
+        IRecentWorkbooks recent, IWorkbookFileWatcher fileWatcher, IErrorLog log,
         IWorkbookDialogs? dialogs = null)
     {
         this.openWorkbook = openWorkbook;
         this.exportReport = exportReport;
         this.recent = recent;
         this.log = log;
-        changes = new WorkbookChangeTracker(watchFile, NotifyWorkbookFileChanged);
+        changes = new WorkbookChangeTracker(fileWatcher.Watch, NotifyWorkbookFileChanged);
         this.dialogs = dialogs;
         RecentWorkbooks = this.recent.Load();
         Status = "初期化中…";

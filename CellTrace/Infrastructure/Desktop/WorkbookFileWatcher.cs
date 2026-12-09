@@ -6,8 +6,6 @@ namespace CellTrace.Infrastructure.Desktop;
 /// <summary>Reports when the open workbook file is saved again, so the user can reload it.</summary>
 internal sealed class WorkbookFileWatcher : IWorkbookFileWatcher
 {
-    public static WorkbookFileWatcher Default { get; } = new();
-
     /// <summary>
     /// Calls <paramref name="changed"/> (on a background thread) when the file is written or replaced.
     /// Returns a no-op handle when the folder cannot be watched, such as on some network shares.

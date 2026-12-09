@@ -14,8 +14,6 @@ internal sealed class ErrorLog(string path) : IErrorLog
     internal const long MaximumBytes = 1_000_000;
     private static readonly Lock Gate = new();
 
-    public static ErrorLog Default { get; } = new(AppDataFolder.File(System.IO.Path.Combine("logs", "celltrace.log")));
-
     public string Path { get; } = path;
 
     public void Write(string context, Exception error)

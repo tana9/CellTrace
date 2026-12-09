@@ -1,77 +1,95 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
-using CellTrace.Application.Workbooks;
+using CellTrace.Application.Desktop;
 using CellTrace.Infrastructure.Desktop;
-using CellTrace.Infrastructure.Excel;
-using CellTrace.Infrastructure.Reports;
 using CellTrace.Presentation;
+using CellTrace.Presentation.ViewModels;
+using CellTrace.Presentation.Views;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CellTrace;
 
 public partial class App : System.Windows.Application
 {
-    private SingleInstance? instance;
+    private ServiceProvider? services;
+    private IErrorLog? log;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        services = CompositionRoot.Build(Resources, Dispatcher);
+        var errorLog = services.GetRequiredService<IErrorLog>();
+        log = errorLog;
         DispatcherUnhandledException += ShowUnexpectedError;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
             if (args.ExceptionObject is Exception error)
-                ErrorLog.Default.Write("終了を伴うエラー", error);
+                errorLog.Write("終了を伴うエラー", error);
         };
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
-            ErrorLog.Default.Write("バックグラウンド処理のエラー", args.Exception);
+            errorLog.Write("バックグラウンド処理のエラー", args.Exception);
             args.SetObserved();
         };
 
         // "Open with" and file associations pass the workbook path as the first argument.
         // Resolve it here: a running window has a different current folder.
         var startupPath = e.Args.FirstOrDefault(arg => !arg.StartsWith('-')) is { } arg ? Path.GetFullPath(arg) : null;
-        instance = SingleInstance.Start();
+        var instance = services.GetRequiredService<SingleInstance>();
         if (!instance.IsPrimary && instance.TrySendToPrimary(startupPath ?? ""))
         {
             Shutdown();
             return;
         }
 
-        var openWorkbook = new OpenWorkbook(new ClosedXmlWorkbookReader());
-        var review = new ReviewWorkbook(new LocalFormulaReview());
-        var exportReport = new ExportWorkbookReport(new HtmlWorkbookReportWriter(), review);
-        var services = new DesktopServices(RecentWorkbooks.Default, ErrorLog.Default, WorkbookFileWatcher.Default,
-            WindowPlacementFile.Default);
-        var (window, state) = MainWindowComposition.Create(this, openWorkbook, exportReport, review, services);
+        var window = services.GetRequiredService<MainWindow>();
+        var state = services.GetRequiredService<MainWindowViewModel>();
         MainWindow = window;
         // A workbook passed on the command line ("Open with", file association, drop onto the EXE)
         // waits in the view model until the viewer is ready.
         if (startupPath is not null)
             _ = state.OpenAsync(startupPath);
         if (instance.IsPrimary)
-            instance.Listen(path => Dispatcher.InvokeAsync(() => MainWindowComposition.ReceiveFromOtherLaunch(window, state, path)));
+            instance.Listen(path => Dispatcher.InvokeAsync(() => ReceiveFromOtherLaunch(window, state, path)));
         window.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
-        instance?.Dispose();
+        // Disposing the container also stops the single-instance listener.
+        services?.Dispose();
         base.OnExit(e);
+    }
+
+    /// <summary>Handles a later launch: brings the window forward and opens its workbook, if any.</summary>
+    private static void ReceiveFromOtherLaunch(Window window, MainWindowViewModel state, string path)
+    {
+        if (!window.IsVisible)
+            return;
+
+        if (window.WindowState == WindowState.Minimized)
+            window.WindowState = WindowState.Normal;
+        window.Activate();
+        // Windows may refuse to move a background app to the front; a brief Topmost makes it visible anyway.
+        window.Topmost = true;
+        window.Topmost = false;
+        if (path.Length > 0)
+            _ = state.OpenAsync(path);
     }
 
     // The viewer never writes to the workbook, so keeping the window open after a UI failure is safe.
     private void ShowUnexpectedError(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;
-        ErrorLog.Default.Write("画面操作", e.Exception);
+        log?.Write("画面操作", e.Exception);
         var message = "予期しないエラーが発生しました。\n" + e.Exception.Message
-            + "\n\n原因調査用に記録しました: " + ErrorLog.Default.Path
+            + "\n\n原因調査用に記録しました: " + log?.Path
             + "\n記録の場所を開きますか？";
         var answer = MainWindow is { IsLoaded: true } owner
             ? MessageBox.Show(owner, message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No)
             : MessageBox.Show(message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No);
-        if (answer == MessageBoxResult.Yes)
-            FileExplorer.Reveal(ErrorLog.Default.Path);
+        if (answer == MessageBoxResult.Yes && log is not null)
+            FileExplorer.Reveal(log.Path);
     }
 }

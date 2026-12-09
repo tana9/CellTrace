@@ -9,8 +9,6 @@ internal sealed class RecentWorkbooks(string path) : IRecentWorkbooks
 {
     public const int Capacity = 10;
 
-    public static RecentWorkbooks Default { get; } = new(AppDataFolder.File("recent.json"));
-
     public IReadOnlyList<string> Load()
     {
         try

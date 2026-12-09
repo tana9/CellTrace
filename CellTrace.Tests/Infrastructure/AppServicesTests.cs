@@ -147,7 +147,7 @@ public sealed class AppServicesTests
             var path = Path.Combine(directory.FullName, "book.xlsx");
             File.WriteAllText(path, "a");
             using var changed = new ManualResetEventSlim();
-            using (WorkbookFileWatcher.Default.Watch(path, changed.Set))
+            using (new WorkbookFileWatcher().Watch(path, changed.Set))
             {
                 File.WriteAllText(Path.Combine(directory.FullName, "other.xlsx"), "b");
                 Assert.That(changed.Wait(300), Is.False);
@@ -159,7 +159,7 @@ public sealed class AppServicesTests
             }
 
             // A folder that cannot be watched gives a harmless handle.
-            WorkbookFileWatcher.Default.Watch(Path.Combine(directory.FullName, "missing", "book.xlsx"), () => { }).Dispose();
+            new WorkbookFileWatcher().Watch(Path.Combine(directory.FullName, "missing", "book.xlsx"), () => { }).Dispose();
         }
         finally
         {

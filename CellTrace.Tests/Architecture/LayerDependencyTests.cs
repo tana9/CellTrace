@@ -70,6 +70,11 @@ public sealed class LayerDependencyTests
             return true; // App is the composition root, not a dependency of a layer.
         }
 
+        if (InNamespace(targetNamespace, "Microsoft.Extensions.DependencyInjection"))
+        {
+            return true; // Only the composition root uses the container; layers get dependencies through constructors.
+        }
+
         if (source is "Domain" or "Application")
         {
             return OutsideLayers.Any(prefix => InNamespace(targetNamespace, prefix));

@@ -439,13 +439,19 @@ public sealed class MainWindowViewModelTests : IDisposable
         new(new OpenWorkbook(reader ?? new FakeReader()),
             new ExportWorkbookReport(writer ?? new FakeWriter(), new ReviewWorkbook(new NoReview())),
             recent ?? new RecentWorkbooks(Path.Combine(data.FullName, "recent-" + Guid.NewGuid() + ".json")),
-            (path, changed) =>
-            {
-                watched.Add((path, changed));
-                return new Disposable(() => watchersDisposed++);
-            },
+            new FakeWatcher(this),
             log ?? new ErrorLog(Path.Combine(data.FullName, "unused.log")),
             dialogs);
+
+    /// <summary>Records each watch; the test calls the change callbacks itself, as if on the UI thread.</summary>
+    private sealed class FakeWatcher(MainWindowViewModelTests test) : IWorkbookFileWatcher
+    {
+        public IDisposable Watch(string path, Action changed)
+        {
+            test.watched.Add((path, changed));
+            return new Disposable(() => test.watchersDisposed++);
+        }
+    }
 
     private sealed class FakeDialogs : IWorkbookDialogs
     {

@@ -7,8 +7,6 @@ namespace CellTrace.Infrastructure.Desktop;
 /// <summary>Keeps the main window's bounds in a JSON file in the user's local app data.</summary>
 internal sealed class WindowPlacementFile(string path) : IWindowPlacementStore
 {
-    public static WindowPlacementFile Default { get; } = new(AppDataFolder.File("window.json"));
-
     public WindowPlacement? Load()
     {
         try

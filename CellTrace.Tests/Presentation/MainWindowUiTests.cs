@@ -8,11 +8,9 @@ using CellTrace.Application.Desktop;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Infrastructure.Desktop;
-using CellTrace.Infrastructure.Excel;
-using CellTrace.Infrastructure.Reports;
-using CellTrace.Presentation;
 using CellTrace.Presentation.ViewModels;
 using CellTrace.Presentation.Views;
+using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
 namespace CellTrace.Tests.Presentation;
@@ -107,14 +105,17 @@ public sealed class MainWindowUiTests
             recent.Add(Path.Combine(data.FullName, "古い.xlsx"));
             recent.Add(Path.Combine(data.FullName, "月次", "_売上.xlsx"));
             var placement = new RecordingPlacement(new WindowPlacement(120, 90, 1000, 700, false));
-            var review = new ReviewWorkbook(new LocalFormulaReview());
-            var services = new DesktopServices(recent, new ErrorLog(Path.Combine(data.FullName, "error.log")),
-                WorkbookFileWatcher.Default, placement);
             // Closing a test window must not shut down the dispatcher the next UI test runs on.
             var app = System.Windows.Application.Current
                 ?? new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            var (window, state) = MainWindowComposition.Create(app, new OpenWorkbook(new ClosedXmlWorkbookReader()),
-                new ExportWorkbookReport(new HtmlWorkbookReportWriter(), review), review, services);
+            using var services = CompositionRoot.Build(app.Resources, app.Dispatcher, replace =>
+            {
+                replace.AddSingleton<IRecentWorkbooks>(recent);
+                replace.AddSingleton<IErrorLog>(new ErrorLog(Path.Combine(data.FullName, "error.log")));
+                replace.AddSingleton<IWindowPlacementStore>(placement);
+            });
+            var window = services.GetRequiredService<MainWindow>();
+            var state = services.GetRequiredService<MainWindowViewModel>();
             window.ShowActivated = false;
             window.ShowInTaskbar = false;
             window.Opacity = 0;
