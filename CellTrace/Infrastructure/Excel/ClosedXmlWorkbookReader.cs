@@ -14,20 +14,10 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         Read(() => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete),
             Path.GetFileName(path), cancellationToken);
 
-    // An encrypted workbook and a legacy .xls are both OLE compound files, not the ZIP package .xlsx/.xlsm use.
-    private static ReadOnlySpan<byte> CompoundFileSignature => [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
-
     public WorkbookSnapshot Read(Func<Stream> openStream, string fileName, CancellationToken cancellationToken = default)
     {
         // Read the file once so cells and annotations come from the same saved version.
-        byte[] content;
-        using (var source = openStream())
-            content = ReadWithinLimit(source, cancellationToken);
-
-        if (content.AsSpan().StartsWith(CompoundFileSignature))
-            throw new WorkbookNotSupportedException(
-                "パスワードで保護されたブック、または旧形式（.xls）のファイルは開けません。Excelで保護を解除して .xlsx として保存してから開いてください。");
-
+        var content = WorkbookFileContent.Read(openStream, cancellationToken);
         try
         {
             return ReadPackage(content, fileName, cancellationToken);
@@ -59,25 +49,6 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         var sheets = workbook.Worksheets.Select(sheet =>
             ReadSheet(sheet, analyzer, formatter, annotations[sheet.Name], tables[sheet.Name], cancellationToken)).ToArray();
         return new WorkbookSnapshot(fileName, sheets, names);
-    }
-
-    // The whole file is held in memory, so refuse oversized input before and while copying it.
-    private static byte[] ReadWithinLimit(Stream source, CancellationToken cancellationToken)
-    {
-        if (source.CanSeek && source.Length > WorkbookLimits.MaximumFileBytes)
-            throw WorkbookLimits.FileTooLarge();
-
-        using var buffer = new MemoryStream();
-        var chunk = new byte[81_920];
-        int read;
-        while ((read = source.Read(chunk)) > 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (buffer.Length + read > WorkbookLimits.MaximumFileBytes)
-                throw WorkbookLimits.FileTooLarge();
-            buffer.Write(chunk, 0, read);
-        }
-        return buffer.ToArray();
     }
 
     private static SheetSnapshot ReadSheet(IXLWorksheet sheet, FormulaReferenceAnalyzer analyzer,

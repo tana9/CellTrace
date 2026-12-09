@@ -2,8 +2,9 @@ using ClosedXML.Excel;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 
-namespace CellTrace.Infrastructure.Excel;
+namespace CellTrace.Tests.Infrastructure;
 
+/// <summary>Builds CellTrace/samples/SalesSample.xlsx, the sample bundled with the app (see <see cref="SalesSampleTests"/>).</summary>
 internal static class SalesSample
 {
     public static void Create(string path)

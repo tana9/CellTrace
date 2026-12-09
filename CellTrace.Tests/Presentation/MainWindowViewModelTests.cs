@@ -11,8 +11,8 @@ namespace CellTrace.Tests.Presentation;
 public sealed class MainWindowViewModelTests : IDisposable
 {
     private readonly DirectoryInfo _data = Directory.CreateTempSubdirectory("CellTrace-vm-");
-    private readonly List<(string Path, Action Changed)> _watched = [];
-    private int _watchersDisposed;
+    private readonly RecordingFileWatcher _watcher = new();
+    private readonly List<string> _revealed = [];
 
     public void Dispose() => _data.Delete(recursive: true);
 
@@ -161,6 +161,8 @@ public sealed class MainWindowViewModelTests : IDisposable
         Assert.That(File.ReadAllText(log.Path), Does.Contain("parser bug"));
         // The banner offers the log only when something was written to it.
         Assert.That(state.LoadError!.IsLogged, Is.True);
+        state.OpenErrorLogCommand.Execute(null);
+        Assert.That(_revealed, Is.EqualTo([log.Path]));
     }
 
     [Test]
@@ -196,15 +198,15 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.OpenAsync(first);
         await state.OpenAsync(second);
         await state.OpenSampleAsync();
-        Assert.That(state.RecentWorkbooks, Is.EqualTo([second, first]));
+        Assert.That(state.Recent.Paths, Is.EqualTo([second, first]));
         Assert.That(recent.Load(), Is.EqualTo([second, first]));
 
         reader.Failure = new FileNotFoundException();
         await state.OpenAsync(first);
-        Assert.That(state.RecentWorkbooks, Is.EqualTo([second]));
+        Assert.That(state.Recent.Paths, Is.EqualTo([second]));
 
-        state.ClearRecentWorkbooks();
-        Assert.That(state.RecentWorkbooks, Is.Empty);
+        state.Recent.Clear();
+        Assert.That(state.Recent.Paths, Is.Empty);
         Assert.That(recent.Load(), Is.Empty);
     }
 
@@ -217,10 +219,10 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.AttachViewAsync(view);
         var path = Workbook("売上.xlsx");
         await state.OpenAsync(path);
-        Assert.That(Enumerable.Single(_watched).Path, Is.EqualTo(path));
+        Assert.That(Enumerable.Single(_watcher.Watched).Path, Is.EqualTo(path));
         Assert.That(state.IsWorkbookOutdated, Is.False);
 
-        _watched[0].Changed();
+        _watcher.Watched[0].Changed();
         Assert.That(state.IsWorkbookOutdated, Is.True);
         Assert.That(state.ReloadCommand.CanExecute(null), Is.True);
         await state.ReloadCommand.ExecuteAsync(null);
@@ -230,12 +232,12 @@ public sealed class MainWindowViewModelTests : IDisposable
         // Reading the same file again keeps the user's place; a different file starts at its first sheet.
         Assert.That(view.KeptPosition, Is.EqualTo([false, true]));
         Assert.That(state.IsWorkbookOutdated, Is.False);
-        Assert.That(_watchersDisposed, Is.EqualTo(1)); // the first watcher was replaced
+        Assert.That(_watcher.Stopped.Count, Is.EqualTo(1)); // the first watcher was replaced
 
         // The bundled sample has no file to watch or reload.
         await state.OpenSampleAsync();
         Assert.That(view.KeptPosition[^1], Is.False);
-        Assert.That(_watchersDisposed, Is.EqualTo(2));
+        Assert.That(_watcher.Stopped.Count, Is.EqualTo(2));
         Assert.That(state.CanReload, Is.False);
         state.NotifyWorkbookFileChanged();
         Assert.That(state.IsWorkbookOutdated, Is.False);
@@ -250,7 +252,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         var path = Workbook("売上.xlsx");
 
         var opening = state.OpenAsync(path);
-        var candidate = Enumerable.Single(_watched);
+        var candidate = Enumerable.Single(_watcher.Watched);
         Assert.That(candidate.Path, Is.EqualTo(path));
         candidate.Changed();
         Assert.That(state.IsWorkbookOutdated, Is.False);
@@ -270,15 +272,15 @@ public sealed class MainWindowViewModelTests : IDisposable
 
         view.Block = true;
         var opening = state.OpenAsync(Workbook("後.xlsx"));
-        var abandoned = _watched[1];
+        var abandoned = _watcher.Watched[1];
         state.CancelLoadingCommand.Execute(null);
         await opening;
 
         abandoned.Changed();
         Assert.That(state.IsWorkbookOutdated, Is.False);
-        Assert.That(_watchersDisposed, Is.EqualTo(1));
+        Assert.That(_watcher.Stopped.Count, Is.EqualTo(1));
 
-        _watched[0].Changed();
+        _watcher.Watched[0].Changed();
         Assert.That(state.IsWorkbookOutdated, Is.True);
     }
 
@@ -292,17 +294,17 @@ public sealed class MainWindowViewModelTests : IDisposable
 
         view.Block = true;
         var reloading = state.ReloadCommand.ExecuteAsync(null);
-        _watched[1].Changed();
+        _watcher.Watched[1].Changed();
         view.Release();
         await reloading;
         Assert.That(state.IsWorkbookOutdated, Is.True);
 
         await state.OpenAsync(Workbook("後.xlsx"));
         Assert.That(state.IsWorkbookOutdated, Is.False);
-        _watched[0].Changed();
-        _watched[1].Changed();
+        _watcher.Watched[0].Changed();
+        _watcher.Watched[1].Changed();
         Assert.That(state.IsWorkbookOutdated, Is.False);
-        _watched[2].Changed();
+        _watcher.Watched[2].Changed();
         Assert.That(state.IsWorkbookOutdated, Is.True);
     }
 
@@ -394,7 +396,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.OpenAsync(path);
         await state.OpenSampleCommand.ExecuteAsync(null);
 
-        var entry = Enumerable.Single(state.RecentWorkbookEntries);
+        var entry = Enumerable.Single(state.Recent.Entries);
         Assert.That(entry.FileName, Is.EqualTo("一.xlsx"));
         Assert.That(entry.Folder, Is.EqualTo(_data.Name));
         Assert.That(new RecentWorkbookEntry(@"C:\一.xlsx").Folder, Is.EqualTo(@"C:\"));
@@ -402,8 +404,8 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.OpenRecentCommand.ExecuteAsync(entry.Path);
         Assert.That(state.WorkbookPath, Is.EqualTo(path));
 
-        state.ClearRecentWorkbooksCommand.Execute(null);
-        Assert.That(state.RecentWorkbookEntries, Is.Empty);
+        state.Recent.ClearCommand.Execute(null);
+        Assert.That(state.Recent.Entries, Is.Empty);
     }
 
     [Test]
@@ -439,18 +441,15 @@ public sealed class MainWindowViewModelTests : IDisposable
         new(new OpenWorkbook(reader ?? new FakeReader()),
             new ExportWorkbookReport(writer ?? new FakeWriter(), new ReviewWorkbook(new NoReview())),
             recent ?? new RecentWorkbooks(Path.Combine(_data.FullName, "recent-" + Guid.NewGuid() + ".json")),
-            new FakeWatcher(this),
+            _watcher,
             log ?? new ErrorLog(Path.Combine(_data.FullName, "unused.log")),
+            new FakeExplorer(_revealed),
+            new EmbeddedSampleWorkbook(),
             dialogs);
 
-    /// <summary>Records each watch; the test calls the change callbacks itself, as if on the UI thread.</summary>
-    private sealed class FakeWatcher(MainWindowViewModelTests test) : IWorkbookFileWatcher
+    private sealed class FakeExplorer(List<string> revealed) : IFileExplorer
     {
-        public IDisposable Watch(string path, Action changed)
-        {
-            test._watched.Add((path, changed));
-            return new Disposable(() => test._watchersDisposed++);
-        }
+        public void Reveal(string path) => revealed.Add(path);
     }
 
     private sealed class FakeDialogs : IWorkbookDialogs
@@ -553,10 +552,5 @@ public sealed class MainWindowViewModelTests : IDisposable
     private sealed class NoReview : IFormulaReview
     {
         public FormulaReviewFinding[] Find(SheetSnapshot sheet) => [];
-    }
-
-    private sealed class Disposable(Action dispose) : IDisposable
-    {
-        public void Dispose() => dispose();
     }
 }

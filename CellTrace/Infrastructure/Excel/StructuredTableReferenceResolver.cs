@@ -87,6 +87,54 @@ internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet
         return null;
     }
 
+    /// <summary>
+    /// Reads Table[@Column] (this row's cell of a column) from the formula text: the parser reports it as a column
+    /// whose name starts with @. Other nodes are returned unchanged.
+    /// </summary>
+    internal static FormulaNode NormalizeThisRowShorthand(string formula, int offset, FormulaNode node)
+    {
+        if (node.StructuredArea != StructuredReferenceArea.None || node.FirstColumn is not { } first
+            || !first.StartsWith('@'))
+            return node;
+
+        // The parser represents [@Column] as a column whose name starts with @.
+        // Check the source token so an escaped literal column such as ['@Column] is not mistaken for a row selector.
+        var start = offset + node.Span.Start;
+        var end = start + node.Span.Length;
+        if (start < 0 || end <= start || end > formula.Length)
+            return node;
+
+        var token = formula.AsSpan(start, end - start);
+        var bracket = token.IndexOf('[');
+        if (bracket < 0 || !token[bracket..].StartsWith("[@", StringComparison.Ordinal))
+            return node;
+
+        var columnToken = token[(bracket + 2)..];
+        if (columnToken.StartsWith("[", StringComparison.Ordinal) && !columnToken.EndsWith("]]", StringComparison.Ordinal)
+            && end < formula.Length && formula[end] == ']')
+        {
+            end++;
+            columnToken = formula.AsSpan(start + bracket + 2, end - start - bracket - 2);
+        }
+        if (columnToken.StartsWith("[", StringComparison.Ordinal) && columnToken.EndsWith("]]", StringComparison.Ordinal))
+            columnToken = columnToken[1..^2];
+        else if (columnToken.EndsWith("]", StringComparison.Ordinal))
+            columnToken = columnToken[..^1];
+        else
+            return node with { StructuredArea = StructuredReferenceArea.ThisRow, FirstColumn = "" };
+
+        if (columnToken.IsEmpty || columnToken.Contains('[') || columnToken.Contains(']'))
+            return node with { StructuredArea = StructuredReferenceArea.ThisRow, FirstColumn = "" };
+        var column = columnToken.ToString();
+        return node with
+        {
+            StructuredArea = StructuredReferenceArea.ThisRow,
+            FirstColumn = column,
+            LastColumn = column,
+            Span = new SymbolRange(node.Span.Start, end - offset)
+        };
+    }
+
     private static bool ContainsCell(TableSnapshot table, int row, int column) =>
         table.FirstRow <= row && row <= table.LastRow &&
         table.FirstColumn <= column && column < table.FirstColumn + table.Columns.Length;

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using CellTrace.Application.Viewer;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 
@@ -9,6 +11,8 @@ namespace CellTrace.Presentation.WebView;
 /// </summary>
 internal sealed class FormulaReviewCache(ReviewWorkbook review)
 {
+    private const int MaximumPayloadLength = 16_000_000;
+
     private WorkbookSnapshot? _source;
     private Task<string>? _payload;
 
@@ -18,7 +22,7 @@ internal sealed class FormulaReviewCache(ReviewWorkbook review)
         if (_payload is null || !ReferenceEquals(_source, workbook))
         {
             _source = workbook;
-            _payload = Task.Run(() => WorkbookTransfer.CreateReviewPayload(review.Execute(workbook)));
+            _payload = Task.Run(() => CreatePayload(review.Execute(workbook)));
         }
 
         var current = _payload;
@@ -33,5 +37,15 @@ internal sealed class FormulaReviewCache(ReviewWorkbook review)
                 _payload = null;
             return "null";
         }
+    }
+
+    /// <summary>The reviewed sheets' findings as the viewer's JSON, or "null" when it is too large to send.</summary>
+    internal static string CreatePayload(WorkbookSnapshot reviewed)
+    {
+        var sheets = reviewed.Sheets
+            .Where(sheet => sheet.ReviewFindings is { Length: > 0 })
+            .Select(sheet => new FormulaReviewResponse(sheet.Name, sheet.ReviewFindings!));
+        var json = JsonSerializer.Serialize(sheets, WorkbookWireJson.Options);
+        return json.Length <= MaximumPayloadLength ? json : "null";
     }
 }

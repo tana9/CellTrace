@@ -1,13 +1,13 @@
 using System.Diagnostics;
 using System.IO;
+using CellTrace.Application.Desktop;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Infrastructure.Desktop;
 
 /// <summary>Shows files to the user in Windows Explorer.</summary>
-internal static class FileExplorer
+internal sealed class FileExplorer : IFileExplorer
 {
-    /// <summary>Opens Explorer with the file selected, or its folder when the file does not exist yet.</summary>
-    public static void Reveal(string path)
+    public void Reveal(string path)
     {
         try
         {

@@ -81,7 +81,7 @@ public sealed class WorkbookViewerUiTests
         try
         {
             var preview = new WebView2();
-            var review = new ReviewWorkbook(new LocalFormulaReview());
+            var review = new ReviewWorkbook(new FormulaPatternReview());
             using var viewer = new WorkbookWebView(preview, new FormulaReviewCache(review));
             var window = new Window
             {

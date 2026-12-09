@@ -36,11 +36,12 @@ internal static class CompositionRoot
 
         // Workbook use cases and the libraries behind them.
         services.AddSingleton<IWorkbookReader, ClosedXmlWorkbookReader>();
-        services.AddSingleton<IFormulaReview, LocalFormulaReview>();
+        services.AddSingleton<IFormulaReview, FormulaPatternReview>();
         services.AddSingleton<IWorkbookReportWriter, HtmlWorkbookReportWriter>();
         services.AddSingleton<OpenWorkbook>();
         services.AddSingleton<ReviewWorkbook>();
         services.AddSingleton<ExportWorkbookReport>();
+        services.AddSingleton<ISampleWorkbook, EmbeddedSampleWorkbook>();
 
         // Per-user storage and OS services.
         services.AddSingleton<IRecentWorkbooks>(_ => new RecentWorkbooks(AppDataFolder.File("recent.json")));
@@ -48,6 +49,7 @@ internal static class CompositionRoot
         services.AddSingleton<IWindowPlacementStore>(_ => new WindowPlacementFile(AppDataFolder.File("window.json")));
         // File change notices arrive on a background thread; the view model expects them on the UI thread.
         services.AddSingleton<IWorkbookFileWatcher>(_ => new DispatcherFileWatcher(new WorkbookFileWatcher(), uiThread));
+        services.AddSingleton<IFileExplorer, FileExplorer>();
         services.AddSingleton(_ => SingleInstance.Start());
 
         // Windows.

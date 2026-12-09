@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace CellTrace.Tests.Infrastructure;
 
-public sealed class AppServicesTests
+public sealed class DesktopServicesTests
 {
     [Test]
     public void ErrorLogAppendsEntriesAndKeepsOnePreviousFile()

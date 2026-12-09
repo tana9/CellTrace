@@ -24,8 +24,12 @@ public sealed partial class InteractiveWorkbookReportTests
                 new("A1", null, text, CellValueType.Text, CellValueState.Input, "", 0,
                     Annotations: [new(AnnotationKind.Note, "AUTHOR-NOT-EXPORTED", "NOTE-NOT-EXPORTED")]),
                 new("A2", "='内部'!A1", "42", CellValueType.Number, CellValueState.Cached, "", 0,
-                    Analysis: new([new("内部", "A1", 1, 1, 1, 1)], []))
-            ], ["B1:C2"], ReviewFindings: [new("A2", FormulaReviewKind.FormulaMismatch, "OLD-REVIEW", "0", "0")]),
+                    Analysis: new([new("内部", "A1", 1, 1, 1, 1)], [])),
+                // A note on an empty cell: the report leaves out the note and so the cell.
+                new("C9", null, null, CellValueType.Blank, CellValueState.Blank, "", 0,
+                    Annotations: [new(AnnotationKind.Comment, null, "EMPTY-CELL-NOTE")])
+            ], ["B1:C2"], ReviewFindings: [new("A2", FormulaReviewKind.FormulaMismatch, "OLD-REVIEW", "0", "0")],
+                Tables: [new("TABLE-NOT-EXPORTED", [new("列", "A1:A2")], 1, 2, 1, true, false)]),
             new("内部", [new("A1", null, "HIDDEN-SHEET-VALUE", CellValueType.Text, CellValueState.Input, "", 0)], [], IsHidden: true)
         ], [new("UnrelatedName", null, "SECRET-NAMED-VALUE")]);
 
@@ -33,7 +37,7 @@ public sealed partial class InteractiveWorkbookReportTests
         var path = Path.Combine(directory.FullName, "viewer.html");
         try
         {
-            var report = new ExportWorkbookReport(new HtmlWorkbookReportWriter(), new ReviewWorkbook(new LocalFormulaReview()));
+            var report = new ExportWorkbookReport(new HtmlWorkbookReportWriter(), new ReviewWorkbook(new FormulaPatternReview()));
             await report.ExecuteAsync(path, workbook);
             var bytes = File.ReadAllBytes(path);
             Assert.That(bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble), Is.False);
@@ -44,6 +48,8 @@ public sealed partial class InteractiveWorkbookReportTests
             Assert.That(html, Does.Not.Contain("SECRET-NAMED-VALUE"));
             Assert.That(html, Does.Not.Contain("NOTE-NOT-EXPORTED"));
             Assert.That(html, Does.Not.Contain("AUTHOR-NOT-EXPORTED"));
+            Assert.That(html, Does.Not.Contain("EMPTY-CELL-NOTE"));
+            Assert.That(html, Does.Not.Contain("TABLE-NOT-EXPORTED"));
             Assert.That(html, Does.Not.Contain("OLD-REVIEW"));
             Assert.That(html, Does.Not.Contain("private-location"));
             Assert.That(html, Does.Not.Contain("celltrace:workbook-drop"));
@@ -84,6 +90,7 @@ public sealed partial class InteractiveWorkbookReportTests
                 Assert.That(sheet.GetProperty("cells")[0].GetProperty("value").GetString(), Is.EqualTo(text));
                 Assert.That(sheet.GetProperty("cells")[1].GetProperty("value").GetString(), Is.EqualTo("42"));
                 Assert.That(sheet.GetProperty("cells")[0].TryGetProperty("annotations", out _), Is.False);
+                Assert.That(sheet.GetProperty("cells").GetArrayLength(), Is.EqualTo(2));
             }
 
             var sample = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"));
@@ -122,7 +129,7 @@ public sealed partial class InteractiveWorkbookReportTests
 
             var original = File.ReadAllBytes(sourcePath);
             var workbook = new ClosedXmlWorkbookReader().Read(sourcePath);
-            var export = new ExportWorkbookReport(new HtmlWorkbookReportWriter(), new ReviewWorkbook(new LocalFormulaReview()));
+            var export = new ExportWorkbookReport(new HtmlWorkbookReportWriter(), new ReviewWorkbook(new FormulaPatternReview()));
             File.WriteAllText(reportPath, "old report");
             await export.ExecuteAsync(reportPath, workbook, new(WorkbookReportScope.AllSheets));
             var allHtml = File.ReadAllText(reportPath);

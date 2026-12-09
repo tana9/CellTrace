@@ -13,13 +13,13 @@ namespace CellTrace.Presentation.ViewModels;
 /// </summary>
 internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropTarget
 {
-    internal const string SampleFileName = "SalesSample.xlsx";
     private const string ReadOnlyStatus = "読み取り専用";
 
     private readonly OpenWorkbook _openWorkbook;
     private readonly ExportWorkbookReport _exportReport;
-    private readonly IRecentWorkbooks _recent;
     private readonly IErrorLog _log;
+    private readonly IFileExplorer _explorer;
+    private readonly ISampleWorkbook _sample;
     private readonly WorkbookChangeTracker _changes;
     private readonly IWorkbookDialogs? _dialogs;
     private IWorkbookView? _view;
@@ -31,16 +31,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     /// <param name="fileWatcher">Reports saves of the shown workbook; it must report on the UI thread.</param>
     /// <param name="dialogs">Asks the user for files and report options; without it the dialog commands do nothing.</param>
     public MainWindowViewModel(OpenWorkbook openWorkbook, ExportWorkbookReport exportReport,
-        IRecentWorkbooks recent, IWorkbookFileWatcher fileWatcher, IErrorLog log,
-        IWorkbookDialogs? dialogs = null)
+        IRecentWorkbooks recent, IWorkbookFileWatcher fileWatcher, IErrorLog log, IFileExplorer explorer,
+        ISampleWorkbook sample, IWorkbookDialogs? dialogs = null)
     {
         _openWorkbook = openWorkbook;
         _exportReport = exportReport;
-        _recent = recent;
+        Recent = new RecentWorkbooksViewModel(recent);
         _log = log;
-        _changes = new WorkbookChangeTracker(fileWatcher.Watch, NotifyWorkbookFileChanged);
+        _explorer = explorer;
+        _sample = sample;
+        _changes = new WorkbookChangeTracker(fileWatcher, NotifyWorkbookFileChanged);
         _dialogs = dialogs;
-        RecentWorkbooks = _recent.Load();
         Status = "初期化中…";
     }
 
@@ -68,14 +69,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     [ObservableProperty]
     public partial bool IsWorkbookOutdated { get; private set; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RecentWorkbookEntries), nameof(HasRecentWorkbooks))]
-    public partial IReadOnlyList<string> RecentWorkbooks { get; private set; }
-
-    public IReadOnlyList<RecentWorkbookEntry> RecentWorkbookEntries =>
-        [.. RecentWorkbooks.Select(path => new RecentWorkbookEntry(path))];
-
-    public bool HasRecentWorkbooks => RecentWorkbooks.Count > 0;
+    public RecentWorkbooksViewModel Recent { get; }
 
     /// <summary>True while files that can be opened are dragged over the window.</summary>
     [ObservableProperty]
@@ -179,10 +173,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
 
     [RelayCommand(CanExecute = nameof(CanOpenWorkbook))]
     public Task OpenSampleAsync() =>
-        LoadAsync(cancel => _openWorkbook.ExecuteAsync(OpenBundledSample, SampleFileName, cancel), SampleFileName, null);
-
-    [RelayCommand]
-    public void ClearRecentWorkbooks() => RecentWorkbooks = _recent.Clear();
+        LoadAsync(cancel => _openWorkbook.ExecuteAsync(_sample.Open, _sample.FileName, cancel), _sample.FileName, null);
 
     [RelayCommand]
     private async Task PreviousSheetAsync() => await SwitchSheetAsync(-1);
@@ -306,7 +297,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
             IsWorkbookOutdated = _changes.Show(nextWatch);
             nextWatch = null;
             if (path is not null)
-                RecentWorkbooks = _recent.Add(path);
+                Recent.Add(path);
             SetStatus(ReadOnlyStatus);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
@@ -317,12 +308,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         {
             if (_closed)
                 return;
-            if (WorkbookLoadError.IsUnexpected(ex))
-                _log.Write("ブックの読み込み: " + fileName, ex);
-            if (path is not null && ex is FileNotFoundException or DirectoryNotFoundException)
-                RecentWorkbooks = _recent.Remove(path);
-            LoadError = WorkbookLoadError.FromException(fileName, ex, Workbook?.FileName);
-            SetStatus(LoadError.Status);
+            ReportLoadFailure(fileName, path, ex);
         }
         finally
         {
@@ -339,11 +325,22 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         }
     }
 
+    /// <summary>Explains a failed load; the shown workbook stays. Only unexpected failures are logged.</summary>
+    private void ReportLoadFailure(string fileName, string? path, Exception error)
+    {
+        if (WorkbookLoadError.IsUnexpected(error))
+            _log.Write("ブックの読み込み: " + fileName, error);
+        if (path is not null && error is FileNotFoundException or DirectoryNotFoundException)
+            Recent.Remove(path);
+        LoadError = WorkbookLoadError.FromException(fileName, error, Workbook?.FileName);
+        SetStatus(LoadError.Status);
+    }
+
     [RelayCommand(CanExecute = nameof(IsLoadingWorkbook))]
     private void CancelLoading() => _loading?.Cancel();
 
     [RelayCommand]
-    private void OpenErrorLog() => FileExplorer.Reveal(_log.Path);
+    private void OpenErrorLog() => _explorer.Reveal(_log.Path);
 
     [RelayCommand]
     private void DismissLoadError()
@@ -369,10 +366,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         if (!_closed)
             Status = message;
     }
-
-    private static Stream OpenBundledSample() =>
-        typeof(MainWindowViewModel).Assembly.GetManifestResourceStream("CellTrace.Samples." + SampleFileName)
-        ?? throw new FileNotFoundException("同梱サンプルが見つかりません。");
 
     partial void OnIsReadyChanged(bool value) => NotifyWorkbookActions();
 

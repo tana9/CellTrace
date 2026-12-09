@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using CellTrace.Application.Workbooks;
+using CellTrace.Application.Viewer;
 using CellTrace.Domain.Workbooks;
 
 namespace CellTrace.Infrastructure.Reports;
@@ -15,19 +15,13 @@ internal static partial class InteractiveWorkbookReport
     private static readonly Lazy<(byte[] Head, byte[] Tail)> Template =
         new(BuildTemplate, LazyThreadSafetyMode.PublicationOnly);
 
+    /// <summary>Writes the viewer page with <paramref name="workbook"/> embedded as it is given.</summary>
+    /// <param name="includeReview">Whether the page shows the formula review panel.</param>
     public static void Render(Stream stream, WorkbookSnapshot workbook, bool includeReview)
     {
-        var sheets = workbook.Sheets.Select(sheet => sheet with
-        {
-            Tables = null,
-            ReviewFindings = includeReview ? sheet.ReviewFindings : null,
-            Cells = [.. sheet.Cells.Where(cell => cell.Formula is not null || cell.Value is not null).Select(cell => cell with { Annotations = null })]
-        }).ToArray();
-        var snapshot = workbook with { FileName = Path.GetFileName(workbook.FileName), Sheets = sheets, Names = [] };
-
         var (head, tail) = Template.Value;
         stream.Write(head);
-        JsonSerializer.Serialize(stream, new InteractiveReportPayload(snapshot, includeReview), WorkbookWireJson.Options);
+        JsonSerializer.Serialize(stream, new InteractiveReportPayload(workbook, includeReview), WorkbookWireJson.Options);
         stream.Write(tail);
     }
 

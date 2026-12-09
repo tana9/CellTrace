@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Threading;
 using CellTrace.Application.Desktop;
 using CellTrace.Infrastructure.Desktop;
-using CellTrace.Presentation;
 using CellTrace.Presentation.ViewModels;
 using CellTrace.Presentation.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,28 +13,15 @@ public partial class App : System.Windows.Application
 {
     private ServiceProvider? _services;
     private IErrorLog? _log;
+    private IFileExplorer? _explorer;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         _services = CompositionRoot.Build(Resources, Dispatcher);
-        var errorLog = _services.GetRequiredService<IErrorLog>();
-        _log = errorLog;
-        DispatcherUnhandledException += ShowUnexpectedError;
-        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-        {
-            if (args.ExceptionObject is Exception error)
-                errorLog.Write("終了を伴うエラー", error);
-        };
-        TaskScheduler.UnobservedTaskException += (_, args) =>
-        {
-            errorLog.Write("バックグラウンド処理のエラー", args.Exception);
-            args.SetObserved();
-        };
+        RecordUnhandledErrors(_services.GetRequiredService<IErrorLog>(), _services.GetRequiredService<IFileExplorer>());
 
-        // "Open with" and file associations pass the workbook path as the first argument.
-        // Resolve it here: a running window has a different current folder.
-        var startupPath = e.Args.FirstOrDefault(arg => !arg.StartsWith('-')) is { } arg ? Path.GetFullPath(arg) : null;
+        var startupPath = StartupWorkbook(e.Args);
         var instance = _services.GetRequiredService<SingleInstance>();
         if (!instance.IsPrimary && instance.TrySendToPrimary(startupPath ?? ""))
         {
@@ -43,8 +29,38 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var window = _services.GetRequiredService<MainWindow>();
-        var state = _services.GetRequiredService<MainWindowViewModel>();
+        ShowMainWindow(_services, instance, startupPath);
+    }
+
+    /// <summary>Writes every failure nothing else caught to the error log; UI failures are also explained.</summary>
+    private void RecordUnhandledErrors(IErrorLog log, IFileExplorer explorer)
+    {
+        _log = log;
+        _explorer = explorer;
+        DispatcherUnhandledException += ShowUnexpectedError;
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception error)
+                log.Write("終了を伴うエラー", error);
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            log.Write("バックグラウンド処理のエラー", args.Exception);
+            args.SetObserved();
+        };
+    }
+
+    /// <summary>
+    /// The workbook that "Open with" and file associations pass as the first argument, as a full path:
+    /// a running window that receives it has a different current folder.
+    /// </summary>
+    private static string? StartupWorkbook(string[] args) =>
+        args.FirstOrDefault(arg => !arg.StartsWith('-')) is { } arg ? Path.GetFullPath(arg) : null;
+
+    private void ShowMainWindow(ServiceProvider services, SingleInstance instance, string? startupPath)
+    {
+        var window = services.GetRequiredService<MainWindow>();
+        var state = services.GetRequiredService<MainWindowViewModel>();
         MainWindow = window;
         // A workbook passed on the command line ("Open with", file association, drop onto the EXE)
         // waits in the view model until the viewer is ready.
@@ -90,6 +106,6 @@ public partial class App : System.Windows.Application
             ? MessageBox.Show(owner, message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No)
             : MessageBox.Show(message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No);
         if (answer == MessageBoxResult.Yes && _log is not null)
-            FileExplorer.Reveal(_log.Path);
+            _explorer?.Reveal(_log.Path);
     }
 }

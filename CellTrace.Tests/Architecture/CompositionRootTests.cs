@@ -30,11 +30,13 @@ public sealed class CompositionRootTests
             });
 
             Assert.That(services.GetRequiredService<IWorkbookReader>(), Is.TypeOf<ClosedXmlWorkbookReader>());
-            Assert.That(services.GetRequiredService<IFormulaReview>(), Is.TypeOf<LocalFormulaReview>());
+            Assert.That(services.GetRequiredService<IFormulaReview>(), Is.TypeOf<FormulaPatternReview>());
             Assert.That(services.GetRequiredService<IWorkbookReportWriter>(), Is.TypeOf<HtmlWorkbookReportWriter>());
             Assert.That(services.GetRequiredService<IWindowPlacementStore>(), Is.TypeOf<WindowPlacementFile>());
             Assert.That(services.GetRequiredService<IWorkbookFileWatcher>(), Is.TypeOf<DispatcherFileWatcher>());
             Assert.That(services.GetRequiredService<IWorkbookDialogs>(), Is.TypeOf<WorkbookDialogs>());
+            Assert.That(services.GetRequiredService<IFileExplorer>(), Is.TypeOf<FileExplorer>());
+            Assert.That(services.GetRequiredService<ISampleWorkbook>(), Is.TypeOf<EmbeddedSampleWorkbook>());
             Assert.That(services.GetRequiredService<ExportWorkbookReport>(), Is.Not.Null);
 
             // One view model for the window's whole life, with the substituted storage.

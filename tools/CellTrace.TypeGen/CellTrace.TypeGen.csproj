@@ -10,8 +10,8 @@
   <ItemGroup>
     <!-- Use the pinned CLI distribution, with its matched dependencies, at build time only. -->
     <PackageDownload Include="dotnet-typegen" Version="[$(TypeGenVersion)]" />
-    <Compile Include="../../CellTrace/Domain/Workbooks/WorkbookSnapshot.cs" Link="WorkbookSnapshot.cs" />
-    <Compile Include="../../CellTrace/Application/Workbooks/WorkbookWireContracts.cs" Link="WorkbookWireContracts.cs" />
+    <Compile Include="../../CellTrace/Domain/Workbooks/*.cs" Link="Domain/%(Filename)%(Extension)" />
+    <Compile Include="../../CellTrace/Application/Viewer/*.cs" Link="Viewer/%(Filename)%(Extension)" />
     <Reference Include="TypeGen.Core" HintPath="$(TypeGenAssemblies)/TypeGen.Core.dll" />
     <Reference Include="Namotion.Reflection" HintPath="$(TypeGenAssemblies)/Namotion.Reflection.dll" />
     <Reference Include="Newtonsoft.Json" HintPath="$(TypeGenAssemblies)/Newtonsoft.Json.dll" />

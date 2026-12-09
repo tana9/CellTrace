@@ -4,7 +4,10 @@ using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using CellTrace.Domain.Workbooks;
 
-namespace CellTrace.Application.Workbooks;
+namespace CellTrace.Application.Viewer;
+
+// What C# and the viewer (Presentation/WebSource, and the HTML report built from it) exchange.
+// tools/CellTrace.TypeGen turns these types into TypeScript declarations.
 
 internal sealed record WorkbookTransferHeader(WorkbookSnapshot Workbook, int[] CellCounts);
 internal sealed record InteractiveReportPayload(WorkbookSnapshot Workbook, bool IncludeReview);

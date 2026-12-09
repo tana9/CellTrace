@@ -1,0 +1,35 @@
+using System.Text.Json.Serialization;
+
+namespace CellTrace.Domain.Workbooks;
+
+internal sealed record FormulaAnalysis(
+    FormulaReference[] Refs, string[] Warnings, FormulaOperand[]? Operands = null, bool HasStaticSumRanges = false,
+    string[]? UnresolvedReferences = null);
+
+/// <param name="AcceptsText">
+/// The operand sits where Excel compares or joins values (a comparison, &amp;, or an IF-style argument),
+/// so the viewer may show a text or TRUE/FALSE value there. Elsewhere only numbers are shown.
+/// </param>
+/// <param name="LinkOnly">A cell or range kept as written and only linked: to the cell, or a range's top-left cell.</param>
+/// <param name="Range">For a linked range: its bounds such as A4:E7, marked when the link is followed.</param>
+/// <param name="Indirect">For a whole INDIRECT(...) call: the pieces of its A1-style address.</param>
+internal sealed record FormulaOperand(
+    int Start, int Length, string? Sheet, string? Address, string? Literal,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcceptsText = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LinkOnly = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IndirectPart>? Indirect = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Range = null);
+
+/// <summary>
+/// One piece of an INDIRECT address joined with &amp;: fixed text, or a cell whose saved value is used.
+/// The viewer joins the pieces from saved values to find the cell INDIRECT pointed at when the file was saved.
+/// </summary>
+internal sealed record IndirectPart(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Text = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Sheet = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address = null);
+
+internal sealed record FormulaReference(
+    string? Sheet = null, string? Addr = null,
+    int R1 = 0, int R2 = 0, int C1 = 0, int C2 = 0,
+    string? Alias = null, string? Literal = null);

@@ -31,7 +31,7 @@ tasks:
         -p:PublishDocumentationFiles=false
 
   sample:
-    desc: Regenerate CellTrace/samples/SalesSample.xlsx from SalesSample.cs
+    desc: Regenerate CellTrace/samples/SalesSample.xlsx from CellTrace.Tests/Infrastructure/SalesSample.cs
     # The test compares the bundled sample with the generator; this variable makes it rewrite the file first.
     env:
       CELLTRACE_UPDATE_SAMPLE: '1'

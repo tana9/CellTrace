@@ -73,21 +73,21 @@
       <ContextMenu x:Name="RecentMenu"
                    DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
        <ContextMenu.Resources>
-        <CollectionViewSource x:Key="RecentEntries" Source="{Binding RecentWorkbookEntries}"/>
+        <CollectionViewSource x:Key="RecentEntries" Source="{Binding Recent.Entries}"/>
         <!-- The fixed items set their own style so the entries' container style is not applied to them. -->
         <Style x:Key="ShownWhenEmpty" TargetType="MenuItem">
          <Setter Property="Visibility" Value="Collapsed"/>
          <Style.Triggers>
-          <DataTrigger Binding="{Binding HasRecentWorkbooks}" Value="False">
+          <DataTrigger Binding="{Binding Recent.HasEntries}" Value="False">
            <Setter Property="Visibility" Value="Visible"/>
           </DataTrigger>
          </Style.Triggers>
         </Style>
         <Style x:Key="SeparatorWhenListed" TargetType="Separator">
-         <Setter Property="Visibility" Value="{Binding HasRecentWorkbooks, Converter={StaticResource BooleanVisibility}}"/>
+         <Setter Property="Visibility" Value="{Binding Recent.HasEntries, Converter={StaticResource BooleanVisibility}}"/>
         </Style>
         <Style x:Key="ItemWhenListed" TargetType="MenuItem">
-         <Setter Property="Visibility" Value="{Binding HasRecentWorkbooks, Converter={StaticResource BooleanVisibility}}"/>
+         <Setter Property="Visibility" Value="{Binding Recent.HasEntries, Converter={StaticResource BooleanVisibility}}"/>
         </Style>
        </ContextMenu.Resources>
        <ContextMenu.ItemContainerStyle>
@@ -110,7 +110,7 @@
          <CollectionContainer Collection="{Binding Source={StaticResource RecentEntries}}"/>
          <MenuItem Header="最近開いたブックはありません" IsEnabled="False" Style="{StaticResource ShownWhenEmpty}"/>
          <Separator Style="{StaticResource SeparatorWhenListed}"/>
-         <MenuItem Header="一覧を消去" Command="{Binding ClearRecentWorkbooksCommand}" Style="{StaticResource ItemWhenListed}"/>
+         <MenuItem Header="一覧を消去" Command="{Binding Recent.ClearCommand}" Style="{StaticResource ItemWhenListed}"/>
         </CompositeCollection>
        </ContextMenu.ItemsSource>
       </ContextMenu>

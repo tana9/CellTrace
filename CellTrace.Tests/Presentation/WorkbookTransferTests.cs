@@ -97,7 +97,7 @@ public sealed partial class WorkbookTransferTests
         Assert.That(operands[1].GetProperty("acceptsText").GetBoolean(), Is.True);
         Assert.That(operands[1].GetProperty("linkOnly").GetBoolean(), Is.True);
 
-        using var review = JsonDocument.Parse(WorkbookTransfer.CreateReviewPayload(workbook));
+        using var review = JsonDocument.Parse(FormulaReviewCache.CreatePayload(workbook));
         Assert.That(review.RootElement[0].GetProperty("name").GetString(), Is.EqualTo("Data"));
         Assert.That(review.RootElement[0].GetProperty("findings")[0].GetProperty("address").GetString(), Is.EqualTo("A2"));
 

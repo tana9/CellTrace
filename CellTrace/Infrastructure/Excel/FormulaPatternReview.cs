@@ -1,12 +1,19 @@
 using System.Text;
+using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using ClosedXML.Parser;
 
 namespace CellTrace.Infrastructure.Excel;
 
-internal static class FormulaPatternReview
+/// <summary>
+/// Finds cells that break the pattern of the formulas directly above and below them: a different formula,
+/// or a typed number where a formula is expected.
+/// </summary>
+internal sealed class FormulaPatternReview : IFormulaReview
 {
-    public static FormulaReviewFinding[] Find(string sheet, IEnumerable<CellSnapshot> cells)
+    public FormulaReviewFinding[] Find(SheetSnapshot sheet) => Find(sheet.Name, sheet.Cells);
+
+    internal static FormulaReviewFinding[] Find(string sheet, IEnumerable<CellSnapshot> cells)
     {
         var positions = new Dictionary<(int Row, int Column), CellSnapshot>();
         foreach (var cell in cells)

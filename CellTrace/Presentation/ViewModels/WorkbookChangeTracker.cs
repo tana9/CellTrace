@@ -1,10 +1,12 @@
+using CellTrace.Application.Desktop;
+
 namespace CellTrace.Presentation.ViewModels;
 
 /// <summary>
 /// Watches the shown workbook's file for saves. A workbook being loaded is watched before it is read,
 /// so a save during loading is not missed, and its watch only replaces the shown one once it is on screen.
 /// </summary>
-internal sealed class WorkbookChangeTracker(Func<string, Action, IDisposable> watchFile, Action shownChanged) : IDisposable
+internal sealed class WorkbookChangeTracker(IWorkbookFileWatcher watcher, Action shownChanged) : IDisposable
 {
     private Candidate? _shown;
 
@@ -12,7 +14,7 @@ internal sealed class WorkbookChangeTracker(Func<string, Action, IDisposable> wa
     public Candidate Watch(string path)
     {
         var candidate = new Candidate();
-        candidate.Watcher = watchFile(path, () =>
+        candidate.Watcher = watcher.Watch(path, () =>
         {
             candidate.Changed = true;
             // A notification can already be queued when its watcher is replaced or disposed.

@@ -1,26 +1,16 @@
 using System.Text;
 using System.Text.Json;
-using CellTrace.Application.Workbooks;
+using CellTrace.Application.Viewer;
 using CellTrace.Domain.Workbooks;
 
 namespace CellTrace.Presentation.WebView;
 
+/// <summary>Turns a workbook into the JSON pieces the viewer page receives: a header, then cells in chunks.</summary>
 internal static class WorkbookTransfer
 {
     internal const int CellChunkLength = 2_000_000;
     private const int CellsPerChunk = 4_000;
     private const int HeaderLength = 16_000_000;
-
-    private const int MaximumReviewPayloadLength = 16_000_000;
-
-    internal static string CreateReviewPayload(WorkbookSnapshot source)
-    {
-        var sheets = source.Sheets
-            .Where(sheet => sheet.ReviewFindings is { Length: > 0 })
-            .Select(sheet => new FormulaReviewResponse(sheet.Name, sheet.ReviewFindings!));
-        var json = JsonSerializer.Serialize(sheets, WorkbookWireJson.Options);
-        return json.Length <= MaximumReviewPayloadLength ? json : "null";
-    }
 
     internal static string CreateHeader(WorkbookSnapshot source)
     {
