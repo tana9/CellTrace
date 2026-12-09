@@ -129,7 +129,7 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .cell-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .copy-actions{display:inline-flex;align-items:center;gap:4px;margin-top:.45rem}
 .copy-label{color:var(--sub);font-size:12px;margin-right:2px}
-.pin-current[aria-pressed=true]{font-weight:600}
+
 .pinned-panel{margin:.65rem 0;padding:.55rem .65rem;border:1px solid var(--line);border-radius:8px}
 .pinned-panel h3{font-size:.85rem;margin:0 0 .35rem}
 .pinned-panel ul{list-style:none;padding:0;margin:0;max-height:10rem;overflow:auto}
@@ -150,3 +150,15 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .hidden-sheet::before{content:"";display:inline-block;width:13px;height:13px;margin-inline-end:4px;vertical-align:-2px;background:currentColor;-webkit-mask:var(--hidden-sheet-icon) center/contain no-repeat;mask:var(--hidden-sheet-icon) center/contain no-repeat}
 :root{--hidden-sheet-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4'%3E%3Cpath d='M1.5 8S3.9 3.5 8 3.5 14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z'/%3E%3Ccircle cx='8' cy='8' r='2'/%3E%3Cpath d='M2.5 2.5l11 11' stroke-width='1.6'/%3E%3C/svg%3E")}
 @media(forced-colors:active){.hidden-sheet::before{forced-color-adjust:none;background:CanvasText}}
+/* Icon-only buttons: the icon is a mask filled with the text colour, so it follows hover and forced colours. */
+:root{
+--icon-pin:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9.6 1.9 14.1 6.4 12.7 7 10.3 9.4 10.7 12.6 9.6 13.7 2.3 6.4 3.4 5.3 6.6 5.7 9 3.3Z'/%3E%3Cpath d='M5.9 10.1 1.9 14.1'/%3E%3C/svg%3E");
+--icon-pin-filled:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='black' stroke='black' stroke-width='1.4' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9.6 1.9 14.1 6.4 12.7 7 10.3 9.4 10.7 12.6 9.6 13.7 2.3 6.4 3.4 5.3 6.6 5.7 9 3.3Z'/%3E%3Cpath d='M5.9 10.1 1.9 14.1'/%3E%3C/svg%3E");
+--icon-unpin:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9.6 1.9 14.1 6.4 12.7 7 10.3 9.4 10.7 12.6 9.6 13.7 2.3 6.4 3.4 5.3 6.6 5.7 9 3.3Z'/%3E%3Cpath d='M5.9 10.1 1.9 14.1'/%3E%3Cpath d='M1.8 1.8 14.2 14.2' stroke-width='1.6'/%3E%3C/svg%3E")}
+.icon-button{display:inline-flex;align-items:center;justify-content:center;width:32px;height:30px;padding:0;flex:none}
+.icon-button::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
+.pin-current{--icon:var(--icon-pin)}
+.pin-current[aria-pressed=true]{--icon:var(--icon-pin-filled);background:var(--accent-bg);color:#055c44;border-color:#a9cfbf}
+.icon-button.unpin{--icon:var(--icon-unpin);width:28px;height:26px;color:#5b7268}
+.icon-button.unpin:hover{color:#9a3b2a}
+@media(forced-colors:active){.icon-button::before{forced-color-adjust:none;background:ButtonText}}

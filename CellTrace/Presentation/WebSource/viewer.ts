@@ -122,7 +122,9 @@ function renderPinButton() {
   const pinButton = $('pin-current');
   const { sheet, addr } = here();
   const pinned = pinnedCells.has(id(sheet, addr));
-  pinButton.textContent = pinned ? 'ピン留めを解除' : 'ピン留め';
+  // An icon button: a filled pin when pinned. The label and tooltip carry the words.
+  pinButton.setAttribute('aria-label', pinned ? 'ピン留めを解除' : 'ピン留め');
+  pinButton.title = pinned ? 'このセルのピン留めを解除' : 'このセルをピン留め';
   pinButton.setAttribute('aria-pressed', String(pinned));
 }
 function renderPinnedCells() {
@@ -134,12 +136,14 @@ function renderPinnedCells() {
       const jump = button(key, () => go(target, { focusGrid: true }));
       jump.className = 'pin-jump';
       jump.title = key;
-      const remove = button('解除', () => {
+      const remove = button('', () => {
         pinnedCells.delete(key);
         renderPinnedCells();
         renderPinButton();
         $('pin-current').focus({ preventScroll: true });
       });
+      remove.className = 'icon-button unpin';
+      remove.title = 'ピン留めを解除';
       remove.setAttribute('aria-label', `${key}のピン留めを解除`);
       row.append(jump, remove);
       return row;
