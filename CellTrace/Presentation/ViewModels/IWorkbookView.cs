@@ -1,6 +1,6 @@
 using CellTrace.Domain.Workbooks;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Presentation.ViewModels;
 
 /// <summary>The surface that displays a workbook. The window's view model drives it without knowing about WebView2.</summary>
 internal interface IWorkbookView

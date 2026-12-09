@@ -1,7 +1,7 @@
 using System.IO;
 using CellTrace.Application.Workbooks;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Presentation.ViewModels;
 
 internal sealed record WorkbookLoadError(string FileName, string Detail, string? PreviousFileName)
 {

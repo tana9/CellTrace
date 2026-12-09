@@ -1,6 +1,6 @@
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
-using CellTrace.Presentation;
+using CellTrace.Presentation.ViewModels;
 using NUnit.Framework;
 
 namespace CellTrace.Tests.Presentation;

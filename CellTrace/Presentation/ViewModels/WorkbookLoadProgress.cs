@@ -1,4 +1,4 @@
-namespace CellTrace.Presentation;
+namespace CellTrace.Presentation.ViewModels;
 
 internal sealed record WorkbookLoadProgress(string FileName, int? LoadedCells = null, int TotalCells = 0)
 {

@@ -2,7 +2,7 @@ using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Presentation.ViewModels;
 
 internal sealed class ReportOptionsViewModel : ObservableObject
 {

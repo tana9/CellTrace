@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using CellTrace.Application.Workbooks;
+using CellTrace.Presentation.ViewModels;
 using CellTrace.Presentation.WebView;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;

@@ -4,7 +4,7 @@ using CellTrace.Domain.Workbooks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Presentation.ViewModels;
 
 /// <summary>
 /// The main window's state and workflows: opening, reloading, cancelling and exporting a workbook.

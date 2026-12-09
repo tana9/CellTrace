@@ -1,6 +1,7 @@
 using System.IO;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
+using CellTrace.Presentation.ViewModels;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 

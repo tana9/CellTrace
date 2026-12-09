@@ -8,6 +8,8 @@ public sealed class LayerDependencyTests
 {
     private static readonly string[] Layers = ["Domain", "Application", "Infrastructure", "Presentation"];
     private static readonly string[] OutsideLayers = ["ClosedXML", "DocumentFormat.OpenXml", "System.Windows", "Microsoft.Web.WebView2", "CommunityToolkit", "Microsoft.Win32"];
+    private const string ViewModelNamespace = "CellTrace.Presentation.ViewModels";
+    private static readonly string[] ViewModelForbidden = ["System.Windows", "Microsoft.Web.WebView2", "Microsoft.Win32", "CellTrace.Presentation.WebView"];
 
     [Test]
     public void CompiledDependenciesRespectLayerDirection()
@@ -24,6 +26,27 @@ public sealed class LayerDependencyTests
         var violations = types.SelectMany(type =>
             Dependencies(type).Select(reference => (Source: type, Target: reference)))
             .Where(pair => Forbidden(LayerOf(TypeNamespace(pair.Source))!, TypeNamespace(pair.Target)))
+            .Select(pair => $"{pair.Source.FullName} -> {pair.Target.FullName}")
+            .Distinct()
+            .OrderBy(item => item)
+            .ToArray();
+
+        Assert.That(violations.Length == 0, Is.True, string.Join(Environment.NewLine, violations));
+    }
+
+    /// <summary>View models stay free of WPF and WebView2 so they can be tested without a window.</summary>
+    [Test]
+    public void ViewModelsDoNotDependOnUiFrameworks()
+    {
+        using var assembly = AssemblyDefinition.ReadAssembly(typeof(WorkbookSnapshot).Assembly.Location);
+        var viewModels = assembly.MainModule.GetTypes()
+            .Where(type => InNamespace(TypeNamespace(type), ViewModelNamespace))
+            .ToArray();
+        Assert.That(viewModels, Is.Not.Empty);
+
+        var violations = viewModels.SelectMany(type =>
+            Dependencies(type).Select(reference => (Source: type, Target: reference)))
+            .Where(pair => ViewModelForbidden.Any(prefix => InNamespace(TypeNamespace(pair.Target), prefix)))
             .Select(pair => $"{pair.Source.FullName} -> {pair.Target.FullName}")
             .Distinct()
             .OrderBy(item => item)
