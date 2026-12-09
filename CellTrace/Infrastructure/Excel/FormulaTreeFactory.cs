@@ -65,8 +65,10 @@ internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode,
         Unsupported("外部ブックの関数は未対応", args);
     public FormulaNode ExternalFunction(int c, SymbolRange s, int book, ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) =>
         Unsupported("外部ブックの関数は未対応", args);
+    // A function whose name also reads as a cell address (LOG10, ATAN2, DAYS360) arrives here. Excel never
+    // calls a cell, so this is always that function.
     public FormulaNode CellFunction(int c, SymbolRange s, RowCol cell, IReadOnlyList<FormulaNode> args) =>
-        Unsupported("セルを関数として呼ぶ参照は未対応", args);
+        FunctionNode(cell.GetDisplayStringA1().Replace("$", "", StringComparison.Ordinal), args, s);
     public FormulaNode StructureReference(int c, SymbolRange s, StructuredReferenceArea area, string? first, string? last) =>
         new(FormulaNodeKind.StructuredColumn, Span: s, StructuredArea: area, FirstColumn: first, LastColumn: last);
     public FormulaNode StructureReference(int c, SymbolRange s, string table, StructuredReferenceArea area, string? first, string? last) =>

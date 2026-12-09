@@ -104,6 +104,31 @@ public sealed class ExcelAnalysisTests
     }
 
     [Theory]
+    [InlineData("=LOG10(A1)*LN(A2)", "A1,A2", "")]
+    [InlineData("=CEILING.MATH(A1,10)+_xlfn.CEILING.MATH(A2)+_xlfn._xlws.FLOOR.MATH(A3)", "A1,A2,A3", "")]
+    [InlineData("=EOMONTH(DATE(A1,A2,1),0)", "A1,A2", "")]
+    // Text functions read their arguments as text, so a text value may be shown there.
+    [InlineData("=LEFT(A1,A2)&UPPER(A3)", "A1,A2,A3", "A1,A2,A3")]
+    // Functions that use the reference itself or want a range: left as written.
+    [InlineData("=ROW(A1)+COUNTIF(A2,\">0\")+VLOOKUP(A3,B1:C9,2,0)", "", "")]
+    public void ShowsValuesInsideFunctionsThatOnlyUseValues(string formula, string substituted, string textAllowed)
+    {
+        var operands = (analyzer.Analyze(formula, "Summary").Operands ?? [])
+            .Where(o => !o.LinkOnly && o.Indirect is null && o.Address is not null).ToArray();
+        Assert.Equal(substituted, string.Join(",", operands.Select(o => o.Address)));
+        Assert.Equal(textAllowed, string.Join(",", operands.Where(o => o.AcceptsText).Select(o => o.Address)));
+    }
+
+    [Fact]
+    public void ReadsFunctionNamesThatLookLikeCellAddresses()
+    {
+        // LOG10, ATAN2 and DAYS360 are also valid addresses; the parser hands them over as "a cell called".
+        var result = analyzer.Analyze("=LOG10(A1)+ATAN2(A1,A2)+DAYS360(A1,A2)", "Summary");
+        Assert.Empty(result.Warnings);
+        Assert.Equal(["A1", "A2"], result.Refs.Select(r => r.Addr));
+    }
+
+    [Theory]
     // Text, numbers and single cells joined with &: the viewer rebuilds the address from saved values.
     [InlineData("=INDIRECT(\"B3\")", "INDIRECT(\"B3\")", "B3")]
     [InlineData("=INDIRECT(\"'\"&'Input Data'!b7&\"'!E5\")*2", "INDIRECT(\"'\"&'Input Data'!b7&\"'!E5\")", "'|Input Data!B7|'!E5")]

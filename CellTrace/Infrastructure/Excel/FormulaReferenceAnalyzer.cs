@@ -18,11 +18,35 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
     {
         "IF", "IFS", "IFERROR", "IFNA", "SWITCH"
     };
+    // Functions that only use their arguments' values, so a cell can be shown as its value without changing
+    // the meaning. Left out on purpose: functions that use the reference itself (ROW, COLUMN, OFFSET, INDEX,
+    // CELL) or want a range where a single cell is written (COUNTIF, SUMIF, VLOOKUP, MATCH...).
     private static readonly HashSet<string> ValueFunctions = new(StringComparer.OrdinalIgnoreCase)
     {
-        "SUM", "AVERAGE", "MIN", "MAX", "ABS", "ROUND", "ROUNDUP", "ROUNDDOWN",
-        "INT", "TRUNC", "MOD", "POWER", "SQRT", "IF", "IFS", "IFERROR", "IFNA",
-        "AND", "OR", "NOT"
+        // Math and statistics
+        "SUM", "AVERAGE", "MIN", "MAX", "MEDIAN", "PRODUCT", "SUMSQ", "ABS", "SIGN",
+        "ROUND", "ROUNDUP", "ROUNDDOWN", "INT", "TRUNC", "MROUND", "EVEN", "ODD",
+        "CEILING", "CEILING.MATH", "CEILING.PRECISE", "FLOOR", "FLOOR.MATH", "FLOOR.PRECISE",
+        "MOD", "QUOTIENT", "POWER", "SQRT", "EXP", "LN", "LOG", "LOG10", "FACT", "GCD", "LCM",
+        "COMBIN", "PERMUT", "PI", "RADIANS", "DEGREES", "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "ATAN2",
+        // Dates and times
+        "DATE", "TIME", "YEAR", "MONTH", "DAY", "HOUR", "MINUTE", "SECOND", "WEEKDAY", "EDATE", "EOMONTH",
+        "DAYS", "DATEDIF", "YEARFRAC",
+        // Logical, conditional and checks
+        "IF", "IFS", "IFERROR", "IFNA", "SWITCH", "AND", "OR", "NOT", "XOR",
+        "ISNUMBER", "ISTEXT", "ISNONTEXT", "ISLOGICAL", "ISERROR", "ISERR", "ISNA", "ISEVEN", "ISODD",
+        // Text
+        "LEFT", "RIGHT", "MID", "LEN", "TEXT", "VALUE", "NUMBERVALUE", "CONCAT", "CONCATENATE", "TRIM",
+        "UPPER", "LOWER", "PROPER", "REPT", "SUBSTITUTE", "REPLACE", "FIND", "SEARCH", "EXACT", "FIXED",
+        "ASC", "JIS"
+    };
+    // Functions whose arguments are read as text, so a text or TRUE/FALSE value is shown there as well.
+    private static readonly HashSet<string> TextFunctions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "LEFT", "RIGHT", "MID", "LEN", "TEXT", "VALUE", "NUMBERVALUE", "CONCAT", "CONCATENATE", "TRIM",
+        "UPPER", "LOWER", "PROPER", "REPT", "SUBSTITUTE", "REPLACE", "FIND", "SEARCH", "EXACT", "FIXED",
+        "ASC", "JIS", "ISNUMBER", "ISTEXT", "ISNONTEXT", "ISLOGICAL", "ISERROR", "ISERR", "ISNA",
+        "AND", "OR", "NOT", "XOR"
     };
     private readonly Dictionary<string, string> sheets = sheetNames.ToDictionary(s => s, StringComparer.OrdinalIgnoreCase);
     private readonly ILookup<string, NameSnapshot> names = definedNames.ToLookup(n => n.Name, StringComparer.OrdinalIgnoreCase);
@@ -96,7 +120,9 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
                 // Text is meaningful only directly under a comparison, a join or a conditional function;
                 // inside SUM or arithmetic a text value would change what the formula means.
                 var childrenAcceptText = node.Kind == FormulaNodeKind.ComparisonOrJoin
-                    || (node.Kind == FormulaNodeKind.Function && ConditionalFunctions.Contains(ShortFunctionName(node.Text!)));
+                    || (node.Kind == FormulaNodeKind.Function
+                        && ShortFunctionName(node.Text!) is var name
+                        && (ConditionalFunctions.Contains(name) || TextFunctions.Contains(name)));
                 for (var i = children.Count - 1; i >= 0; i--)
                     stack.Push((children[i], canSubstitute, childrenAcceptText));
             }
@@ -288,7 +314,16 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
         return ConditionalFunctions.Contains(shortName);
     }
 
-    private static string ShortFunctionName(string name) => name[(name.LastIndexOf('.') + 1)..];
+    /// <summary>
+    /// The name without the file's prefixes for newer functions (_xlfn._xlws.SORT → SORT). Dots that belong
+    /// to the name itself stay: CEILING.MATH.
+    /// </summary>
+    private static string ShortFunctionName(string name)
+    {
+        while (name.StartsWith("_xl", StringComparison.OrdinalIgnoreCase) && name.IndexOf('.') is > 0 and var dot)
+            name = name[(dot + 1)..];
+        return name;
+    }
 
     private void AddName(string name, string scope, List<FormulaReference> references, HashSet<string> warnings)
     {
