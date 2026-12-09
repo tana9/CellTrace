@@ -337,6 +337,98 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Test]
+    public async Task OpenCommandAsksForAWorkbookStartingInTheCurrentFolder()
+    {
+        var dialogs = new FakeDialogs();
+        var state = CreateState(dialogs: dialogs);
+        Assert.That(state.OpenCommand.CanExecute(null), Is.False); // the view is not ready yet
+        await state.AttachViewAsync(new FakeView());
+
+        await state.OpenCommand.ExecuteAsync(null); // cancelled
+        Assert.That(state.Workbook, Is.Null);
+
+        dialogs.Workbook = Workbook("売上.xlsx");
+        await state.OpenCommand.ExecuteAsync(null);
+        Assert.That(state.Workbook?.FileName, Is.EqualTo("売上.xlsx"));
+
+        dialogs.Workbook = null;
+        await state.OpenCommand.ExecuteAsync(null);
+        Assert.That(dialogs.InitialDirectories, Is.EqualTo(new string?[] { null, null, data.FullName }));
+    }
+
+    [Test]
+    public async Task ExportCommandAsksForOptionsThenAPathAndStopsWhenEitherIsCancelled()
+    {
+        var writer = new FakeWriter();
+        var dialogs = new FakeDialogs();
+        var state = CreateState(writer: writer, dialogs: dialogs);
+        await state.AttachViewAsync(new FakeView());
+        Assert.That(state.ExportCommand.CanExecute(null), Is.False); // nothing open yet
+        await state.OpenAsync(Workbook("売上.xlsx"));
+        Assert.That(state.ExportCommand.CanExecute(null), Is.True);
+
+        await state.ExportCommand.ExecuteAsync(null); // options cancelled
+        Assert.That(dialogs.SuggestedNames, Is.Empty);
+
+        dialogs.Options = new WorkbookReportOptions(WorkbookReportScope.AllSheets);
+        await state.ExportCommand.ExecuteAsync(null); // path cancelled
+        Assert.That(dialogs.SuggestedNames, Is.EqualTo(new[] { "売上-CellTrace-Viewer.html" }));
+        Assert.That(writer.Path, Is.Null);
+
+        dialogs.ReportPath = @"C:\out\売上.html";
+        await state.ExportCommand.ExecuteAsync(null);
+        Assert.That(writer.Path, Is.EqualTo(@"C:\out\売上.html"));
+        Assert.That(writer.Options?.Scope, Is.EqualTo(WorkbookReportScope.AllSheets));
+    }
+
+    [Test]
+    public async Task RecentCommandsOpenAndClearTheList()
+    {
+        var state = CreateState();
+        await state.AttachViewAsync(new FakeView());
+        var path = Workbook("一.xlsx");
+        await state.OpenAsync(path);
+        await state.OpenSampleCommand.ExecuteAsync(null);
+
+        var entry = Enumerable.Single(state.RecentWorkbookEntries);
+        Assert.That(entry.FileName, Is.EqualTo("一.xlsx"));
+        Assert.That(entry.Folder, Is.EqualTo(data.Name));
+        Assert.That(new RecentWorkbookEntry(@"C:\一.xlsx").Folder, Is.EqualTo(@"C:\"));
+
+        await state.OpenRecentCommand.ExecuteAsync(entry.Path);
+        Assert.That(state.WorkbookPath, Is.EqualTo(path));
+
+        state.ClearRecentWorkbooksCommand.Execute(null);
+        Assert.That(state.RecentWorkbookEntries, Is.Empty);
+    }
+
+    [Test]
+    public async Task DropShowsTheCueOnlyForOneSupportedWorkbook()
+    {
+        var state = CreateState();
+        var path = Workbook("売上.xlsx");
+        Assert.That(state.PreviewDrop([path]), Is.False); // the view is not ready yet
+        await state.AttachViewAsync(new FakeView());
+
+        Assert.That(state.PreviewDrop([path]), Is.True);
+        Assert.That(state.IsDropCueVisible, Is.True);
+        state.CancelDrop();
+        Assert.That(state.IsDropCueVisible, Is.False);
+        Assert.That(state.PreviewDrop([path, Workbook("二.xlsx")]), Is.False);
+        Assert.That(state.PreviewDrop([Workbook("メモ.txt")]), Is.False);
+        Assert.That(state.PreviewDrop(null), Is.False);
+
+        await state.DropAsync([Workbook("メモ.txt")]);
+        Assert.That(state.Status, Does.Contain("1つ選んでください"));
+        Assert.That(state.Workbook, Is.Null);
+
+        state.PreviewDrop([path]);
+        await state.DropAsync([path]);
+        Assert.That(state.IsDropCueVisible, Is.False);
+        Assert.That(state.Workbook?.FileName, Is.EqualTo("売上.xlsx"));
+    }
+
+    [Test]
     public void ErrorLogAppendsEntriesAndKeepsOnePreviousFile()
     {
         var log = new ErrorLog(Path.Combine(data.FullName, "logs", "celltrace.log"));
@@ -355,7 +447,7 @@ public sealed class MainWindowViewModelTests : IDisposable
     private string Workbook(string name) => Path.Combine(data.FullName, name);
 
     private MainWindowViewModel CreateState(FakeReader? reader = null, RecentWorkbooks? recent = null,
-        FakeWriter? writer = null, ErrorLog? log = null) =>
+        FakeWriter? writer = null, ErrorLog? log = null, FakeDialogs? dialogs = null) =>
         new(new OpenWorkbook(reader ?? new FakeReader()),
             new ExportWorkbookReport(writer ?? new FakeWriter(), new ReviewWorkbook(new NoReview())),
             recent ?? new RecentWorkbooks(Path.Combine(data.FullName, "recent-" + Guid.NewGuid() + ".json")),
@@ -364,7 +456,31 @@ public sealed class MainWindowViewModelTests : IDisposable
                 watched.Add((path, changed));
                 return new Disposable(() => watchersDisposed++);
             },
-            log ?? new ErrorLog(Path.Combine(data.FullName, "unused.log")));
+            log ?? new ErrorLog(Path.Combine(data.FullName, "unused.log")),
+            dialogs);
+
+    private sealed class FakeDialogs : IWorkbookDialogs
+    {
+        public string? Workbook { get; set; }
+        public WorkbookReportOptions? Options { get; set; }
+        public string? ReportPath { get; set; }
+        public List<string?> InitialDirectories { get; } = [];
+        public List<string> SuggestedNames { get; } = [];
+
+        public string? PickWorkbook(string? initialDirectory)
+        {
+            InitialDirectories.Add(initialDirectory);
+            return Workbook;
+        }
+
+        public WorkbookReportOptions? AskReportOptions(WorkbookSnapshot workbook) => Options;
+
+        public string? PickReportPath(string suggestedFileName)
+        {
+            SuggestedNames.Add(suggestedFileName);
+            return ReportPath;
+        }
+    }
 
     private sealed class FakeReader : IWorkbookReader
     {
@@ -421,6 +537,7 @@ public sealed class MainWindowViewModelTests : IDisposable
     private sealed class FakeWriter : IWorkbookReportWriter
     {
         public string? Path { get; private set; }
+        public WorkbookReportOptions? Options { get; private set; }
         public Exception? Failure { get; set; }
 
         public void Write(string path, WorkbookSnapshot workbook, WorkbookReportOptions options)
@@ -428,6 +545,7 @@ public sealed class MainWindowViewModelTests : IDisposable
             if (Failure is not null)
                 throw Failure;
             Path = path;
+            Options = options;
         }
     }
 

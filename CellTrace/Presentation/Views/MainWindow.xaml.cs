@@ -1,24 +1,21 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Media;
 using CellTrace.Application.Workbooks;
 using CellTrace.Presentation.ViewModels;
 using CellTrace.Presentation.WebView;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Win32;
 
 namespace CellTrace.Presentation.Views;
 
 /// <summary>
-/// Hosts the viewer and turns user input into view model calls: dialogs, drag and drop, shortcuts
-/// and the remembered window position. Workflows and status text live in <see cref="MainWindowViewModel"/>.
+/// Hosts the viewer, forwards drag and drop and shortcuts to the view model and remembers the window position.
+/// Workflows, commands and status text live in <see cref="MainWindowViewModel"/>; dialogs in <see cref="WorkbookDialogs"/>.
 /// </summary>
 public partial class MainWindow : Window
 {
-    private static readonly SolidColorBrush NormalDropOutline = CreateNormalDropOutline();
     private readonly MainWindowViewModel state;
     private readonly WorkbookWebView viewer;
     private bool closing;
@@ -29,7 +26,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         // File change notices arrive on a background thread; hand them to the UI thread.
         state = new MainWindowViewModel(openWorkbook, exportReport,
-            watchFile: (path, changed) => WorkbookFileWatcher.Watch(path, () => Dispatcher.InvokeAsync(changed)));
+            watchFile: (path, changed) => WorkbookFileWatcher.Watch(path, () => Dispatcher.InvokeAsync(changed)),
+            dialogs: new WorkbookDialogs(this));
         viewer = new WorkbookWebView(Preview, review);
         viewer.WorkbookDropped += path => _ = state.OpenAsync(path);
         viewer.InvalidDrop += state.ReportInvalidDrop;
@@ -58,13 +56,6 @@ public partial class MainWindow : Window
         Topmost = false;
         if (path.Length > 0)
             _ = state.OpenAsync(path);
-    }
-
-    private static SolidColorBrush CreateNormalDropOutline()
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(88, 149, 124));
-        brush.Freeze();
-        return brush;
     }
 
     private async void InitializeOnLoad(object sender, RoutedEventArgs e)
@@ -98,8 +89,7 @@ public partial class MainWindow : Window
         if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
         {
             e.Handled = true;
-            if (state.ReloadCommand.CanExecute(null))
-                await state.ReloadCommand.ExecuteAsync(null);
+            await ExecuteAsync(state.ReloadCommand);
             return;
         }
 
@@ -109,7 +99,7 @@ public partial class MainWindow : Window
         if (e.Key == Key.O)
         {
             e.Handled = true;
-            await OpenWithDialogAsync();
+            await ExecuteAsync(state.OpenCommand);
         }
         else if (e.Key is Key.PageUp or Key.PageDown)
         {
@@ -126,38 +116,27 @@ public partial class MainWindow : Window
         viewer.Dispose();
     }
 
-    private async void Open_Click(object sender, RoutedEventArgs e) => await OpenWithDialogAsync();
-
-    private async Task OpenWithDialogAsync()
+    private static async Task ExecuteAsync(IAsyncRelayCommand command)
     {
-        if (!state.CanOpenWorkbook)
-            return;
-
-        var dialog = new OpenFileDialog
-        {
-            Filter = $"Excel ブック ({WorkbookFormats.Pattern})|{WorkbookFormats.Pattern}",
-            Multiselect = false
-        };
-        if (state.WorkbookPath is { } current)
-            dialog.InitialDirectory = Path.GetDirectoryName(current);
-        if (dialog.ShowDialog(this) == true)
-            await state.OpenAsync(dialog.FileName);
+        if (command.CanExecute(null))
+            await command.ExecuteAsync(null);
     }
 
+    /// <summary>Opens the recent list under its button. The list is built when shown, from the view model's entries.</summary>
     private void Recent_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = RecentButton, Placement = PlacementMode.Bottom };
-        foreach (var path in state.RecentWorkbooks)
+        foreach (var entry in state.RecentWorkbookEntries)
         {
-            var item = new MenuItem
+            menu.Items.Add(new MenuItem
             {
                 // A leading underscore would become an access key; keep file names literal.
-                Header = new TextBlock { Text = Path.GetFileName(path) },
-                ToolTip = path,
-                InputGestureText = ShortFolder(path)
-            };
-            item.Click += async (_, _) => await state.OpenAsync(path);
-            menu.Items.Add(item);
+                Header = new TextBlock { Text = entry.FileName },
+                ToolTip = entry.Path,
+                InputGestureText = entry.Folder,
+                Command = state.OpenRecentCommand,
+                CommandParameter = entry.Path
+            });
         }
 
         if (menu.Items.Count == 0)
@@ -167,74 +146,27 @@ public partial class MainWindow : Window
         else
         {
             menu.Items.Add(new Separator());
-            var clear = new MenuItem { Header = "一覧を消去" };
-            clear.Click += (_, _) => state.ClearRecentWorkbooks();
-            menu.Items.Add(clear);
+            menu.Items.Add(new MenuItem { Header = "一覧を消去", Command = state.ClearRecentWorkbooksCommand });
         }
         menu.IsOpen = true;
     }
 
-    private static string ShortFolder(string path) =>
-        Path.GetFileName(Path.GetDirectoryName(path)) is { Length: > 0 } folder ? folder : Path.GetPathRoot(path) ?? "";
-
-    private async void Sample_Click(object sender, RoutedEventArgs e) => await state.OpenSampleAsync();
-
-    private async void Export_Click(object sender, RoutedEventArgs e)
-    {
-        if (!state.CanExportReport || closing || state.Workbook is not { } workbook)
-            return;
-
-        var options = new ReportOptionsDialog(workbook) { Owner = this };
-        if (options.ShowDialog() != true)
-            return;
-
-        var reportOptions = options.Options;
-        var dialog = new SaveFileDialog
-        {
-            Title = "HTMLレポートの保存先を選ぶ",
-            Filter = "HTML レポート (*.html)|*.html",
-            DefaultExt = ".html",
-            AddExtension = true,
-            OverwritePrompt = true,
-            FileName = Path.GetFileNameWithoutExtension(workbook.FileName) + "-CellTrace-Viewer.html"
-        };
-        if (dialog.ShowDialog(this) == true)
-            await state.ExportAsync(dialog.FileName, reportOptions);
-    }
-
     private void Drop_DragOver(object sender, DragEventArgs e)
     {
-        var canDrop = state.CanOpenWorkbook && FindDroppedWorkbook(e.Data) is not null;
-        e.Effects = canDrop ? DragDropEffects.Copy : DragDropEffects.None;
-        SetNativeDropCue(canDrop);
+        e.Effects = state.PreviewDrop(DroppedFiles(e.Data)) ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
-    private void Drop_DragLeave(object sender, DragEventArgs e) => SetNativeDropCue(false);
-
-    private void SetNativeDropCue(bool active)
-    {
-        OpenDropOutline.Stroke = active ? Brushes.DodgerBlue : NormalDropOutline;
-        OpenDropOutline.StrokeThickness = active ? 2 : 1.2;
-        DropCue.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-    }
+    private void Drop_DragLeave(object sender, DragEventArgs e) => state.CancelDrop();
 
     private async void Drop_File(object sender, DragEventArgs e)
     {
-        SetNativeDropCue(false);
         e.Handled = true;
-        if (!state.CanOpenWorkbook)
-            return;
-
-        if (FindDroppedWorkbook(e.Data) is string path)
-            await state.OpenAsync(path);
-        else
-            state.ReportInvalidDrop();
+        await state.DropAsync(DroppedFiles(e.Data));
     }
 
-    private static string? FindDroppedWorkbook(IDataObject data) =>
-        data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } paths
-        && WorkbookFormats.IsSupported(paths[0]) ? paths[0] : null;
+    private static string[]? DroppedFiles(IDataObject data) =>
+        data.GetDataPresent(DataFormats.FileDrop) ? data.GetData(DataFormats.FileDrop) as string[] : null;
 
     private void RestorePlacement()
     {

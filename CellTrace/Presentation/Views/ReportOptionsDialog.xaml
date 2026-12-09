@@ -13,11 +13,11 @@
      SelectedValuePath="Value" SelectedValue="{Binding Scope, Mode=TwoWay}" Padding="8,5"/>
   <WrapPanel Margin="0,9,0,0" Visibility="{Binding IsCustomScope, Converter={StaticResource BooleanToVisibility}}">
    <Button x:Name="SelectAllSheetsButton" Content="全選択" ToolTip="非表示シートも含め、すべて選びます。"
-           Click="SelectAll_Click" Padding="10,4" Margin="0,0,6,3"/>
+           Command="{Binding SelectAllSheetsCommand}" Padding="10,4" Margin="0,0,6,3"/>
    <Button x:Name="SelectVisibleSheetsButton" Content="非表示を除いて選択"
-           Click="SelectVisible_Click" Padding="10,4" Margin="0,0,6,3"/>
+           Command="{Binding SelectVisibleSheetsCommand}" Padding="10,4" Margin="0,0,6,3"/>
    <Button x:Name="ClearSheetsButton" Content="全解除"
-           Click="ClearSelection_Click" Padding="10,4" Margin="0,0,0,3"/>
+           Command="{Binding ClearSheetSelectionCommand}" Padding="10,4" Margin="0,0,0,3"/>
   </WrapPanel>
   <ScrollViewer Margin="0,6,0,0" MaxHeight="180" VerticalScrollBarVisibility="Auto"
                 Visibility="{Binding IsCustomScope, Converter={StaticResource BooleanToVisibility}}">

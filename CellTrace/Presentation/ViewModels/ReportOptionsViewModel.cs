@@ -1,13 +1,12 @@
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace CellTrace.Presentation.ViewModels;
 
-internal sealed class ReportOptionsViewModel : ObservableObject
+internal sealed partial class ReportOptionsViewModel : ObservableObject
 {
-    private WorkbookReportScope scope;
-    private bool includeReview;
     private bool updatingSelection;
 
     public ReportOptionsViewModel(WorkbookSnapshot workbook)
@@ -30,19 +29,13 @@ internal sealed class ReportOptionsViewModel : ObservableObject
 
     public ReportSheetOption[] Sheets { get; }
 
-    public WorkbookReportScope Scope
-    {
-        get => scope;
-        set
-        {
-            if (!SetProperty(ref scope, value))
-                return;
-            OnPropertyChanged(nameof(IsCustomScope));
-            NotifySelection();
-        }
-    }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomScope), nameof(CanContinue), nameof(SelectionSummary))]
+    public partial WorkbookReportScope Scope { get; set; }
 
-    public bool IncludeReview { get => includeReview; set => SetProperty(ref includeReview, value); }
+    [ObservableProperty]
+    public partial bool IncludeReview { get; set; }
+
     public bool IsCustomScope => Scope == WorkbookReportScope.SelectedSheets;
     public bool CanContinue => IncludedSheets.Any();
     public string SelectionSummary => $"出力するシート：{IncludedSheets.Count()} / {Sheets.Length}";
@@ -50,10 +43,13 @@ internal sealed class ReportOptionsViewModel : ObservableObject
     public WorkbookReportOptions BuildOptions() => new(Scope, IncludeReview,
         IsCustomScope ? IncludedSheets.Select(sheet => sheet.Name).ToArray() : null);
 
+    [RelayCommand]
     public void SelectAllSheets() => UpdateSheetSelection(_ => true);
 
+    [RelayCommand]
     public void SelectVisibleSheets() => UpdateSheetSelection(sheet => !sheet.IsHidden);
 
+    [RelayCommand]
     public void ClearSheetSelection() => UpdateSheetSelection(_ => false);
 
     private void UpdateSheetSelection(Func<ReportSheetOption, bool> select)
@@ -87,11 +83,12 @@ internal sealed class ReportOptionsViewModel : ObservableObject
 
 internal sealed record ReportScopeChoice(WorkbookReportScope Value, string Label);
 
-internal sealed class ReportSheetOption(string name, bool hidden) : ObservableObject
+internal sealed partial class ReportSheetOption(string name, bool hidden) : ObservableObject
 {
-    private bool selected;
     public string Name { get; } = name;
     public bool IsHidden { get; } = hidden;
     public string Label => IsHidden ? Name + "（非表示）" : Name;
-    public bool IsSelected { get => selected; set => SetProperty(ref selected, value); }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
 }

@@ -10,7 +10,7 @@ namespace CellTrace.Presentation.ViewModels;
 /// The main window's state and workflows: opening, reloading, cancelling and exporting a workbook.
 /// The window only shows dialogs and forwards user input here.
 /// </summary>
-internal sealed class MainWindowViewModel : ObservableObject
+internal sealed partial class MainWindowViewModel : ObservableObject
 {
     internal const string SampleFileName = "SalesSample.xlsx";
     private const string ReadOnlyStatus = "読み取り専用";
@@ -20,6 +20,7 @@ internal sealed class MainWindowViewModel : ObservableObject
     private readonly RecentWorkbooks recent;
     private readonly Func<string, Action, IDisposable> watchFile;
     private readonly ErrorLog log;
+    private readonly IWorkbookDialogs? dialogs;
     private IWorkbookView? view;
     private CancellationTokenSource? loading;
     private WorkbookObservation? observation;
@@ -27,111 +28,76 @@ internal sealed class MainWindowViewModel : ObservableObject
     private string? queuedPath;
     private bool closed;
 
-    private string status = "初期化中…";
-    private bool isReady;
-    private bool isBusy;
-    private WorkbookSnapshot? workbook;
-    private string? workbookPath;
-    private bool isWorkbookOutdated;
-    private WorkbookLoadProgress? loadingWorkbook;
-    private WorkbookLoadError? loadError;
-    private IReadOnlyList<string> recentWorkbooks;
-
     /// <param name="watchFile">Starts watching a workbook file; the callback may run on any thread and is marshalled by the caller.</param>
+    /// <param name="dialogs">Asks the user for files and report options; without it the dialog commands do nothing.</param>
     public MainWindowViewModel(OpenWorkbook openWorkbook, ExportWorkbookReport exportReport,
-        RecentWorkbooks? recent = null, Func<string, Action, IDisposable>? watchFile = null, ErrorLog? log = null)
+        RecentWorkbooks? recent = null, Func<string, Action, IDisposable>? watchFile = null, ErrorLog? log = null,
+        IWorkbookDialogs? dialogs = null)
     {
         this.openWorkbook = openWorkbook;
         this.exportReport = exportReport;
         this.recent = recent ?? Presentation.RecentWorkbooks.Default;
         this.watchFile = watchFile ?? WorkbookFileWatcher.Watch;
         this.log = log ?? ErrorLog.Default;
-        recentWorkbooks = this.recent.Load();
-        CancelLoadingCommand = new RelayCommand(CancelLoading, () => IsLoadingWorkbook);
-        DismissLoadErrorCommand = new RelayCommand(DismissLoadError);
-        OpenErrorLogCommand = new RelayCommand(this.log.Reveal);
-        ReloadCommand = new AsyncRelayCommand(ReloadAsync, () => CanReload);
+        this.dialogs = dialogs;
+        RecentWorkbooks = this.recent.Load();
+        Status = "初期化中…";
     }
 
-    public IRelayCommand CancelLoadingCommand { get; }
-    public IRelayCommand DismissLoadErrorCommand { get; }
-    public IRelayCommand OpenErrorLogCommand { get; }
-    public IAsyncRelayCommand ReloadCommand { get; }
-
-    public WorkbookSnapshot? Workbook
-    {
-        get => workbook;
-        private set
-        {
-            if (!SetProperty(ref workbook, value))
-                return;
-
-            OnPropertyChanged(nameof(WorkbookName));
-            OnPropertyChanged(nameof(WindowTitle));
-            OnPropertyChanged(nameof(DropCueText));
-            NotifyWorkbookActions();
-        }
-    }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WorkbookName), nameof(WindowTitle), nameof(DropCueText), nameof(CanExportReport))]
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
+    public partial WorkbookSnapshot? Workbook { get; private set; }
 
     /// <summary>The full path of the shown workbook; null for the bundled sample.</summary>
-    public string? WorkbookPath
-    {
-        get => workbookPath;
-        private set
-        {
-            if (SetProperty(ref workbookPath, value))
-                NotifyWorkbookActions();
-        }
-    }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReload))]
+    [NotifyCanExecuteChangedFor(nameof(ReloadCommand))]
+    public partial string? WorkbookPath { get; private set; }
 
     public string WorkbookName => Workbook?.FileName ?? "ブック未選択";
     public string WindowTitle => Workbook is null
         ? $"CellTrace {AppInfo.Version} | Excel 参照ビュー"
         : $"{Workbook.FileName} - CellTrace {AppInfo.Version}";
     public string DropCueText => Workbook is null ? "ここに Excel ブックをドロップ" : "ここに Excel ブックをドロップして切り替え";
-    public string Status { get => status; private set => SetProperty(ref status, value); }
+
+    [ObservableProperty]
+    public partial string Status { get; private set; }
 
     /// <summary>True when the shown workbook's file was saved again after it was read.</summary>
-    public bool IsWorkbookOutdated { get => isWorkbookOutdated; private set => SetProperty(ref isWorkbookOutdated, value); }
+    [ObservableProperty]
+    public partial bool IsWorkbookOutdated { get; private set; }
 
-    public IReadOnlyList<string> RecentWorkbooks { get => recentWorkbooks; private set => SetProperty(ref recentWorkbooks, value); }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RecentWorkbookEntries))]
+    public partial IReadOnlyList<string> RecentWorkbooks { get; private set; }
 
-    public WorkbookLoadProgress? LoadingWorkbook
-    {
-        get => loadingWorkbook;
-        private set
-        {
-            var wasLoading = IsLoadingWorkbook;
-            if (!SetProperty(ref loadingWorkbook, value) || wasLoading == IsLoadingWorkbook)
-                return;
-            OnPropertyChanged(nameof(IsLoadingWorkbook));
-            CancelLoadingCommand.NotifyCanExecuteChanged();
-        }
-    }
+    public IReadOnlyList<RecentWorkbookEntry> RecentWorkbookEntries =>
+        RecentWorkbooks.Select(path => new RecentWorkbookEntry(path)).ToArray();
+
+    /// <summary>True while files that can be opened are dragged over the window.</summary>
+    [ObservableProperty]
+    public partial bool IsDropCueVisible { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoadingWorkbook))]
+    [NotifyCanExecuteChangedFor(nameof(CancelLoadingCommand))]
+    public partial WorkbookLoadProgress? LoadingWorkbook { get; private set; }
 
     public bool IsLoadingWorkbook => LoadingWorkbook is not null;
 
-    public WorkbookLoadError? LoadError
-    {
-        get => loadError;
-        private set
-        {
-            if (SetProperty(ref loadError, value))
-                OnPropertyChanged(nameof(HasLoadError));
-        }
-    }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLoadError))]
+    public partial WorkbookLoadError? LoadError { get; private set; }
 
     public bool HasLoadError => LoadError is not null;
-    public bool IsReady
-    {
-        get => isReady;
-        private set { if (SetProperty(ref isReady, value)) NotifyWorkbookActions(); }
-    }
-    public bool IsBusy
-    {
-        get => isBusy;
-        private set { if (SetProperty(ref isBusy, value)) NotifyWorkbookActions(); }
-    }
+
+    [ObservableProperty]
+    public partial bool IsReady { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
     public bool CanOpenWorkbook => IsReady && !IsBusy;
     public bool CanExportReport => CanOpenWorkbook && Workbook is not null;
     public bool CanReload => CanOpenWorkbook && WorkbookPath is not null;
@@ -152,6 +118,28 @@ internal sealed class MainWindowViewModel : ObservableObject
     public void ReportViewUnavailable(string message) => SetStatus(message);
 
     public void ReportInvalidDrop() => SetStatus($"Excel ブック（{WorkbookFormats.Names}）を1つ選んでください。");
+
+    /// <summary>Files are dragged over the window: shows the drop cue and returns whether they can be dropped.</summary>
+    /// <param name="paths">The dragged files, or null when the drag carries none.</param>
+    public bool PreviewDrop(IReadOnlyList<string>? paths) =>
+        IsDropCueVisible = CanOpenWorkbook && DroppedWorkbook(paths) is not null;
+
+    public void CancelDrop() => IsDropCueVisible = false;
+
+    /// <summary>Opens a dropped workbook, or explains that only one supported workbook can be dropped.</summary>
+    public Task DropAsync(IReadOnlyList<string>? paths)
+    {
+        IsDropCueVisible = false;
+        if (!CanOpenWorkbook)
+            return Task.CompletedTask;
+        if (DroppedWorkbook(paths) is { } path)
+            return OpenAsync(path);
+        ReportInvalidDrop();
+        return Task.CompletedTask;
+    }
+
+    private static string? DroppedWorkbook(IReadOnlyList<string>? paths) =>
+        paths is [var path] && WorkbookFormats.IsSupported(path) ? path : null;
 
     /// <summary>Opens a workbook file. Before the view is ready, the latest request waits and opens once it is.</summary>
     public Task OpenAsync(string path)
@@ -180,9 +168,11 @@ internal sealed class MainWindowViewModel : ObservableObject
         return LoadAsync(cancel => openWorkbook.ExecuteAsync(fullPath, cancel), Path.GetFileName(fullPath), fullPath);
     }
 
+    [RelayCommand(CanExecute = nameof(CanOpenWorkbook))]
     public Task OpenSampleAsync() =>
         LoadAsync(cancel => openWorkbook.ExecuteAsync(OpenBundledSample, SampleFileName, cancel), SampleFileName, null);
 
+    [RelayCommand]
     public void ClearRecentWorkbooks() => RecentWorkbooks = recent.Clear();
 
     public async Task<bool> SwitchSheetAsync(int step)
@@ -241,7 +231,36 @@ internal sealed class MainWindowViewModel : ObservableObject
         observation = null;
     }
 
+    [RelayCommand(CanExecute = nameof(CanReload))]
     private Task ReloadAsync() => WorkbookPath is { } path ? OpenAsync(path) : Task.CompletedTask;
+
+    /// <summary>Asks for a workbook, starting in the shown workbook's folder, and opens it.</summary>
+    [RelayCommand(CanExecute = nameof(CanOpenWorkbook))]
+    private Task OpenAsync()
+    {
+        if (!CanOpenWorkbook || closed || dialogs is null)
+            return Task.CompletedTask;
+
+        var folder = WorkbookPath is { } current ? Path.GetDirectoryName(current) : null;
+        return dialogs.PickWorkbook(folder) is { } path ? OpenAsync(path) : Task.CompletedTask;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanOpenWorkbook))]
+    private Task OpenRecentAsync(string path) => OpenAsync(path);
+
+    /// <summary>Asks for the report options and then the file to save, and exports the shown workbook.</summary>
+    [RelayCommand(CanExecute = nameof(CanExportReport))]
+    private async Task ExportAsync()
+    {
+        if (!CanExportReport || closed || dialogs is null || Workbook is not { } source)
+            return;
+
+        if (dialogs.AskReportOptions(source) is not { } options)
+            return;
+        var suggested = Path.GetFileNameWithoutExtension(source.FileName) + "-CellTrace-Viewer.html";
+        if (dialogs.PickReportPath(suggested) is { } path)
+            await ExportAsync(path, options);
+    }
 
     private async Task LoadAsync(Func<CancellationToken, Task<WorkbookSnapshot>> load, string fileName, string? path)
     {
@@ -329,8 +348,13 @@ internal sealed class MainWindowViewModel : ObservableObject
         public void Dispose() => Watcher?.Dispose();
     }
 
+    [RelayCommand(CanExecute = nameof(IsLoadingWorkbook))]
     private void CancelLoading() => loading?.Cancel();
 
+    [RelayCommand]
+    private void OpenErrorLog() => log.Reveal();
+
+    [RelayCommand]
     private void DismissLoadError()
     {
         if (LoadError is not { } error)
@@ -359,11 +383,20 @@ internal sealed class MainWindowViewModel : ObservableObject
         typeof(MainWindowViewModel).Assembly.GetManifestResourceStream("CellTrace.Samples." + SampleFileName)
         ?? throw new FileNotFoundException("同梱サンプルが見つかりません。");
 
+    partial void OnIsReadyChanged(bool value) => NotifyWorkbookActions();
+
+    partial void OnIsBusyChanged(bool value) => NotifyWorkbookActions();
+
+    /// <summary>Readiness and busyness gate every workbook action.</summary>
     private void NotifyWorkbookActions()
     {
         OnPropertyChanged(nameof(CanOpenWorkbook));
         OnPropertyChanged(nameof(CanExportReport));
         OnPropertyChanged(nameof(CanReload));
+        OpenCommand.NotifyCanExecuteChanged();
+        OpenSampleCommand.NotifyCanExecuteChanged();
+        OpenRecentCommand.NotifyCanExecuteChanged();
+        ExportCommand.NotifyCanExecuteChanged();
         ReloadCommand.NotifyCanExecuteChanged();
     }
 }

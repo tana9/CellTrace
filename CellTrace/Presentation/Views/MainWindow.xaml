@@ -17,7 +17,7 @@
      <Button x:Name="OpenButton" AutomationProperties.AutomationId="OpenButton"
              AutomationProperties.Name="Excelを開く" AutomationProperties.HelpText="クリックして選択、または .xlsx / .xlsm をドロップ"
              AutomationProperties.AcceleratorKey="Ctrl+O" ToolTip="Excelブックを開く (Ctrl+O)"
-             Click="Open_Click" IsEnabled="{Binding CanOpenWorkbook}" Padding="13,7" MinHeight="38"
+             Command="{Binding OpenCommand}" Padding="13,7" MinHeight="38"
              FontWeight="SemiBold" BorderThickness="0" Background="#EEF7F2">
       <StackPanel Orientation="Horizontal">
        <Path Width="17" Height="15" Stretch="Uniform" Data="M1,4 L1,12 L14,12 L17,6 L5,6 L4,9 M1,4 L1,2 L6,2 L8,4 L15,4 L15,6"
@@ -26,8 +26,20 @@
        <TextBlock Text="Excelを開く…"/>
       </StackPanel>
      </Button>
-     <Rectangle x:Name="OpenDropOutline" Margin="1" Stroke="#58957C" StrokeThickness="1.2"
-                StrokeDashArray="3 2" RadiusX="6" RadiusY="6" IsHitTestVisible="False"/>
+     <Rectangle x:Name="OpenDropOutline" Margin="1" StrokeDashArray="3 2" RadiusX="6" RadiusY="6" IsHitTestVisible="False">
+      <Rectangle.Style>
+       <Style TargetType="Rectangle">
+        <Setter Property="Stroke" Value="#58957C"/>
+        <Setter Property="StrokeThickness" Value="1.2"/>
+        <Style.Triggers>
+         <DataTrigger Binding="{Binding IsDropCueVisible}" Value="True">
+          <Setter Property="Stroke" Value="DodgerBlue"/>
+          <Setter Property="StrokeThickness" Value="2"/>
+         </DataTrigger>
+        </Style.Triggers>
+       </Style>
+      </Rectangle.Style>
+     </Rectangle>
     </Grid>
     <Button x:Name="RecentButton" DockPanel.Dock="Left" AutomationProperties.AutomationId="RecentButton"
             AutomationProperties.Name="最近開いたブック" ToolTip="最近開いたブック"
@@ -36,10 +48,10 @@
      <Path Data="M0,0 L8,0 L4,5 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
     </Button>
     <Button x:Name="SampleButton" DockPanel.Dock="Right" AutomationProperties.AutomationId="SampleButton"
-            Content="サンプルを開く" Click="Sample_Click" IsEnabled="{Binding CanOpenWorkbook}"
+            Content="サンプルを開く" Command="{Binding OpenSampleCommand}"
             Padding="13,6" MinHeight="34" Margin="12,0,0,0"/>
     <Button x:Name="ExportButton" DockPanel.Dock="Right" AutomationProperties.AutomationId="ExportButton"
-            Content="HTMLを出力…" Click="Export_Click" IsEnabled="{Binding CanExportReport}"
+            Content="HTMLを出力…" Command="{Binding ExportCommand}"
             Padding="13,6" MinHeight="34" Margin="12,0,0,0"
             ToolTip="出力するシートを選び、1つのHTMLに保存します。"/>
     <StackPanel VerticalAlignment="Center">
@@ -129,7 +141,8 @@
    </Border>
   </Grid>
  </DockPanel>
- <Border x:Name="DropCue" Visibility="Collapsed" IsHitTestVisible="False" Margin="8"
+ <Border x:Name="DropCue" Visibility="{Binding IsDropCueVisible, Converter={StaticResource BooleanVisibility}}"
+         IsHitTestVisible="False" Margin="8"
          CornerRadius="10" BorderBrush="#2789CD" BorderThickness="2" Background="#182789CD">
   <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,65,12,0" Padding="15,8"
           CornerRadius="7" Background="#145A89">
