@@ -782,13 +782,13 @@ console.log('PASS: the formula preview follows INDIRECT through saved values and
  run('loadWorkbook(workbook)');
  run(`go(state('集計','B3'))`);
  const impact=run(`findDependents('集計',pt('B3')).map(k=>k.addr).join(',')`);
- a.equal(impact,'B4,B5,B17,B22');
+ a.equal(impact,'B4,B5,B16,B17,B22','B16 reaches B3 through INDIRECT("B3")');
  a.equal(elements['sources-count'].textContent,'1');
- a.equal(elements['impact-count'].textContent,'4');
- a.equal(elements.impact.attrs['aria-label'],'影響先（4件）');
+ a.equal(elements['impact-count'].textContent,'5');
+ a.equal(elements.impact.attrs['aria-label'],'影響先（5件）');
  a.equal(elements['impact-count'].className,'tab-count');
  elements.impact.click();
- a.equal(run('nav.impactCache.results.length'),4,'the list uses the same results');
+ a.equal(run('nav.impactCache.results.length'),5,'the list uses the same results');
  elements.sources.click();
  run(`go(state('設定','A3'))`);
  a.equal(elements['sources-count'].textContent,'0');
@@ -796,3 +796,38 @@ console.log('PASS: the formula preview follows INDIRECT through saved values and
  a.equal(elements.sources.attrs['aria-label'],'参照元（0件）');
 }
 console.log('PASS: the 参照元 and 影響先 tabs show their counts, 0 dimmed');
+
+// Names and table columns link to their range; INDIRECT targets join the source list, impact and tree.
+{
+ run('loadWorkbook(workbook)');
+ const previewParts=address=>{run(`go(state('集計','${address}'))`);return elements['formula-preview'].children;};
+ const name=previewParts('B3').find(p=>p.textContent==='SalesAmounts');
+ a.equal(name.title,'売上明細!E4:E6');
+ name.click();
+ a.equal(elements.selected.textContent,'売上明細!E4');a.equal(run('nav.emphasis?.addr'),'E4:E6');
+ const column=previewParts('B10').find(p=>p.textContent==='SalesDetails[小計（円）]');
+ a.equal(column.title,'売上明細!E4:E7');
+ run(`go(state('集計','B21'))`);
+ a.match(elements.links.children.map(r=>r.children[0].children[0].textContent).join('|'),/INDIRECT（保存値から） → 売上明細!E5/);
+ a.equal(elements['sources-count'].textContent,'2','設定!B7 and the INDIRECT target');
+ a.ok(run(`findDependents('売上明細',pt('E5')).map(k=>k.sheet+'!'+k.addr)`).includes('集計!B21'),'E5 lists B21 among its dependents');
+ a.ok(run(`book.index.get(id('集計','B21')).refs.some(r=>r.alias==='INDIRECT（保存値から）')`));
+ elements.trace.click();
+ a.ok(elements['trace-tree'].all().some(n=>/売上明細!E5/.test(n.textContent??'')),'the tree lists the INDIRECT target');
+ elements.sources.click();
+}
+console.log('PASS: names and table columns link to their ranges; INDIRECT targets reach sources, impact and the tree');
+
+// Ctrl+G and Ctrl+F move to the address/search box, like Excel's Go To and Find.
+{
+ const field=elements.address;
+ for (const key of ['g','G','f']) {
+  field.focused=false;let prevented=false;field.select=()=>{field.selected=true;};
+  documentEvents.keydown({key,ctrlKey:true,altKey:false,metaKey:false,shiftKey:false,isComposing:false,preventDefault(){prevented=true}});
+  a.ok(field.focused&&prevented&&field.selected,'Ctrl+'+key);
+ }
+ field.focused=false;
+ documentEvents.keydown({key:'g',ctrlKey:false,altKey:false,metaKey:false,shiftKey:false,isComposing:false,preventDefault(){}});
+ a.equal(field.focused,false,'plain G is typing, not a shortcut');
+}
+console.log('PASS: Ctrl+G and Ctrl+F focus the address and search box');

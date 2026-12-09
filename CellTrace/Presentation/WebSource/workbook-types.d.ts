@@ -117,6 +117,8 @@ interface GoOptions {
 }
 interface TraceUi {
   lookup: (sheet: string, addr: string) => CellDto | undefined;
+  /** A formula cell's references, when they differ from its analysis (INDIRECT targets added). */
+  refs?: (sheet: string, addr: string) => readonly FormulaReferenceDto[] | undefined;
   display: (cell: CellDto | undefined) => string;
   sheet: (name: string) => SheetDto | undefined;
   open: (target: TraceTarget) => void;

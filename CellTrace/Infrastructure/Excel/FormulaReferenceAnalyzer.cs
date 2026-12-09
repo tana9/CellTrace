@@ -117,6 +117,9 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
                 else if (node.Kind == FormulaNodeKind.Reference
                     && ReferenceLink(formula, offset, node.Span, references[^1]) is { } link)
                     operands.Add(link);
+                else if (node.Kind is FormulaNodeKind.Name or FormulaNodeKind.StructuredColumn
+                    && NamedLink(formula, offset, node.Span, references[^1]) is { } named)
+                    operands.Add(named);
             }
             if (node.Children is { } children)
             {
@@ -254,6 +257,22 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
         return new(start, span.Length, reference.Sheet, Address(reference.R1, reference.C1), null,
             LinkOnly: true, Range: single ? null : reference.Addr);
     }
+    /// <summary>
+    /// A defined name (SalesAmounts) or a table column (SalesDetails[小計]) kept as written and linked to the
+    /// top-left cell of the range it resolved to. Constants and whole rows or columns are left out.
+    /// </summary>
+    private static FormulaOperand? NamedLink(string formula, int offset, SymbolRange span, FormulaReference reference)
+    {
+        var start = offset + span.Start;
+        if (reference.Sheet is null || reference.Literal is not null
+            || start < 0 || span.Length <= 0 || start + span.Length > formula.Length
+            || (reference.R1 == 1 && reference.R2 == 1048576) || (reference.C1 == 1 && reference.C2 == 16384))
+            return null;
+        var single = reference.R1 == reference.R2 && reference.C1 == reference.C2;
+        return new(start, span.Length, reference.Sheet, Address(reference.R1, reference.C1), null,
+            LinkOnly: true, Range: single ? null : reference.Addr);
+    }
+
     private static string? CellAddress(ReadOnlySpan<char> text)
     {
         var plain = text.ToString().Replace("$", "", StringComparison.Ordinal).ToUpperInvariant();

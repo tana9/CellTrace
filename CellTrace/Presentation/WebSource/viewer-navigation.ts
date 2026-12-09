@@ -79,6 +79,14 @@ document.addEventListener(
   'keydown',
   e => {
     if (!nav.current || !e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.isComposing) return;
+    // Ctrl+G (Excel's Go To) and Ctrl+F (Find) both lead to the address and search box.
+    if (e.key === 'g' || e.key === 'G' || e.key === 'f' || e.key === 'F') {
+      e.preventDefault();
+      const field = $('address') as HTMLInputElement;
+      field.focus();
+      field.select();
+      return;
+    }
     if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
     e.preventDefault();
     switchSheet(e.key === 'PageUp' ? -1 : 1);

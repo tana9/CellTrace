@@ -17,7 +17,10 @@ public sealed class StructuredTableReferenceTests
         Assert.Empty(simple.Warnings);
         Assert.True(simple.HasStaticSumRanges);
         Assert.Equal(new FormulaReference("明細", "E4:E7", 4, 7, 5, 5, "Sales[Amount]"), Assert.Single(simple.Refs));
-        Assert.Null(simple.Operands);
+        // The column stays as written in the preview and links to the top of its data rows.
+        var link = Assert.Single(simple.Operands!);
+        Assert.Equal(("Sales[Amount]", "明細", "E4", "E4:E7", true),
+            ("=SUM(Sales[Amount])".Substring(link.Start, link.Length), link.Sheet, link.Address, link.Range, link.LinkOnly));
 
         var mixed = analyzer.Analyze("=SUM(sales[[#Data],[amount]],'明細'!E9)", "集計");
         Assert.True(mixed.HasStaticSumRanges);

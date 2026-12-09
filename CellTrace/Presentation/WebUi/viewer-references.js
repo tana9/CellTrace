@@ -57,6 +57,7 @@ function renderReferences(sheet, p, a) {
     if (trace) {
         $('trace-tree').replaceChildren(createReferenceTree(here(), {
             lookup: cell,
+            refs: (s, a) => book.index.get(id(s, a))?.refs,
             display,
             sheet: name => book.sheets.get(norm(name)),
             preview: (link, target) => sourcePreview.bind(link, target, sheet),

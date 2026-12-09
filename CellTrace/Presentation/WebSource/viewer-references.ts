@@ -62,6 +62,7 @@ function renderReferences(sheet: string, p: CellPosition, a: FormulaAnalysisDto)
         here(),
         {
           lookup: cell,
+          refs: (s, a) => book.index.get(id(s, a))?.refs,
           display,
           sheet: name => book.sheets.get(norm(name)),
           preview: (link, target) => sourcePreview.bind(link, target, sheet),

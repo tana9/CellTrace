@@ -108,6 +108,30 @@ function indirectTarget(
   return { sheet, address: first.addr, range };
 }
 
+const indirectAlias = 'INDIRECT（保存値から）';
+
+/**
+ * Where the formula's INDIRECT calls pointed when the file was saved, as references for the source list,
+ * the impact index and the tree. A target the formula already names directly is not repeated.
+ */
+function indirectReferences(
+  analysis: FormulaAnalysisDto,
+  lookup: (sheet: string, address: string) => CellDto | undefined,
+  context: FormulaPreviewContext,
+): SheetRange[] {
+  const found: SheetRange[] = [];
+  for (const operand of analysis.operands ?? []) {
+    if (!operand.indirect) continue;
+    const target = indirectTarget(operand.indirect, lookup, context);
+    const bounds = target && rect(target.range);
+    if (!target || !bounds) continue;
+    const same = (r: FormulaReferenceDto) => r.sheet === target.sheet && r.addr === bounds.addr;
+    if (analysis.refs.some(same) || found.some(same)) continue;
+    found.push({ sheet: target.sheet, ...bounds, alias: indirectAlias });
+  }
+  return found;
+}
+
 const previewTextLength = 40;
 
 function numberLiteral(text: string): string | null {

@@ -29,7 +29,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
     const value = el('span', api.display(item));
     value.className = 'trace-value';
     value.title = api.display(item);
-    const refs = item?.analysis?.refs ?? [];
+    const refs = api.refs?.(ref.sheet, ref.addr) ?? item?.analysis?.refs ?? [];
     const warnings = item?.analysis?.warnings ?? [];
     const cycle = path.has(key);
     if (!cycle && depth < traceDepthLimit && (refs.length || warnings.length)) {

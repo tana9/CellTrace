@@ -124,6 +124,18 @@ public sealed class ExcelAnalysisTests
     }
 
     [Fact]
+    public void LinksDefinedNamesToTheRangeTheyNameAndShowsConstantsAsValues()
+    {
+        // Outside Summary, Amount is the workbook-level 'Input Data'!$A$2:$A$5.
+        const string formula = "=SUM(Amount)*Rate+COUNTIF(Moving,1)";
+        var result = analyzer.Analyze(formula, "Last");
+        var amount = Assert.Single(result.Operands!, o => o.LinkOnly);
+        Assert.Equal(("Amount", "Input Data", "A2", "A2:A5"),
+            (formula.Substring(amount.Start, amount.Length), amount.Sheet, amount.Address, amount.Range));
+        Assert.Equal("0.1", Assert.Single(result.Operands!, o => o.Literal is not null).Literal);
+    }
+
+    [Fact]
     public void ReadsFunctionNamesThatLookLikeCellAddresses()
     {
         // LOG10, ATAN2 and DAYS360 are also valid addresses; the parser hands them over as "a cell called".
