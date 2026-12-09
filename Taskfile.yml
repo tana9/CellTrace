@@ -37,3 +37,10 @@ tasks:
       CELLTRACE_UPDATE_SAMPLE: '1'
     cmds:
       - dotnet test --solution CellTrace.slnx --filter "FullyQualifiedName~SalesSampleTests"
+
+  test:ui:
+    desc: Run WPF and WebView2 UI tests on the Windows desktop
+    env:
+      CELLTRACE_RUN_UI_TESTS: '1'
+    cmds:
+      - dotnet test --solution CellTrace.slnx --filter "TestCategory=UI"
