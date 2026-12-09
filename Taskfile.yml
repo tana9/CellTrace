@@ -4,6 +4,7 @@ tasks:
   release:
     desc: Build the self-contained Windows x64 release as one executable
     # WPF's DirectWrite bridge needs disk extraction when published as a bundle.
+    # NETSDK1244 reports that this deliberately enabled extraction mode is legacy.
     cmds:
       - >-
         dotnet publish CellTrace/CellTrace.csproj
@@ -15,6 +16,7 @@ tasks:
         -p:PublishSingleFile=true
         -p:IncludeNativeLibrariesForSelfExtract=true
         -p:IncludeAllContentForSelfExtract=true
+        -warnAsMessage:NETSDK1244
         -p:DebugType=none
         -p:DebugSymbols=false
         -p:PublishDocumentationFiles=false
