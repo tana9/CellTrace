@@ -44,7 +44,7 @@ elements.address.value='集計!J22';elements.jump.submit({preventDefault(){}});
 key('ArrowRight');key('ArrowDown');a.equal(elements.selected.textContent,'集計!K23');
 console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and viewport shift');
 
-// Excel-style jumps on 集計: B3:B5 filled, B6 blank, B7 filled, B8 blank, B9:B13 filled; used range A1:D20.
+// Excel-style jumps on 集計: B3:B5 filled, B6 blank, B7 filled, B8 blank, B9:B13 filled; used range A1:D21.
 {
  const at=address=>{elements.address.value='集計!'+address;elements.jump.submit({preventDefault(){}});};
  const selected=()=>elements.selected.textContent;
@@ -52,10 +52,10 @@ console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and v
  key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B7','over blanks to the next filled cell');
  key('ArrowDown',{ctrlKey:true});key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B13');
  key('ArrowUp',{ctrlKey:true});a.equal(selected(),'集計!B9');
- at('B20');key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B1048576','past the used range: the sheet edge');
+ at('B21');key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B1048576','past the used range: the sheet edge');
  at('C3');key('ArrowRight',{ctrlKey:true});a.equal(selected(),'集計!D3','nothing filled ahead: the used range edge');
  at('B9');a.equal(key('Home'),true);a.equal(selected(),'集計!A9');
- a.equal(key('End',{ctrlKey:true}),true);a.equal(selected(),'集計!D20');
+ a.equal(key('End',{ctrlKey:true}),true);a.equal(selected(),'集計!D21');
  a.equal(key('Home',{ctrlKey:true}),true);a.equal(selected(),'集計!A1');
  at('B3');a.equal(key('PageDown'),true);a.equal(selected(),'集計!B25');
  a.equal(key('PageUp'),true);a.equal(selected(),'集計!B3');
@@ -801,3 +801,25 @@ console.log('PASS: formula preview shows text and TRUE/FALSE where they are comp
  a.equal(panel.hidden,true);a.match(elements.selected.textContent,/^売上明細!/);
 }
 console.log('PASS: the sheet list shows, filters and jumps to sheets like Excel');
+
+// INDIRECT: the target is rebuilt from saved values, shown as its value and linked to it.
+{
+ run('loadWorkbook(workbook)');
+ const previewOf=address=>{run(`go(state('集計','${address}'))`);return elements['formula-preview'].children.map(part=>part.textContent).join('');};
+ a.equal(previewOf('B16'),'=11240');
+ elements['formula-preview'].children.find(part=>part.textContent==='11240').click();
+ a.equal(elements.selected.textContent,'集計!B3');
+ a.equal(previewOf('B21'),'=3600','the sheet name comes from 設定!B7');
+ elements['formula-preview'].children.find(part=>part.textContent==='3600').click();
+ a.equal(elements.selected.textContent,'売上明細!E5');
+ ctx.indirectCells={'S!A1':{address:'A1',value:'Other',valueType:'Text',valueState:'input'},'S!A2':{address:'A2',value:'#N/A',valueType:'Error',valueState:'cached'},'Other!C3':{address:'C3',value:'7',valueType:'Number',valueState:'input'}};
+ const preview=(formula,pieces)=>run(`formulaValueParts(${JSON.stringify(formula)},[{start:1,length:${formula.length-1},indirect:${JSON.stringify(pieces)}}],(s,a)=>indirectCells[s+'!'+a],{sheet:'S',sheetName:n=>['S','Other'].find(x=>x.toLowerCase()===n.toLowerCase())??null})`);
+ const text=parts=>parts.map(p=>p.text).join('');
+ a.equal(text(preview('=INDIRECT(A1&"!C3")',[{sheet:'S',address:'A1'},{text:'!C3'}])),'=7');
+ a.equal(text(preview('=INDIRECT("other!$C$3:D4")',[{text:'other!$C$3:D4'}])),'=Other!C3:D4','a range shows its address');
+ a.equal(preview('=INDIRECT("other!$C$3:D4")',[{text:'other!$C$3:D4'}])[1].address,'C3');
+ a.equal(text(preview('=INDIRECT("Nope!A1")',[{text:'Nope!A1'}])),'=INDIRECT("Nope!A1")','an unknown sheet stays as written');
+ a.equal(text(preview('=INDIRECT(A2)',[{sheet:'S',address:'A2'}])),'=INDIRECT(A2)','an error in the address stays as written');
+ a.equal(text(preview('=INDIRECT("B9")',[{text:'B9'}])),'=B9','a blank target shows its address');
+}
+console.log('PASS: the formula preview follows INDIRECT through saved values and links to the target');

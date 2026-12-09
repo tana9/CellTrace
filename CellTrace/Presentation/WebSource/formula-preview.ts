@@ -6,10 +6,17 @@ interface FormulaValuePart {
   address?: string | null;
 }
 
+/** Where the formula lives, so INDIRECT("B3") reads this sheet and a sheet name in its text can be checked. */
+interface FormulaPreviewContext {
+  sheet: string;
+  sheetName: (name: string) => string | null;
+}
+
 function formulaValueParts(
   formula: string,
   operands: FormulaAnalysisDto['operands'],
   lookup: (sheet: string, address: string) => CellDto | undefined,
+  context?: FormulaPreviewContext,
 ): FormulaValuePart[] {
   if (!operands?.length) return [{ text: formula }];
   const parts: FormulaValuePart[] = [];
@@ -18,6 +25,12 @@ function formulaValueParts(
     const end = operand.start + operand.length;
     if (operand.start < cursor || operand.length <= 0 || end > formula.length) continue;
     const original = formula.slice(operand.start, end);
+    if (operand.indirect) {
+      parts.push({ text: formula.slice(cursor, operand.start) });
+      parts.push(...indirectParts(original, operand, lookup, context));
+      cursor = end;
+      continue;
+    }
     const source = operand.sheet && operand.address ? lookup(operand.sheet, operand.address) : null;
     const raw =
       operand.literal != null ? numberLiteral(operand.literal) : previewLiteral(source, operand.acceptsText === true);
@@ -38,6 +51,59 @@ function formulaValueParts(
   }
   parts.push({ text: formula.slice(cursor) });
   return parts.filter(part => part.text);
+}
+
+/**
+ * INDIRECT(...) replaced by what it pointed at when the file was saved: the address is joined from its
+ * text pieces and the saved values of its cells. One cell shows its value; a range shows the address.
+ * Both link to the cell. An address that cannot be read stays as written.
+ */
+function indirectParts(
+  original: string,
+  operand: FormulaOperandDto,
+  lookup: (sheet: string, address: string) => CellDto | undefined,
+  context: FormulaPreviewContext | undefined,
+): FormulaValuePart[] {
+  const target = context ? indirectTarget(operand.indirect ?? [], lookup, context) : null;
+  if (!target) return [{ text: original }];
+  const link = { sheet: target.sheet, address: target.address };
+  const written = target.sheet === context!.sheet ? target.range : excelReference(target.sheet, target.range);
+  if (target.range !== target.address) return [{ text: written, ...link }];
+  const source = lookup(target.sheet, target.address);
+  if (source?.valueState === 'missingCache') return [{ text: '〔未取得〕', ...link }];
+  const raw = previewLiteral(source, operand.acceptsText === true);
+  if (raw === null) return [{ text: written, ...link }];
+  return /^[+-]/.test(raw) ? [{ text: '(' }, { text: raw, ...link }, { text: ')' }] : [{ text: raw, ...link }];
+}
+
+function indirectTarget(
+  pieces: NonNullable<FormulaOperandDto['indirect']>,
+  lookup: (sheet: string, address: string) => CellDto | undefined,
+  context: FormulaPreviewContext,
+): { sheet: string; address: string; range: string } | null {
+  let text = '';
+  for (const piece of pieces) {
+    if (piece.text != null) {
+      text += piece.text;
+      continue;
+    }
+    if (!piece.sheet || !piece.address) return null;
+    const source = lookup(piece.sheet, piece.address);
+    // A blank cell joins as empty text; an unsaved or error value leaves the address unknown.
+    if (!source || source.valueState === 'blank' || source.value == null) continue;
+    if (source.valueState === 'missingCache' || source.valueType === 'Error') return null;
+    text += source.valueType === 'Boolean' ? source.value.toUpperCase() : source.value;
+  }
+  const match = /^(?:(?:'((?:[^']|'')+)'|([^!'"]+))!)?(\$?[A-Z]{1,3}\$?\d+)(?::(\$?[A-Z]{1,3}\$?\d+))?$/i.exec(
+    text.trim(),
+  );
+  if (!match) return null;
+  const sheet = context.sheetName(match[1]?.replaceAll("''", "'") ?? match[2] ?? context.sheet);
+  const first = pt(match[3]!.replaceAll('$', ''));
+  const last = match[4] ? pt(match[4].replaceAll('$', '')) : first;
+  if (!sheet || !first || !last) return null;
+  const range = first.addr === last.addr ? first.addr : first.addr + ':' + last.addr;
+  return { sheet, address: first.addr, range };
 }
 
 const previewTextLength = 40;

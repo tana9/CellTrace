@@ -4,6 +4,7 @@ namespace CellTrace.Infrastructure.Excel;
 
 internal enum FormulaNodeKind
 {
+    // A Literal's Text is a number or TRUE/FALSE as written, or a text value after a leading double quote.
     Expression, Literal, Reference, Name, StructuredColumn, Function, Unsupported,
     /// <summary>A comparison (= &lt;&gt; &lt; &gt; &lt;= &gt;=) or a text join (&amp;): its operands can be shown as text.</summary>
     ComparisonOrJoin
@@ -21,19 +22,21 @@ internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode,
     private static readonly FormulaNode Empty = new(FormulaNodeKind.Expression);
     private static FormulaNode Unsupported(string reason, IReadOnlyList<FormulaNode>? args = null) =>
         new(FormulaNodeKind.Unsupported, reason, Children: args);
-    private static FormulaNode FunctionNode(ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) =>
-        new(FormulaNodeKind.Function, name.ToString(), Children: args);
+    private static FormulaNode FunctionNode(ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args, SymbolRange span) =>
+        new(FormulaNodeKind.Function, name.ToString(), Children: args, Span: span);
 
+    // Array elements need no text. The scalar literals below keep it so INDIRECT("Sheet!A1") can be read.
     public FormulaNode LogicalValue(int c, SymbolRange s, bool value) => Literal;
     public FormulaNode NumberValue(int c, SymbolRange s, double value) => Literal;
     public FormulaNode TextValue(int c, SymbolRange s, string value) => Literal;
     public FormulaNode ErrorValue(int c, SymbolRange s, ReadOnlySpan<char> value) => Empty;
     public FormulaNode BlankNode(int c, SymbolRange s) => Empty;
-    public FormulaNode LogicalNode(int c, SymbolRange s, bool value) => Literal;
+    public FormulaNode LogicalNode(int c, SymbolRange s, bool value) => new(FormulaNodeKind.Literal, value ? "TRUE" : "FALSE", Span: s);
     public FormulaNode ErrorNode(int c, SymbolRange s, ReadOnlySpan<char> value) =>
         value.Equals("#REF!", StringComparison.OrdinalIgnoreCase) ? Unsupported("無効なセル参照（#REF!）") : Empty;
-    public FormulaNode NumberNode(int c, SymbolRange s, double value) => Literal;
-    public FormulaNode TextNode(int c, SymbolRange s, string value) => Literal;
+    public FormulaNode NumberNode(int c, SymbolRange s, double value) =>
+        new(FormulaNodeKind.Literal, value.ToString(System.Globalization.CultureInfo.InvariantCulture), Span: s);
+    public FormulaNode TextNode(int c, SymbolRange s, string value) => new(FormulaNodeKind.Literal, "\"" + value, Span: s);
     public FormulaNode ArrayNode(int c, SymbolRange s, int rows, int columns, IReadOnlyList<FormulaNode> values) => Empty;
 
     public FormulaNode Reference(int c, SymbolRange s, ReferenceArea area) =>
@@ -55,7 +58,7 @@ internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode,
     public FormulaNode ExternalSheetName(int c, SymbolRange s, int book, string sheet, string name) =>
         Unsupported("外部ブックの名前は未対応");
 
-    public FormulaNode Function(int c, SymbolRange s, ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) => FunctionNode(name, args);
+    public FormulaNode Function(int c, SymbolRange s, ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) => FunctionNode(name, args, s);
     public FormulaNode Function(int c, SymbolRange s, string sheet, ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) =>
         Unsupported("シート修飾付きの関数の参照は未確定", args);
     public FormulaNode ExternalFunction(int c, SymbolRange s, int book, string sheet, ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) =>
@@ -79,6 +82,8 @@ internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode,
                     or BinaryOperation.LessOrEqualThan or BinaryOperation.GreaterOrEqualThan
                     ? FormulaNodeKind.ComparisonOrJoin
                     : FormulaNodeKind.Expression,
+                // "&" marks a text join, so INDIRECT can rebuild an address joined from pieces.
+                op == BinaryOperation.Concat ? "&" : null,
                 Children: [left, right]);
     public FormulaNode Unary(int c, SymbolRange s, UnaryOperation op, FormulaNode node) => op switch
     {

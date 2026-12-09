@@ -74,6 +74,8 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
                     canSubstitute &= node.StructuredArea == StructuredReferenceArea.ThisRow;
                     break;
                 case FormulaNodeKind.Function:
+                    if (canSubstitute && IndirectOperand(formula, offset, node, sheet, acceptsText) is { } indirect)
+                        operands.Add(indirect);
                     conditional |= CheckFunction(node.Text!, warnings);
                     canSubstitute &= ValueFunctions.Contains(ShortFunctionName(node.Text!));
                     break;
@@ -115,6 +117,46 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
             warnings.Add(ConditionalAdvisory);
         return new(references.Distinct().ToArray(), [.. warnings], operands.Count == 0 ? null : [.. operands],
             isStaticSum, unresolved);
+    }
+
+    /// <summary>
+    /// INDIRECT with an A1-style address built from text, numbers and single cells joined with &amp;.
+    /// Anything else (R1C1 style, other functions in the address) is left for the viewer to show as written.
+    /// </summary>
+    private FormulaOperand? IndirectOperand(string formula, int offset, FormulaNode node, string sheet, bool acceptsText)
+    {
+        if (!string.Equals(ShortFunctionName(node.Text!), "INDIRECT", StringComparison.OrdinalIgnoreCase)
+            || node.Children is not { Count: 1 or 2 } args
+            || (args.Count == 2 && args[1] is not { Kind: FormulaNodeKind.Literal, Text: "TRUE" }))
+            return null;
+        var start = offset + node.Span.Start;
+        if (start < 0 || node.Span.Length <= 0 || start + node.Span.Length > formula.Length)
+            return null;
+        var parts = new List<IndirectPart>();
+        return CollectIndirectParts(args[0], sheet, parts) && parts.Count <= 16
+            ? new(start, node.Span.Length, null, null, null, acceptsText, Indirect: parts)
+            : null;
+    }
+
+    private bool CollectIndirectParts(FormulaNode node, string sheet, List<IndirectPart> parts)
+    {
+        switch (node)
+        {
+            case { Kind: FormulaNodeKind.Literal, Text: { } text } when text is not ("TRUE" or "FALSE"):
+                parts.Add(new(Text: text.StartsWith('"') ? text[1..] : text));
+                return true;
+            case { Kind: FormulaNodeKind.ComparisonOrJoin, Text: "&", Children: [var left, var right] }:
+                return CollectIndirectParts(left, sheet, parts) && CollectIndirectParts(right, sheet, parts);
+            case { Kind: FormulaNodeKind.Reference }:
+                var found = new List<FormulaReference>();
+                AddArea(node.Sheet ?? sheet, node.Area, null, found, []);
+                if (found is not [{ Sheet: { } target } cell] || cell.R1 != cell.R2 || cell.C1 != cell.C2)
+                    return false;
+                parts.Add(new(Sheet: target, Address: Address(cell.R1, cell.C1)));
+                return true;
+            default:
+                return false;
+        }
     }
 
     private static FormulaNode NormalizeThisRowShorthand(string formula, int offset, FormulaNode node)

@@ -75,10 +75,21 @@ internal sealed record FormulaAnalysis(
 /// so the viewer may show a text or TRUE/FALSE value there. Elsewhere only numbers are shown.
 /// </param>
 /// <param name="LinkOnly">The first or last cell of a range: kept as written and only linked to its cell.</param>
+/// <param name="Indirect">For a whole INDIRECT(...) call: the pieces of its A1-style address.</param>
 internal sealed record FormulaOperand(
     int Start, int Length, string? Sheet, string? Address, string? Literal,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcceptsText = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LinkOnly = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LinkOnly = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IndirectPart>? Indirect = null);
+
+/// <summary>
+/// One piece of an INDIRECT address joined with &amp;: fixed text, or a cell whose saved value is used.
+/// The viewer joins the pieces from saved values to find the cell INDIRECT pointed at when the file was saved.
+/// </summary>
+internal sealed record IndirectPart(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Text = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Sheet = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address = null);
 
 internal sealed record FormulaReference(
     string? Sheet = null, string? Addr = null,

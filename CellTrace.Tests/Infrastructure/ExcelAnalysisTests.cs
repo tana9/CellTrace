@@ -65,11 +65,11 @@ public sealed class ExcelAnalysisTests
         var result = analyzer.Analyze(formula, "Summary");
         Assert.NotNull(result.Operands);
         Assert.Equal(new[] { "'O''Brien'!$C$5", "A1", "A1", "Rate" },
-            result.Operands!.Where(o => !o.LinkOnly).Select(o => formula.Substring(o.Start, o.Length)));
+            result.Operands!.Where(o => !o.LinkOnly && o.Indirect is null).Select(o => formula.Substring(o.Start, o.Length)));
         Assert.Equal(("O'Brien", "C5"), (result.Operands![0].Sheet, result.Operands[0].Address));
-        Assert.Equal("0.1", result.Operands.Last(o => !o.LinkOnly).Literal);
+        Assert.Equal("0.1", result.Operands.Last(o => !o.LinkOnly && o.Indirect is null).Literal);
         Assert.Null(analyzer.Analyze("=SUM(A:A)", "Summary").Operands);
-        Assert.Null(analyzer.Analyze("=INDIRECT(A2)", "Summary").Operands);
+        Assert.NotNull(Assert.Single(analyzer.Analyze("=INDIRECT(A2)", "Summary").Operands!).Indirect);
     }
 
     [Theory]
@@ -101,6 +101,26 @@ public sealed class ExcelAnalysisTests
         var links = (result.Operands ?? []).Where(o => o.LinkOnly)
             .Select(o => formula.Substring(o.Start, o.Length) + "|" + o.Address);
         Assert.Equal(expected, string.Join(",", links));
+    }
+
+    [Theory]
+    // Text, numbers and single cells joined with &: the viewer rebuilds the address from saved values.
+    [InlineData("=INDIRECT(\"B3\")", "INDIRECT(\"B3\")", "B3")]
+    [InlineData("=INDIRECT(\"'\"&'Input Data'!b7&\"'!E5\")*2", "INDIRECT(\"'\"&'Input Data'!b7&\"'!E5\")", "'|Input Data!B7|'!E5")]
+    [InlineData("=SUM(INDIRECT(\"A\"&2,TRUE))", "INDIRECT(\"A\"&2,TRUE)", "A|2")]
+    // R1C1 style, other functions in the address, or a range as a piece: left as written.
+    [InlineData("=INDIRECT(\"R1C1\",FALSE)", null, null)]
+    [InlineData("=INDIRECT(\"A\"&ROW())", null, null)]
+    [InlineData("=INDIRECT(A1:A2)", null, null)]
+    public void ReadsTheAddressPiecesOfIndirect(string formula, string? call, string? pieces)
+    {
+        var result = analyzer.Analyze(formula, "Summary");
+        var indirect = result.Operands?.SingleOrDefault(o => o.Indirect is not null);
+        Assert.Equal(call, indirect is null ? null : formula.Substring(indirect.Start, indirect.Length));
+        Assert.Equal(pieces, indirect is null
+            ? null
+            : string.Join("|", indirect.Indirect!.Select(p => p.Text ?? $"{p.Sheet}!{p.Address}")));
+        Assert.Contains(result.Warnings, w => w.StartsWith("INDIRECT", StringComparison.Ordinal));
     }
 
     [Fact]

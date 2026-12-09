@@ -188,7 +188,10 @@ function sheetLabel(sheet) {
 }
 function renderFormulaValueLinks(cellSnapshot) {
     const parts = cellSnapshot?.formula
-        ? formulaValueParts(cellSnapshot.formula, cellSnapshot.analysis?.operands, cell)
+        ? formulaValueParts(cellSnapshot.formula, cellSnapshot.analysis?.operands, cell, {
+            sheet: here().sheet,
+            sheetName: name => book.sheets.get(norm(name))?.name ?? null,
+        })
         : [];
     $('formula-preview').replaceChildren(...parts.map(part => {
         if (!part.sheet || !part.address)

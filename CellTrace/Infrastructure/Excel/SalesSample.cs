@@ -48,6 +48,8 @@ internal static class SalesSample
         settings.Cell("B4").Value = "締め済";
         settings.Cell("A5").Value = "税込で表示";
         settings.Cell("B5").Value = true;
+        settings.Cell("A7").Value = "参照先のシート";
+        settings.Cell("B7").Value = "売上明細";
         summary.Cell("A3").Value = "売上合計";
         summary.Cell("B3").FormulaA1 = "SUM(SalesAmounts)";
         summary.Cell("A4").Value = "加算額";
@@ -80,6 +82,9 @@ internal static class SalesSample
         // A formula that uses an error value: the preview shows #DIV/0! and links back to B15.
         summary.Cell("A20").Value = "エラーを参照する例";
         summary.Cell("B20").FormulaA1 = "IFERROR(B15*2,0)";
+        // INDIRECT whose address is joined from a cell's text: the preview follows the saved values.
+        summary.Cell("A21").Value = "セルの文字で参照先を決める例";
+        summary.Cell("B21").FormulaA1 = "INDIRECT(\"'\"&設定!B7&\"'!E5\")";
         settings.Cell("A6").Value = "保存結果がない数式の例";
         settings.Cell("B6").FormulaA1 = "B3+1";
         summary.Range("B3:B13").Style.NumberFormat.Format = "#,##0";
@@ -100,6 +105,16 @@ internal static class SalesSample
         var example = sales.Descendants<Cell>().Single(cell => cell.CellReference?.Value == "E7");
         example.CellFormula = new CellFormula("[@数量]*[@[単価（円）]]");
         sales.Save();
+
+        // The sample's formula engine cannot evaluate INDIRECT either. Save what Excel would: B3 and 売上明細!E5.
+        var summary = FindWorksheet(workbookPart, "集計");
+        foreach (var (address, value) in new[] { ("B16", "11240"), ("B21", "3600") })
+        {
+            var cell = summary.Descendants<Cell>().Single(cell => cell.CellReference?.Value == address);
+            cell.DataType = null;
+            cell.CellValue = new CellValue(value);
+        }
+        summary.Save();
 
         // Keep this saved formula but deliberately omit its cached value for the demo.
         var settings = FindWorksheet(workbookPart, "設定");
