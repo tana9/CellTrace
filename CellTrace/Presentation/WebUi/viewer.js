@@ -15,6 +15,7 @@ function el(tag, s) {
 let sheets, index;
 let current, navigationOrigin, mode, emphasis, traceView;
 let reportMode = false;
+let gridCapacity = { rows: 22, columns: 10 };
 let reviewEnabled = false, reviewPending = false, reviewReady = false, workbookRevision = 0;
 const sumChecks = new Map();
 let backHistory, forwardHistory, lastAddress;
@@ -136,7 +137,7 @@ function render(focusGrid = false, viewport = null) {
     const sumTarget = reportMode ? null : sumCheckTarget(cell(sheet, addr));
     $('open-sum-check').disabled = !sumTarget;
     renderSumCheck(current, sumTarget, sumChecks, sheets, sheetKey, target => go(state(target.sheet, ab(target.c1) + target.r1), { focusGrid: true, range: target }), result => formulaResults.recordSum(current, result));
-    const selection = renderSheetGrid(sheetData, point, sheet, addr, relationship.refs.filter((r) => r.literal == null && r.sheet === sheet));
+    const selection = drawCurrentGrid(sheetData, point, relationship);
     if (focusGrid && selection) {
         selection.focus({ preventScroll: true });
         if (!viewport)
@@ -231,9 +232,43 @@ function renderAnnotations(annotations) {
         return entry;
     }));
 }
+function getGridCapacity() {
+    const scroll = $('sheet-scroll');
+    const height = typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(scroll).maxHeight) : NaN;
+    // Keep the usual window at 22 × 10; show more cells when there is space without making the DOM unbounded.
+    return {
+        rows: Number.isFinite(height) ? Math.min(60, Math.max(22, Math.ceil((height - 28) / 28))) : 22,
+        columns: Math.min(32, Math.max(10, Math.ceil((scroll.clientWidth - rowHeadingWidth) / defaultColumnWidth) || 10))
+    };
+}
+function drawCurrentGrid(sheet, point, relationship) {
+    gridCapacity = getGridCapacity();
+    return renderSheetGrid(sheet, point, current.sheet, current.addr, relationship.refs.filter((r) => r.literal == null && r.sheet === current.sheet));
+}
+function resizeCurrentGrid() {
+    if (!current)
+        return;
+    const capacity = getGridCapacity();
+    if (capacity.rows === gridCapacity.rows && capacity.columns === gridCapacity.columns)
+        return;
+    const sheet = sheets.get(norm(current.sheet)), point = pt(current.addr);
+    if (!sheet || !point)
+        return;
+    const grid = $('grid'), scroll = $('sheet-scroll');
+    const focused = grid.contains(document.activeElement);
+    const position = readScroll(scroll);
+    const selection = drawCurrentGrid(sheet, point, active());
+    setScroll(scroll, position);
+    if (focused && selection) {
+        selection.focus({ preventScroll: true });
+        keepCellVisible(scroll, grid, selection);
+    }
+}
 function renderSheetGrid(s, p, sheet, addr, refs) {
-    let r0 = p.r <= 22 ? 1 : p.r - 5, c0 = p.c <= 10 ? 1 : p.c - 3;
-    const rN = Math.min(1048576, r0 + 21), cN = Math.min(16384, c0 + 9);
+    const { rows, columns: columnCount } = gridCapacity;
+    const r0 = p.r <= rows ? 1 : Math.min(1048577 - rows, p.r - 5);
+    const c0 = p.c <= columnCount ? 1 : Math.min(16385 - columnCount, p.c - 3);
+    const rN = r0 + rows - 1, cN = c0 + columnCount - 1;
     const grid = $('grid'), scroll = $('sheet-scroll');
     $('status').textContent = sheet + ' ｜ 表示 ' + ab(c0) + r0 + '〜' + ab(cN) + rN + ' ｜ 矢印キーで移動・列見出しの境界をドラッグで調整';
     const { columns, head } = renderColumnHeaders(s.widths, c0, cN, p.c, grid, scroll);
@@ -455,6 +490,17 @@ function hasBounds(ref) {
     return ref.r1 !== undefined && ref.r2 !== undefined && ref.c1 !== undefined && ref.c2 !== undefined;
 }
 installPanelSplitter($('workspace'), $('panel-splitter'), $('detail-panel'));
+if (typeof ResizeObserver !== 'undefined') {
+    let pendingFrame = 0;
+    const scheduleGridResize = () => {
+        if (pendingFrame)
+            return;
+        pendingFrame = requestAnimationFrame(() => { pendingFrame = 0; resizeCurrentGrid(); });
+    };
+    const gridObserver = new ResizeObserver(scheduleGridResize);
+    gridObserver.observe($('sheet-scroll'));
+    window.addEventListener('resize', scheduleGridResize);
+}
 $('jump').addEventListener('submit', e => {
     e.preventDefault();
     const query = $('address').value.trim();
