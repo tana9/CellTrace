@@ -145,8 +145,13 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
         if (columnToken.IsEmpty || columnToken.Contains('[') || columnToken.Contains(']'))
             return node with { StructuredArea = StructuredReferenceArea.ThisRow, FirstColumn = "" };
         var column = columnToken.ToString();
-        return node with { StructuredArea = StructuredReferenceArea.ThisRow,
-            FirstColumn = column, LastColumn = column, Span = new SymbolRange(node.Span.Start, end - offset) };
+        return node with
+        {
+            StructuredArea = StructuredReferenceArea.ThisRow,
+            FirstColumn = column,
+            LastColumn = column,
+            Span = new SymbolRange(node.Span.Start, end - offset)
+        };
     }
 
     private static FormulaOperand? TryCreateOperand(string formula, int offset, SymbolRange span, FormulaReference reference)

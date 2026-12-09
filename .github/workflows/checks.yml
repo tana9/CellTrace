@@ -31,6 +31,8 @@ jobs:
         run: npm run check:format
       - name: Check generated JavaScript
         run: npm run check:web
+      - name: Check C# formatting
+        run: dotnet format CellTrace.slnx --verify-no-changes
       - name: Build and run C# tests
         run: dotnet test CellTrace.slnx --configuration Debug
       # The bundled sample reader test writes the snapshot used by the viewer smoke test.

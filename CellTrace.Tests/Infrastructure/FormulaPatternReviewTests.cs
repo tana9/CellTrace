@@ -9,7 +9,7 @@ public sealed class FormulaPatternReviewTests
     [Fact]
     public void FindsOnlyTheDifferentRowInsideARepeatedPattern()
     {
-        var cells = new[] { Formula("E4","=C4*$D$1"), Formula("E5","=C4*$D$1"), Formula("E6","= C6 * $D$1") };
+        var cells = new[] { Formula("E4", "=C4*$D$1"), Formula("E5", "=C4*$D$1"), Formula("E6", "= C6 * $D$1") };
         var result = Assert.Single(FormulaPatternReview.Find("Sales", cells));
         Assert.Equal(new FormulaReviewFinding("E5", FormulaReviewKind.FormulaMismatch, "=C5*$D$1", "E4", "E6"), result);
     }
@@ -32,13 +32,13 @@ public sealed class FormulaPatternReviewTests
     [Fact]
     public void DoesNotTreatOrdinaryCopiesOrFormattingDifferencesAsDeviations()
     {
-        var cells = new[] { Formula("E4","=SUM(C4,D4)"), Formula("E5","=sum( C5, D5 )"), Formula("E6","=SUM(C6,D6)") };
+        var cells = new[] { Formula("E4", "=SUM(C4,D4)"), Formula("E5", "=sum( C5, D5 )"), Formula("E6", "=SUM(C6,D6)") };
         Assert.Empty(FormulaPatternReview.Find("Sales", cells));
     }
 
-    private static CellSnapshot Formula(string address,string formula) =>
+    private static CellSnapshot Formula(string address, string formula) =>
         new(address, formula, null, CellValueType.Number, CellValueState.MissingCache, "", 0,
-            Analysis:new FormulaReferenceAnalyzer(["Sales","Other"],[]).Analyze(formula,"Sales"));
+            Analysis: new FormulaReferenceAnalyzer(["Sales", "Other"], []).Analyze(formula, "Sales"));
 
     private static CellSnapshot Number(string address) => new(address, null, "42", CellValueType.Number, CellValueState.Input, "", 0);
 }

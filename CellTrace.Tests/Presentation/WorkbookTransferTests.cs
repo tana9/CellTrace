@@ -47,7 +47,7 @@ public sealed class WorkbookTransferTests
     public void BoundsLargeValuesBySerializedLengthAndKeepsLiteralText()
     {
         var text = new string('x', 700_000) + " 確認 <合計> \"税込\"";
-        var cells = new[] {CreateCell("A1", text), CreateCell("A2", text), CreateCell("A3", text)};
+        var cells = new[] { CreateCell("A1", text), CreateCell("A2", text), CreateCell("A3", text) };
         var first = WorkbookTransfer.CreateChunk(cells, 0);
 
         Assert.Equal(2, first.Count);

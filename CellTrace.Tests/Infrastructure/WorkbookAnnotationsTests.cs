@@ -40,9 +40,9 @@ public sealed class WorkbookAnnotationsTests
                 var comments = worksheet.AddNewPart<WorksheetThreadedCommentsPart>();
                 comments.ThreadedComments = new Threads.ThreadedComments(
                     new Threads.ThreadedComment(new Threads.ThreadedCommentText("Review <b>text</b>"))
-                        { Ref = "B3", PersonId = personId, Id = rootId },
+                    { Ref = "B3", PersonId = personId, Id = rootId },
                     new Threads.ThreadedComment(new Threads.ThreadedCommentText("A reply"))
-                        { Ref = "B3", PersonId = personId, Id = "{95475D75-42EB-4357-94E0-050263E3F945}", ParentId = rootId });
+                    { Ref = "B3", PersonId = personId, Id = "{95475D75-42EB-4357-94E0-050263E3F945}", ParentId = rootId });
                 comments.ThreadedComments.Save();
             }
             var before = SHA256.HashData(File.ReadAllBytes(path));

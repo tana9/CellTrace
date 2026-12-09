@@ -6,8 +6,7 @@ namespace CellTrace.Presentation;
 /// <summary>The main window's last normal bounds, kept in the user's local app data.</summary>
 internal sealed record WindowPlacement(double Left, double Top, double Width, double Height, bool Maximized)
 {
-    private static readonly string DefaultPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CellTrace", "window.json");
+    private static readonly string DefaultPath = AppInfo.DataFile("window.json");
 
     public static WindowPlacement? Load(string? path = null)
     {

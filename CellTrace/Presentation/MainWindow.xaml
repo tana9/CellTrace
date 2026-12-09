@@ -3,7 +3,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
  Icon="pack://application:,,,/CellTrace;component/Presentation/Assets/CellTrace.ico" PreviewKeyDown="Window_PreviewKeyDown"
- Title="CellTrace | Excel 参照ビュー" Width="1280" Height="840" MinWidth="750" MinHeight="560"
+ Title="{Binding WindowTitle}" Width="1280" Height="840" MinWidth="750" MinHeight="560"
  FontFamily="Segoe UI, Yu Gothic UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
  AllowDrop="True" PreviewDragOver="Drop_DragOver" PreviewDragLeave="Drop_DragLeave" PreviewDrop="Drop_File">
  <Window.Resources>
@@ -13,7 +13,7 @@
  <DockPanel Background="Transparent">
   <Border DockPanel.Dock="Top" Background="Transparent" Padding="18,9">
    <DockPanel LastChildFill="True">
-<Grid DockPanel.Dock="Left" Margin="0,0,12,0">
+<Grid DockPanel.Dock="Left" Margin="0,0,4,0">
      <Button x:Name="OpenButton" AutomationProperties.AutomationId="OpenButton"
              AutomationProperties.Name="Excelを開く" AutomationProperties.HelpText="クリックして選択、または .xlsx をドロップ"
              AutomationProperties.AcceleratorKey="Ctrl+O" ToolTip="Excelブックを開く (Ctrl+O)"
@@ -29,6 +29,12 @@
      <Rectangle x:Name="OpenDropOutline" Margin="1" Stroke="#58957C" StrokeThickness="1.2"
                 StrokeDashArray="3 2" RadiusX="6" RadiusY="6" IsHitTestVisible="False"/>
     </Grid>
+    <Button x:Name="RecentButton" DockPanel.Dock="Left" AutomationProperties.AutomationId="RecentButton"
+            AutomationProperties.Name="最近開いたブック" ToolTip="最近開いたブック"
+            Click="Recent_Click" IsEnabled="{Binding CanOpenWorkbook}" Margin="0,0,12,0"
+            MinHeight="38" Width="30" BorderThickness="0" Background="#EEF7F2">
+     <Path Data="M0,0 L8,0 L4,5 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+    </Button>
     <Button x:Name="SampleButton" DockPanel.Dock="Right" AutomationProperties.AutomationId="SampleButton"
             Content="サンプルを開く" Click="Sample_Click" IsEnabled="{Binding CanOpenWorkbook}"
             Padding="13,6" MinHeight="34" Margin="12,0,0,0"/>
@@ -62,6 +68,16 @@
      <TextBlock Margin="0,3,0,0" Foreground="#553821" MaxHeight="52" TextWrapping="Wrap"
                 Text="{Binding LoadError.Detail}" ToolTip="{Binding LoadError.Detail}"/>
     </StackPanel>
+   </DockPanel>
+  </Border>
+  <Border x:Name="WorkbookOutdatedBanner" DockPanel.Dock="Top" Margin="18,0,18,8" Padding="14,8"
+          Visibility="{Binding IsWorkbookOutdated, Converter={StaticResource BooleanVisibility}}"
+          Background="#EAF3FB" BorderBrush="#8DB8DD" BorderThickness="1" CornerRadius="8">
+   <DockPanel LastChildFill="True">
+    <Button x:Name="ReloadButton" DockPanel.Dock="Right" AutomationProperties.AutomationId="ReloadButton"
+            Content="再読み込み (F5)" Command="{Binding ReloadCommand}" Padding="10,4" Margin="12,0,0,0"/>
+    <TextBlock VerticalAlignment="Center" Foreground="#1F4566" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+               Text="このブックのファイルが更新されました。表示は読み込んだ時点の内容です。"/>
    </DockPanel>
   </Border>
   <Grid>

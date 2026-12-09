@@ -26,7 +26,8 @@ function appendWorkbookCells(revision, sheetIndex, offset, cells) {
         target.push(cell);
     return true;
 }
-function finishWorkbookTransfer(revision) {
+// keepPosition: the same file was read again, so stay on the sheet and cell the user was looking at.
+function finishWorkbookTransfer(revision, keepPosition = false) {
     const transfer = pendingWorkbookTransfer;
     if (!transfer ||
         transfer.revision !== revision ||
@@ -35,7 +36,7 @@ function finishWorkbookTransfer(revision) {
     const { workbook } = transfer.header;
     pendingWorkbookTransfer = null;
     // Keep the previous sheet usable until every chunk of its replacement arrives.
-    return loadWorkbook({ ...workbook, sheets: workbook.sheets.map((sheet, i) => ({ ...sheet, cells: transfer.cells[i] })) }, revision);
+    return loadWorkbook({ ...workbook, sheets: workbook.sheets.map((sheet, i) => ({ ...sheet, cells: transfer.cells[i] })) }, revision, undefined, keepPosition);
 }
 function cancelWorkbookTransfer(revision) {
     if (pendingWorkbookTransfer?.revision === revision)

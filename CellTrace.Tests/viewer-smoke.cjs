@@ -2,7 +2,8 @@ const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict'
 class E{constructor(){this.children=[];this.value='';this.dataset={};this.attrs={};this.style={setProperty(k,v){this[k]=v}};this.classList={contains:name=>(this.className??'').split(' ').includes(name),add(){},remove(){}}}append(...c){this.children.push(...c)}insertBefore(child,before){this.children.splice(this.children.indexOf(before),0,child)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}addEventListener(k,v){this[k]=v}focus(){this.focused=true}setPointerCapture(){}getBoundingClientRect(){return {left:41,top:28,right:133,bottom:56,width:92,height:28}}get tHead(){return {offsetHeight:28}}all(){return [this,...this.children.flatMap(c=>c.all())]}}
 const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,document:{documentElement:{clientWidth:1280,clientHeight:840},addEventListener:(type,handler)=>documentEvents[type]=handler,createElement:()=>new E(),getElementById:id=>elements[id]??=new E()},workbook:JSON.parse(fs.readFileSync('CellTrace.Tests/bin/Debug/net11.0-windows/sales-snapshot.json','utf8'))});
 ctx.window=undefined;ctx.reviewRequest=null;
-for (const asset of ['references.js', 'sheet-interactions.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-review.js', 'sum-range-check.js', 'formula-results.js', 'source-preview.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));}};
+for (const asset of ['references.js', 'sheet-interactions.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-review.js', 'sum-range-check.js', 'formula-results.js', 'source-preview.js', 'viewer-state.js', 'viewer-navigation.js', 'viewer-grid.js', 'viewer-references.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(elements.links.children[0].children[0].children[0].textContent,/SalesAmounts → 売上明細!E4:E6/);
 elements.links.children[0].children[0].children[0].click();a.equal(elements.selected.textContent,'売上明細!E4');a.equal(elements.links.children.length,2);for(const cell of ['C4','D4','E5','E6'])a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!'+cell+':')).className,/\bref\b/);a.ok(elements.grid.all().some(n=>n.colSpan===5));elements.back.click();a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');
@@ -294,8 +295,23 @@ const splitter=elements['panel-splitter'];
 elements.workspace.clientWidth=1100;
 elements['detail-panel'].getBoundingClientRect=()=>({width:parseInt(elements.workspace.style['--detail-width']??'330')});
 splitter.pointerdown({button:0,isPrimary:true,pointerId:3,clientX:600,preventDefault(){}});
-splitter.pointermove({pointerId:3,clientX:510});splitter.pointerup({pointerId:3});
+storageWrites=0;
+splitter.pointermove({pointerId:3,clientX:550});splitter.pointermove({pointerId:3,clientX:510});
+a.equal(storageWrites,0,'dragging must not write storage on every move');
+splitter.pointerup({pointerId:3});
 a.equal(elements.workspace.style['--detail-width'],'420px');
+a.equal(storageWrites,1);a.equal(stored.get('celltrace.detailWidth'),'420');
+{
+ // A new viewer session starts with the saved width; damaged values fall back to the default.
+ const layout=new E(),handle=new E();
+ run('installPanelSplitter')(layout,handle,new E());
+ a.equal(layout.style['--detail-width'],'420px');
+ stored.set('celltrace.detailWidth','abc');
+ const fresh=new E();run('installPanelSplitter')(fresh,new E(),new E());
+ a.equal(fresh.style['--detail-width'],undefined);
+ stored.set('celltrace.detailWidth','420');
+}
+console.log('PASS: detail panel width is saved once per drag and restored');
 splitter.keydown({key:'ArrowRight',preventDefault(){}});a.equal(elements.workspace.style['--detail-width'],'396px');
 splitter.dblclick();a.equal(elements.workspace.style['--detail-width'],'330px');
 console.log('PASS: workbook text search and jump, no matches, fullwidth addresses, resizable panel and reset');
@@ -623,3 +639,18 @@ a.equal(elements['pinned-panel'].hidden,true);
 a.equal(elements['pinned-list'].children.length,0);
 a.equal(elements['pin-current'].attrs['aria-pressed'],'false');
 console.log('PASS: session pins across sheets, jump, remove, toggle and workbook reset');
+
+run('loadWorkbook(workbook)');
+elements.address.value='売上明細!D4';elements.jump.submit({preventDefault(){}});
+a.equal(elements.selected.textContent,'売上明細!D4');
+// Reading the same file again (F5 / file updated) keeps the sheet and cell; history starts fresh.
+a.equal(run('finishWorkbookTransfer(0,true)'),false,'a finish without a transfer is refused');
+a.equal(run('loadWorkbook(workbook,book.revision+1,undefined,true)'),true);
+a.equal(elements.selected.textContent,'売上明細!D4');
+a.equal(run('nav.back.length'),0);
+// A sheet removed in the new version falls back to the first sheet.
+run(`loadWorkbook({...workbook,sheets:workbook.sheets.filter(s=>s.name!=='売上明細')},book.revision+1,undefined,true)`);
+a.equal(elements.selected.textContent,'集計!B3');
+run('loadWorkbook(workbook)');
+a.equal(elements.selected.textContent,'集計!B3');
+console.log('PASS: reloading the same file keeps the selected sheet and cell');

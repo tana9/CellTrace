@@ -6,5 +6,10 @@ namespace CellTrace.Presentation;
 internal interface IWorkbookView
 {
     /// <summary>Replaces the displayed workbook. Until it completes, the previous workbook stays on screen.</summary>
-    Task ShowWorkbookAsync(WorkbookSnapshot workbook, Action<int, int>? progress, CancellationToken cancellationToken);
+    /// <param name="keepPosition">The same file was read again: stay on the current sheet and cell if they still exist.</param>
+    Task ShowWorkbookAsync(WorkbookSnapshot workbook, Action<int, int>? progress, bool keepPosition,
+        CancellationToken cancellationToken);
+
+    /// <summary>Moves to the previous (negative step) or next sheet. Returns whether the sheet changed.</summary>
+    Task<bool> SwitchSheetAsync(int step);
 }

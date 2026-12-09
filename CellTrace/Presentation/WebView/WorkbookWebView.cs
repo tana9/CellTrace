@@ -25,6 +25,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
     private int revision;
     private Task<string>? reviewJson;
     private bool disposed;
+    private bool pageLoaded;
     private bool transferring;
     private bool reviewDeferred;
 
@@ -37,6 +38,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
         var view = control.CoreWebView2;
         ConfigureLocalViewer(view);
         await NavigateAsync(view);
+        pageLoaded = true;
         if (await view.ExecuteScriptAsync("typeof window.beginWorkbookTransfer") != "\"function\"")
         {
             throw new InvalidOperationException("参照ビューを初期化できません。");
@@ -44,7 +46,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
     }
 
     public async Task ShowWorkbookAsync(WorkbookSnapshot workbook, Action<int, int>? progress = null,
-        CancellationToken cancellationToken = default)
+        bool keepPosition = false, CancellationToken cancellationToken = default)
     {
         var nextRevision = revision + 1;
         var header = await Task.Run(() => WorkbookTransfer.CreateHeader(workbook));
@@ -73,7 +75,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            await ExecuteTransferStepAsync($"window.finishWorkbookTransfer({nextRevision})");
+            await ExecuteTransferStepAsync($"window.finishWorkbookTransfer({nextRevision},{(keepPosition ? "true" : "false")})");
             this.workbook = workbook;
             revision = nextRevision;
             reviewJson = null;
@@ -136,9 +138,13 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
         view.WebMessageReceived += ReceiveMessage;
         view.Settings.AreHostObjectsAllowed = false;
         view.Settings.AreDevToolsEnabled = false;
+        // Browser keys such as F5, Ctrl+R and Ctrl+P would reload or print the viewer and drop the workbook.
+        // The window handles F5 itself (reload the workbook file).
+        view.Settings.AreBrowserAcceleratorKeysEnabled = false;
         view.NewWindowRequested += (_, args) => args.Handled = true;
+        // Only the first navigation to the viewer page is allowed; a reload would lose the workbook.
         view.NavigationStarting += (_, args) =>
-            args.Cancel = !string.Equals(args.Uri, PageUrl, StringComparison.Ordinal);
+            args.Cancel = pageLoaded || !string.Equals(args.Uri, PageUrl, StringComparison.Ordinal);
         ViewerAssets.Install(view);
     }
 

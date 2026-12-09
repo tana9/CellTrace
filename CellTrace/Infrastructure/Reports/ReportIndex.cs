@@ -12,15 +12,15 @@ internal sealed class ReportIndex(WorkbookSnapshot workbook)
     {
         var targets = workbook.Sheets.Select(_ => new HashSet<string>(StringComparer.OrdinalIgnoreCase)).ToArray();
         foreach (var sheet in workbook.Sheets)
-        foreach (var cell in sheet.Cells)
-        {
-            if (cell.Analysis is not { } analysis)
-                continue;
+            foreach (var cell in sheet.Cells)
+            {
+                if (cell.Analysis is not { } analysis)
+                    continue;
 
-            foreach (var reference in analysis.Refs)
-                if (TryResolve(reference, out var number, out var address))
-                    targets[number].Add(address);
-        }
+                foreach (var reference in analysis.Refs)
+                    if (TryResolve(reference, out var number, out var address))
+                        targets[number].Add(address);
+            }
         return targets;
     }
 

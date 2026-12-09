@@ -24,6 +24,10 @@ internal sealed record WorkbookLoadError(string FileName, string Detail, string?
         UnauthorizedAccessException => "ファイルを読む権限がありません。",
         InvalidDataException => WorkbookNotSupportedException.Corrupt().Message,
         IOException => "ファイルを読み込めませんでした。ネットワークやディスクの状態を確認してください。（詳細: " + error.Message + "）",
-        _ => "予期しないエラーが発生しました。（詳細: " + error.Message + "）"
+        _ => "予期しないエラーが発生しました。記録をログに残しました。（詳細: " + error.Message + "）"
     };
+
+    /// <summary>Failures worth recording in the error log; the explained, everyday ones are not.</summary>
+    internal static bool IsUnexpected(Exception error) => error is not (WorkbookNotSupportedException
+        or FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException or InvalidDataException);
 }

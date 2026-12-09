@@ -43,7 +43,8 @@ function appendWorkbookCells(revision: number, sheetIndex: number, offset: numbe
   return true;
 }
 
-function finishWorkbookTransfer(revision: number): boolean {
+// keepPosition: the same file was read again, so stay on the sheet and cell the user was looking at.
+function finishWorkbookTransfer(revision: number, keepPosition = false): boolean {
   const transfer = pendingWorkbookTransfer;
   if (
     !transfer ||
@@ -58,6 +59,8 @@ function finishWorkbookTransfer(revision: number): boolean {
   return loadWorkbook(
     { ...workbook, sheets: workbook.sheets.map((sheet, i) => ({ ...sheet, cells: transfer.cells[i] })) },
     revision,
+    undefined,
+    keepPosition,
   );
 }
 

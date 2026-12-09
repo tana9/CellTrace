@@ -1,0 +1,4 @@
+# Keep LF in the repository and in every checkout, so format checks behave the same on any machine.
+* text=auto eol=lf
+*.xlsx binary
+*.ico binary

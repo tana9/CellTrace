@@ -24,6 +24,10 @@ function installPanelSplitter(layout, handle, detail) {
         preferred = bound(value);
         layout.style.setProperty('--detail-width', preferred + 'px');
         refreshAria();
+        if (!drag)
+            save();
+    }
+    function save() {
         try {
             storage?.setItem(storageKey, String(preferred));
         }
@@ -53,6 +57,7 @@ function installPanelSplitter(layout, handle, detail) {
             if (e.pointerId !== drag?.id)
                 return;
             drag = null;
+            save();
             layout.classList.remove('resizing');
         });
     handle.addEventListener('dblclick', () => setWidth(initialWidth));

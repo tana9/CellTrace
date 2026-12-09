@@ -7,6 +7,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Presentation\Assets\CellTrace.ico</ApplicationIcon>
+    <!-- Shown in the title bar and error log. The build adds the commit id to the informational version. -->
+    <Version>0.1.0</Version>
+    <Product>CellTrace</Product>
   </PropertyGroup>
 
   <ItemGroup>

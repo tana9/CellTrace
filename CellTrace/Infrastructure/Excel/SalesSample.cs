@@ -15,23 +15,23 @@ internal static class SalesSample
         Title(summary, "架空の売上集計", "A1:D1");
         Title(sales, "売上明細（すべて架空）", "A1:E1");
         Title(settings, "集計の設定", "A1:B1");
-        foreach (var (col, label) in new[] { (1,"日付"), (2,"商品"), (3,"数量"), (4,"単価（円）"), (5,"小計（円）") })
-            sales.Cell(3,col).Value = label;
+        foreach (var (col, label) in new[] { (1, "日付"), (2, "商品"), (3, "数量"), (4, "単価（円）"), (5, "小計（円）") })
+            sales.Cell(3, col).Value = label;
         var items = new[] { ("ノート", 12, 450), ("ペン", 20, 180), ("ファイル", 7, 320), ("付箋", 5, 120) };
         for (int i = 0; i < items.Length; i++)
         {
             var r = i + 4;
-            sales.Cell(r,1).Value = new DateTime(2026,4,r-3);
-            sales.Cell(r,2).Value = items[i].Item1;
-            sales.Cell(r,3).Value = items[i].Item2;
-            sales.Cell(r,4).Value = items[i].Item3;
-            sales.Cell(r,5).FormulaA1 = $"C{r}*D{r}";
+            sales.Cell(r, 1).Value = new DateTime(2026, 4, r - 3);
+            sales.Cell(r, 2).Value = items[i].Item1;
+            sales.Cell(r, 3).Value = items[i].Item2;
+            sales.Cell(r, 4).Value = items[i].Item3;
+            sales.Cell(r, 5).FormulaA1 = $"C{r}*D{r}";
         }
         sales.Cell("D4").CreateComment().SetAuthor("CellTrace").AddText("この単価は架空のサンプルです。");
         sales.Range("A4:A7").Style.DateFormat.Format = "yyyy-mm-dd";
         sales.Range("D4:E7").Style.NumberFormat.Format = "#,##0";
         var table = sales.Range("A3:E7").CreateTable("SalesDetails");
-         table.ShowTotalsRow = true;
+        table.ShowTotalsRow = true;
         table.Field("商品").TotalsRowLabel = "合計";
         table.Field("小計（円）").TotalsRowFormulaA1 = "SUM(E4:E7)";
         // Intentionally omit row 7 so the sample also demonstrates a missed SUM reference.
