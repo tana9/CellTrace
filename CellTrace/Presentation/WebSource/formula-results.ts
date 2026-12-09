@@ -1,9 +1,7 @@
 type FormulaResultKind = 'error' | 'missing' | 'unresolved';
-type CheckKind = FormulaResultKind | 'pattern' | 'sum';
+type CheckKind = FormulaResultKind | 'pattern';
 interface FormulaResultEntry extends CellKey {
   reason: string;
-  label?: string;
-  range?: Bounds & { addr: string };
 }
 type FormulaResultFindings = Record<FormulaResultKind, FormulaResultEntry[]>;
 
@@ -31,13 +29,12 @@ function addressOrder(address: string): number {
   return point ? (point.r - 1) * 16384 + point.c : Number.MAX_SAFE_INTEGER;
 }
 
-const checkKinds: readonly CheckKind[] = ['error', 'unresolved', 'missing', 'pattern', 'sum'];
+const checkKinds: readonly CheckKind[] = ['error', 'unresolved', 'missing', 'pattern'];
 const checkLabels: Record<CheckKind, string> = {
   error: '数式エラー',
   missing: '未取得',
   unresolved: '参照未確定',
   pattern: '数式のずれ',
-  sum: '参照漏れ',
 };
 const checkButtons: Record<CheckKind | 'all', string> = {
   all: 'formula-result-all',
@@ -45,7 +42,6 @@ const checkButtons: Record<CheckKind | 'all', string> = {
   missing: 'formula-result-missing',
   unresolved: 'formula-result-unresolved',
   pattern: 'formula-result-pattern',
-  sum: 'formula-result-sum',
 };
 const checkPageSize = 50;
 
@@ -53,7 +49,6 @@ class FormulaResultsPanel {
   private findings: FormulaResultFindings | null = null;
   private patterns: FormulaResultEntry[] = [];
   private patternChecked = false;
-  private readonly manual = new Map<string, FormulaResultEntry[]>();
   private kind: CheckKind | 'all' = 'all';
   private sheet = '';
   private shown = checkPageSize;
@@ -74,7 +69,6 @@ class FormulaResultsPanel {
     this.findings = null;
     this.patterns = [];
     this.patternChecked = false;
-    this.manual.clear();
     this.kind = 'all';
     this.sheet = '';
     this.shown = checkPageSize;
@@ -117,24 +111,6 @@ class FormulaResultsPanel {
     this.render();
   }
 
-  recordSum(owner: CellKey, result: SumCheckResult): void {
-    const key = id(owner.sheet, owner.addr);
-    this.manual.delete(key);
-    if (result.kind === 'missing') {
-      this.manual.set(
-        key,
-        result.gaps.map(range => ({
-          sheet: range.sheet,
-          addr: ab(range.c1) + range.r1,
-          label: range.addr,
-          reason: key + ' のSUMに含まれません',
-          range,
-        })),
-      );
-    }
-    this.render();
-  }
-
   private close(): void {
     $('formula-results-panel').hidden = true;
     $('formula-results-open').setAttribute('aria-expanded', 'false');
@@ -155,7 +131,7 @@ class FormulaResultsPanel {
 
   private render(): void {
     if (!this.findings || $('formula-results-panel').hidden) return;
-    const entries = { ...this.findings, pattern: this.patterns, sum: [...this.manual.values()].flat() };
+    const entries = { ...this.findings, pattern: this.patterns };
     const total = checkKinds.reduce((count, kind) => {
       const countForSheet = this.sheet
         ? entries[kind].filter(row => row.sheet === this.sheet).length
@@ -180,7 +156,7 @@ class FormulaResultsPanel {
       }
     }
     const notes: Record<CheckKind | 'all', string> = {
-      all: '数式のずれはオンにしたとき、参照漏れはSUMを手動で比較したときに追加されます。',
+      all: '数式のずれはオンにしたときに追加されます。',
       error: 'ファイルにエラーが保存された数式です。再計算はしていません。',
       missing: '数式はありますが、保存結果を取得できません。0や数式エラーとは別です。',
       unresolved:
@@ -188,7 +164,6 @@ class FormulaResultsPanel {
       pattern: this.patternChecked
         ? '前後の数式と比較した候補です。'
         : '「数式のずれをチェック」をオンにすると調べられます。',
-      sum: '手動で比較したSUMで見つかった、指定範囲内の未参照箇所です。',
     };
     $('formula-result-note').textContent = notes[this.kind];
     const matching =
@@ -203,8 +178,8 @@ class FormulaResultsPanel {
         group.append(el('h3', sheet), list);
         for (const { entry, kind } of rows) {
           const line = el('li');
-          const action = button(entry.label ?? entry.addr, () => this.selectCell(entry));
-          action.setAttribute('aria-label', id(entry.sheet, entry.label ?? entry.addr) + ' へ移動');
+          const action = button(entry.addr, () => this.selectCell(entry));
+          action.setAttribute('aria-label', id(entry.sheet, entry.addr) + ' へ移動');
           line.append(action, el('span', (this.kind === 'all' ? checkLabels[kind] + '：' : '') + entry.reason));
           list.append(line);
         }

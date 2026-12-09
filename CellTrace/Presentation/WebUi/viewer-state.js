@@ -41,7 +41,6 @@ const nav = {
     impactPage: 0,
     impactCache: null,
 };
-const sumChecks = new Map();
 const pinnedCells = new Map();
 const historyLimit = 60;
 const impactPageSize = 50;

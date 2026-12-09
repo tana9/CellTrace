@@ -58,7 +58,6 @@ const nav = {
   impactPage: 0,
   impactCache: null as { key: string; results: CellKey[] } | null,
 };
-const sumChecks = new Map<string, string>();
 const pinnedCells = new Map<string, CellKey>();
 const historyLimit = 60;
 const impactPageSize = 50;

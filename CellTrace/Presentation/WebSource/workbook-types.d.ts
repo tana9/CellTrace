@@ -67,7 +67,6 @@ interface FormulaAnalysisDto {
   readonly refs: readonly FormulaReferenceDto[];
   readonly warnings: readonly string[];
   readonly unresolvedReferences?: readonly string[] | null;
-  readonly hasStaticSumRanges?: boolean;
   readonly operands?: readonly FormulaOperandDto[] | null;
 }
 interface FormulaOperandDto {

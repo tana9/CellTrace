@@ -24,13 +24,12 @@ function addressOrder(address) {
     const point = pt(address);
     return point ? (point.r - 1) * 16384 + point.c : Number.MAX_SAFE_INTEGER;
 }
-const checkKinds = ['error', 'unresolved', 'missing', 'pattern', 'sum'];
+const checkKinds = ['error', 'unresolved', 'missing', 'pattern'];
 const checkLabels = {
     error: '数式エラー',
     missing: '未取得',
     unresolved: '参照未確定',
     pattern: '数式のずれ',
-    sum: '参照漏れ',
 };
 const checkButtons = {
     all: 'formula-result-all',
@@ -38,7 +37,6 @@ const checkButtons = {
     missing: 'formula-result-missing',
     unresolved: 'formula-result-unresolved',
     pattern: 'formula-result-pattern',
-    sum: 'formula-result-sum',
 };
 const checkPageSize = 50;
 class FormulaResultsPanel {
@@ -46,7 +44,6 @@ class FormulaResultsPanel {
     findings = null;
     patterns = [];
     patternChecked = false;
-    manual = new Map();
     kind = 'all';
     sheet = '';
     shown = checkPageSize;
@@ -66,7 +63,6 @@ class FormulaResultsPanel {
         this.findings = null;
         this.patterns = [];
         this.patternChecked = false;
-        this.manual.clear();
         this.kind = 'all';
         this.sheet = '';
         this.shown = checkPageSize;
@@ -104,20 +100,6 @@ class FormulaResultsPanel {
             : [];
         this.render();
     }
-    recordSum(owner, result) {
-        const key = id(owner.sheet, owner.addr);
-        this.manual.delete(key);
-        if (result.kind === 'missing') {
-            this.manual.set(key, result.gaps.map(range => ({
-                sheet: range.sheet,
-                addr: ab(range.c1) + range.r1,
-                label: range.addr,
-                reason: key + ' のSUMに含まれません',
-                range,
-            })));
-        }
-        this.render();
-    }
     close() {
         $('formula-results-panel').hidden = true;
         $('formula-results-open').setAttribute('aria-expanded', 'false');
@@ -137,7 +119,7 @@ class FormulaResultsPanel {
     render() {
         if (!this.findings || $('formula-results-panel').hidden)
             return;
-        const entries = { ...this.findings, pattern: this.patterns, sum: [...this.manual.values()].flat() };
+        const entries = { ...this.findings, pattern: this.patterns };
         const total = checkKinds.reduce((count, kind) => {
             const countForSheet = this.sheet
                 ? entries[kind].filter(row => row.sheet === this.sheet).length
@@ -165,14 +147,13 @@ class FormulaResultsPanel {
             }
         }
         const notes = {
-            all: '数式のずれはオンにしたとき、参照漏れはSUMを手動で比較したときに追加されます。',
+            all: '数式のずれはオンにしたときに追加されます。',
             error: 'ファイルにエラーが保存された数式です。再計算はしていません。',
             missing: '数式はありますが、保存結果を取得できません。0や数式エラーとは別です。',
             unresolved: 'CellTraceで参照先の一部または全部を特定できない数式です。保存値があっても、参照先を確認できたとは限りません。',
             pattern: this.patternChecked
                 ? '前後の数式と比較した候補です。'
                 : '「数式のずれをチェック」をオンにすると調べられます。',
-            sum: '手動で比較したSUMで見つかった、指定範囲内の未参照箇所です。',
         };
         $('formula-result-note').textContent = notes[this.kind];
         const matching = this.kind === 'all' ? total : entries[this.kind].filter(e => !this.sheet || e.sheet === this.sheet).length;
@@ -184,8 +165,8 @@ class FormulaResultsPanel {
             group.append(el('h3', sheet), list);
             for (const { entry, kind } of rows) {
                 const line = el('li');
-                const action = button(entry.label ?? entry.addr, () => this.selectCell(entry));
-                action.setAttribute('aria-label', id(entry.sheet, entry.label ?? entry.addr) + ' へ移動');
+                const action = button(entry.addr, () => this.selectCell(entry));
+                action.setAttribute('aria-label', id(entry.sheet, entry.addr) + ' へ移動');
                 line.append(action, el('span', (this.kind === 'all' ? checkLabels[kind] + '：' : '') + entry.reason));
                 list.append(line);
             }

@@ -25,19 +25,15 @@ function loadWorkbook(data: WorkbookDto, revision = 0, report?: { includeReview:
   return true;
 }
 function resetSessionUi() {
-  $('open-sum-check').hidden = book.reportMode;
-  $('formula-result-sum').hidden = book.reportMode;
   $('formula-result-pattern').hidden = book.reportMode && !review.enabled;
   const reviewOption = $('review-enabled') as HTMLInputElement;
   if (reviewOption.parentElement) reviewOption.parentElement.hidden = book.reportMode;
   reviewOption.checked = false;
   $('check-status').textContent = '';
   $('check-menu').removeAttribute('open');
-  sumChecks.clear();
   pinnedCells.clear();
   renderPinnedCells();
   formulaResults.reset();
-  $('sum-check').removeAttribute('open');
   closeCellSearch();
 }
 function prepareSheets(sheets: readonly SheetDto[], includeReview: boolean): Map<string, ViewerSheet> {
@@ -95,17 +91,6 @@ function render(focusGrid = false, viewport: NavigationSnapshot | null = null) {
   const relationship = active();
   renderSelection(sheet, addr, cell(sheet, addr), relationship.refs);
   renderReviewDetail(sheet, review.enabled ? sheetData.reviewByAddress.get(addr) : undefined, openReviewCell);
-  const sumTarget = book.reportMode ? null : sumCheckTarget(cell(sheet, addr));
-  ($('open-sum-check') as HTMLButtonElement).disabled = !sumTarget;
-  renderSumCheck(
-    here(),
-    sumTarget,
-    sumChecks,
-    book.sheets,
-    sheetKey,
-    target => go(state(target.sheet, ab(target.c1) + target.r1), { focusGrid: true, range: target }),
-    result => formulaResults.recordSum(here(), result),
-  );
   const selection = drawCurrentGrid(sheetData, point, relationship);
   if (focusGrid && selection) {
     selection.focus({ preventScroll: true });
@@ -242,21 +227,13 @@ function renderAnnotations(annotations: CellDto['annotations']) {
 function openReviewCell(target: CellKey) {
   go(target, { focusGrid: true });
 }
-const formulaResults = new FormulaResultsPanel(target =>
-  go(state(target.sheet, target.addr), { focusGrid: true, range: target.range }),
-);
+const formulaResults = new FormulaResultsPanel(target => go(state(target.sheet, target.addr), { focusGrid: true }));
 $('formula-results-open').addEventListener('click', () => {
   if (nav.current) formulaResults.open(book.sheets.values());
 });
 $('review-enabled').addEventListener('change', () =>
   setFormulaReview(($('review-enabled') as HTMLInputElement).checked),
 );
-$('open-sum-check').addEventListener('click', () => {
-  if ($('sum-check').hidden) return;
-  $('check-menu').removeAttribute('open');
-  $('sum-check').setAttribute('open', '');
-  $('sum-expected').focus();
-});
 function setFormulaReview(enabled: boolean): void {
   if (book.reportMode) return;
   review.enabled = enabled;
