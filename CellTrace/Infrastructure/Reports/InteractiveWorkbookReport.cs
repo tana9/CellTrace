@@ -56,7 +56,7 @@ internal static partial class InteractiveWorkbookReport
         });
 
         var bootstrap = InlineAsset("report-bootstrap.js", "script", hashes);
-        var csp = $"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src {string.Join(' ', styleHashes)}; script-src {string.Join(' ', hashes)}; base-uri 'none'; form-action 'none'\">";
+        var csp = $"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src {string.Join(' ', styleHashes)}; script-src {string.Join(' ', hashes)}; img-src data:; base-uri 'none'; form-action 'none'\">";
         body = PolicyTag().Replace(body, _ => csp);
         body = body.Replace("<section id=\"welcome\" class=\"panel welcome\">",
             "<noscript><p>操作できるHTMLを表示するにはJavaScriptを有効にしてください。</p></noscript>" +

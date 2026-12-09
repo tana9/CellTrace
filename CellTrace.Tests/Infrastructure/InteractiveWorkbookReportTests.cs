@@ -53,6 +53,8 @@ public sealed class InteractiveWorkbookReportTests
             var csp = Regex.Match(html, """http-equiv="Content-Security-Policy" content="([^"]+)">""").Groups[1].Value;
             Assert.Contains("default-src 'none'", csp);
             Assert.Contains("form-action 'none'", csp);
+            // The stylesheet's icons are data: images (masks); nothing else may load.
+            Assert.Contains("img-src data:;", csp);
             Assert.DoesNotContain("'unsafe-inline'", csp);
             var assets = Regex.Matches(html, @"<(script|style)>([\s\S]*?)</\1>");
             Assert.True(assets.Count >= 3);

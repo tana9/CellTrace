@@ -1,0 +1,29 @@
+using System.IO;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace CellTrace.Tests.Presentation;
+
+public sealed class ViewerPolicyTests
+{
+    [Fact]
+    public void ContentPolicyAllowsTheDataImagesTheStylesheetUses()
+    {
+        // Icons are CSS masks drawn from data: images. Without img-src data: the policy hides them silently.
+        var root = RepositoryRoot();
+        var css = File.ReadAllText(Path.Combine(root, "CellTrace", "Presentation", "WebUi", "viewer.css"));
+        var html = File.ReadAllText(Path.Combine(root, "CellTrace", "Presentation", "WebUi", "Viewer.html"));
+        var csp = Regex.Match(html, """http-equiv="Content-Security-Policy" content="([^"]+)">""").Groups[1].Value;
+        Assert.Contains("url(\"data:image/", css);
+        Assert.Contains("img-src data:;", csp);
+        Assert.Contains("default-src 'none'", csp);
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+            if (File.Exists(Path.Combine(folder.FullName, "CellTrace.slnx")))
+                return folder.FullName;
+        throw new DirectoryNotFoundException("CellTrace.slnx が見つかりません。");
+    }
+}
