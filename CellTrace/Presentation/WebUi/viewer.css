@@ -135,3 +135,13 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .pinned-panel ul{list-style:none;padding:0;margin:0;max-height:10rem;overflow:auto}
 .pinned-panel li{display:flex;align-items:center;gap:.35rem;margin:.2rem 0}
 .pinned-panel .pin-jump{flex:1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-foot{position:relative}.sheet-row{display:flex;align-items:center;min-width:0}.sheet-row .tabs{flex:1;min-width:0}
+.sheet-list-toggle{flex:none;margin-left:11px;font-size:12px;white-space:nowrap}
+.sheet-list{position:absolute;left:11px;bottom:calc(100% - 4px);z-index:20;width:min(300px,calc(100% - 22px));background:var(--white);border:1px solid var(--rule);border-radius:10px;box-shadow:0 8px 24px #17372b29;padding:8px}
+.sheet-list input{width:100%;box-sizing:border-box;margin:0 0 6px}
+.sheet-list-items{max-height:min(320px,50vh);overflow:auto;display:flex;flex-direction:column;gap:2px}
+.sheet-list-item{text-align:left;border-color:transparent;background:transparent;color:#2f4a40;font-size:12px;overflow-wrap:anywhere}
+.sheet-list-item:hover,.sheet-list-item:focus-visible{background:#eef6f2}
+.sheet-list-item[aria-selected=true]{background:var(--accent-bg);color:#055c44;font-weight:700}
+.sheet-list-item.has-reference::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:6px;border-radius:50%;background:var(--link);vertical-align:middle}
+.sheet-list-items p{margin:4px 6px;color:var(--sub);font-size:12px}

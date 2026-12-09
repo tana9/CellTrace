@@ -4,7 +4,7 @@ const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,do
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));}};
-for (const asset of ['references.js', 'sheet-interactions.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-review.js', 'sum-range-check.js', 'formula-results.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'viewer-navigation.js', 'viewer-grid.js', 'viewer-references.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+for (const asset of ['references.js', 'sheet-interactions.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-review.js', 'sum-range-check.js', 'formula-results.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'viewer-navigation.js', 'viewer-grid.js', 'viewer-references.js', 'sheet-list.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(elements.links.children[0].children[0].children[0].textContent,/SalesAmounts → 売上明細!E4:E6/);
 elements.links.children[0].children[0].children[0].click();a.equal(elements.selected.textContent,'売上明細!E4');a.equal(elements.links.children.length,2);for(const cell of ['C4','D4','E5','E6'])a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!'+cell+':')).className,/\bref\b/);a.ok(elements.grid.all().some(n=>n.colSpan===5));elements.back.click();a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');
@@ -773,3 +773,31 @@ run(`go(state('集計','B19'))`);
 const trueLink=elements['formula-preview'].children.find(part=>part.textContent==='TRUE');
 trueLink.click();a.equal(elements.selected.textContent,'設定!B5','TRUE links back to the cell it came from');
 console.log('PASS: formula preview shows text and TRUE/FALSE where they are compared, joined or chosen');
+
+// Sheet list: every sheet in order, the current one marked, filter by name, Enter jumps, Esc closes.
+{
+ run('loadWorkbook(workbook)');
+ run(`go(state('集計','B9'))`);
+ const panel=elements['sheet-list'],filter=elements['sheet-list-filter'],toggle=elements['sheet-list-toggle'];
+ panel.hidden=true;
+ const items=()=>elements['sheet-list-items'].children;
+ const keydown=(key,target)=>panel.keydown({key,target,preventDefault(){}});
+ toggle.click();
+ a.equal(panel.hidden,false);a.equal(toggle.attrs['aria-expanded'],'true');a.ok(filter.focused);
+ a.deepEqual(items().map(x=>x.textContent),['集計','売上明細','設定']);
+ a.equal(items()[0].attrs['aria-selected'],'true','the current sheet is marked');
+ a.match(items()[1].className,/has-reference/,'a sheet the selected cell refers to is marked');
+ filter.value='設';filter.input();
+ a.deepEqual(items().map(x=>x.textContent),['設定']);
+ keydown('Enter',filter);
+ a.equal(panel.hidden,true);a.match(elements.selected.textContent,/^設定!/);
+ toggle.click();filter.value='存在しない';filter.input();
+ a.equal(items()[0].textContent,'一致するシートはありません。');
+ toggle.focused=false;keydown('Escape',filter);
+ a.equal(panel.hidden,true);a.ok(toggle.focused,'Esc returns focus to the button');
+ let prevented=false;elements.tabs.contextmenu({preventDefault(){prevented=true}});
+ a.equal(panel.hidden,false);a.ok(prevented,'a right-click on the tabs opens the list');
+ items()[1].click();
+ a.equal(panel.hidden,true);a.match(elements.selected.textContent,/^売上明細!/);
+}
+console.log('PASS: the sheet list shows, filters and jumps to sheets like Excel');

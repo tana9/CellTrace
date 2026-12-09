@@ -173,7 +173,7 @@ function renderSelection(sheet, addr, c, refs) {
     $('impact').setAttribute('aria-pressed', String(nav.mode === 'impact'));
     const linkedSheets = new Set(refs.filter(r => r.sheet && r.sheet !== sheet).map(r => r.sheet));
     $('tabs').replaceChildren(...[...book.sheets.values()].map(x => {
-        const b = button(x.name + (book.reportMode && x.isHidden ? '（非表示）' : ''), () => openSheet(x));
+        const b = button(sheetLabel(x), () => openSheet(x));
         b.setAttribute('aria-current', String(x.name === sheet));
         if (linkedSheets.has(x.name)) {
             b.className = 'has-reference';
@@ -182,6 +182,9 @@ function renderSelection(sheet, addr, c, refs) {
         }
         return b;
     }));
+}
+function sheetLabel(sheet) {
+    return sheet.name + (book.reportMode && sheet.isHidden ? '（非表示）' : '');
 }
 function renderFormulaValueLinks(cellSnapshot) {
     const parts = cellSnapshot?.formula
@@ -284,6 +287,27 @@ function updateCheckStatus() {
 }
 // ---- Page wiring ----------------------------------------------------------------------------
 installPanelSplitter($('workspace'), $('panel-splitter'), $('detail-panel'));
+const sheetList = installSheetList($('sheet-list-toggle'), $('sheet-list'), $('sheet-list-filter'), $('sheet-list-items'), () => {
+    const current = nav.current?.sheet;
+    const referenced = new Set(active()
+        .refs.filter(r => r.sheet && r.sheet !== current)
+        .map(r => r.sheet));
+    return [...book.sheets.values()].map(sheet => ({
+        name: sheet.name,
+        label: sheetLabel(sheet),
+        current: sheet.name === current,
+        referenced: referenced.has(sheet.name),
+    }));
+}, name => {
+    const sheet = book.sheets.get(norm(name));
+    if (sheet)
+        openSheet(sheet, true);
+});
+// Like Excel's right-click on the sheet navigation, a right-click on the tabs opens the full list.
+$('tabs').addEventListener('contextmenu', e => {
+    e.preventDefault();
+    sheetList.show();
+});
 installCellCopy(() => (nav.current ? { ...nav.current, cell: cell(nav.current.sheet, nav.current.addr) } : null), message => ($('status').textContent = message));
 if (typeof ResizeObserver !== 'undefined') {
     let pendingFrame = 0;
