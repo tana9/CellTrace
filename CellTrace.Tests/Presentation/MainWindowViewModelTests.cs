@@ -111,13 +111,16 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Test]
-    public async Task OpenWhileLoadingSwitchesToTheNewerWorkbook()
+    // On the UI thread, the requests below run before the cancelled load's continuation; reproduce that order.
+    public void OpenWhileLoadingSwitchesToTheNewerWorkbook() => SingleThreadedContext.Run(async () =>
     {
         var view = new FakeView { Block = true };
         var state = CreateState();
         await state.AttachViewAsync(view);
         var first = state.OpenAsync(Workbook("一つ目.xlsx"));
         Assert.That(state.IsLoadingWorkbook, Is.True);
+        // The read runs on the thread pool; only once the load waits in the view is it sure to stay blocked.
+        await view.Showing;
         view.Block = false; // the first load stays blocked until it is cancelled
 
         await state.OpenAsync(Workbook("二つ目.xlsx"));
@@ -129,7 +132,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         Assert.That(state.HasLoadError, Is.False);
         Assert.That(state.IsBusy, Is.False);
         Assert.That(state.Status, Is.EqualTo("読み取り専用"));
-    }
+    });
 
     [Test]
     public async Task FailedLoadKeepsPreviousWorkbookExplainsTheCauseAndLogsOnlyTheUnexpected()
@@ -487,11 +490,15 @@ public sealed class MainWindowViewModelTests : IDisposable
     private sealed class FakeView : IWorkbookView
     {
         private TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource showing = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public List<WorkbookSnapshot> Shown { get; } = [];
         public List<bool> KeptPosition { get; } = [];
         public List<int> Steps { get; } = [];
         public bool Block { get; set; }
         public Exception? SwitchFailure { get; set; }
+
+        /// <summary>Completes when a workbook first reaches the view.</summary>
+        public Task Showing => showing.Task;
 
         public void Release()
         {
@@ -503,10 +510,13 @@ public sealed class MainWindowViewModelTests : IDisposable
         public async Task ShowWorkbookAsync(WorkbookSnapshot workbook, Action<int, int>? progress, bool keepPosition,
             CancellationToken cancellationToken)
         {
+            // Decide before signalling, so a test that reacts to Showing cannot unblock this call.
+            var blocked = Block ? release.Task : null;
+            showing.TrySetResult();
             progress?.Invoke(0, 1);
             KeptPosition.Add(keepPosition);
-            if (Block)
-                await release.Task.WaitAsync(cancellationToken);
+            if (blocked is not null)
+                await blocked.WaitAsync(cancellationToken);
             Shown.Add(workbook);
         }
 
