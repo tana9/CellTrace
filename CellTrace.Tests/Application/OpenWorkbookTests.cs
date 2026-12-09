@@ -11,7 +11,7 @@ public sealed class OpenWorkbookTests
     public async Task UnsupportedFileDoesNotReachReader()
     {
         var reader = new StubReader();
-        await Assert.ThrowsAsync<NotSupportedException>(() => new OpenWorkbook(reader).ExecuteAsync("example.csv"));
+        await Assert.ThrowsAsync<NotSupportedException>(() => new OpenWorkbook(reader).ExecuteAsync("example.csv", TestContext.Current.CancellationToken));
         Assert.False(reader.WasCalled);
     }
 
@@ -19,7 +19,7 @@ public sealed class OpenWorkbookTests
     public async Task RejectsWorkbookWithoutSheets()
     {
         var reader = new StubReader();
-        await Assert.ThrowsAsync<InvalidOperationException>(() => new OpenWorkbook(reader).ExecuteAsync("example.xlsx"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new OpenWorkbook(reader).ExecuteAsync("example.xlsx", TestContext.Current.CancellationToken));
         Assert.True(reader.WasCalled);
     }
 

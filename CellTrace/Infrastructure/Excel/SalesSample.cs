@@ -96,8 +96,10 @@ internal static class SalesSample
 
     private static Worksheet FindWorksheet(WorkbookPart workbook, string name)
     {
-        var sheet = workbook.Workbook.Sheets!.Elements<Sheet>().Single(item => item.Name?.Value == name);
-        return ((WorksheetPart)workbook.GetPartById(sheet.Id!.Value!)).Worksheet;
+        var sheets = workbook.Workbook?.Sheets ?? throw new InvalidOperationException("サンプルのシート一覧がありません。");
+        var sheet = sheets.Elements<Sheet>().Single(item => item.Name?.Value == name);
+        return ((WorksheetPart)workbook.GetPartById(sheet.Id!.Value!)).Worksheet
+            ?? throw new InvalidOperationException("サンプルのシートがありません: " + name);
     }
 
     private static void Title(IXLWorksheet sheet, string value, string address)

@@ -11,7 +11,7 @@ internal static class WorkbookAnnotations
     public static ILookup<string, SheetAnnotation> Read(Stream input)
     {
         using var document = SpreadsheetDocument.Open(input, false);
-        if (document.WorkbookPart is not { } workbook || workbook.Workbook.Sheets is not { } sheets)
+        if (document.WorkbookPart is not { } workbook || workbook.Workbook?.Sheets is not { } sheets)
             return Array.Empty<SheetAnnotation>().ToLookup(a => a.Sheet);
         var people = workbook.WorkbookPersonParts
             .SelectMany(part => part.PersonList?.Elements<Threads.Person>() ?? [])

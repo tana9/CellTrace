@@ -34,7 +34,7 @@ public sealed class WorkbookAnnotationsTests
                 var people = book.AddNewPart<WorkbookPersonPart>();
                 people.PersonList = new Threads.PersonList(new Threads.Person { Id = personId, DisplayName = "Review user" });
                 people.PersonList.Save();
-                var sheet = book.Workbook.Sheets!.Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>().Single(s => s.Name?.Value == "B");
+                var sheet = book.Workbook!.Sheets!.Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>().Single(s => s.Name?.Value == "B");
                 var worksheet = (WorksheetPart)book.GetPartById(sheet.Id!.Value!);
                 var comments = worksheet.AddNewPart<WorksheetThreadedCommentsPart>();
                 comments.ThreadedComments = new Threads.ThreadedComments(

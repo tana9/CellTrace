@@ -7,8 +7,8 @@ The MIT license in [LICENSE](LICENSE) applies to CellTrace's own code. It does n
 | ClosedXML | 0.105.1 | [MIT, NuGet package](https://www.nuget.org/packages/ClosedXML/0.105.1) |
 | ClosedXML.Parser | 2.0.0 | [MIT, NuGet package](https://www.nuget.org/packages/ClosedXML.Parser/2.0.0) |
 | CommunityToolkit.Mvvm | 8.4.2 | [MIT, NuGet package](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2); the package includes `License.md` and `ThirdPartyNotices.txt` |
-| DocumentFormat.OpenXml / DocumentFormat.OpenXml.Framework | 3.1.1 | [MIT, Open XML SDK](https://github.com/dotnet/Open-XML-SDK/blob/f9e6ad7524e22b6b1f932deabc9055201b7870c0/LICENSE) |
-| ExcelNumberFormat | 1.1.0 | [MIT, NuGet package](https://www.nuget.org/packages/ExcelNumberFormat/1.1.0) |
+| DocumentFormat.OpenXml / DocumentFormat.OpenXml.Framework | 3.5.1 | [MIT, Open XML SDK](https://github.com/dotnet/Open-XML-SDK/blob/3139fdfd27414548a41555f7848d5728f6e71a42/LICENSE) |
+| ExcelNumberFormat | 1.2.0 | [MIT, NuGet package](https://www.nuget.org/packages/ExcelNumberFormat/1.2.0) |
 | RBush.Signed | 4.0.0 | [MIT, NuGet package](https://www.nuget.org/packages/RBush.Signed/4.0.0) |
 | SixLabors.Fonts | 1.0.0 | [Apache-2.0, this NuGet version](https://www.nuget.org/packages/SixLabors.Fonts/1.0.0) |
 | Microsoft.Web.WebView2 SDK assemblies and loader | 1.0.4370.26 | [NuGet package](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26); see its `LICENSE.txt` and `NOTICE.txt` |

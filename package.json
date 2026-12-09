@@ -6,6 +6,6 @@
     "check:web": "node scripts/build-web.cjs --check"
   },
   "devDependencies": {
-    "typescript": "6.0.3"
+    "typescript": "7.0.2"
   }
 }
