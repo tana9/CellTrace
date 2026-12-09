@@ -14,7 +14,11 @@ function matchingSumLane(actual, expected, sheet, vertical) {
 }
 function checkSumRange(actual, raw, owner, resolve) {
     const [qualified, address] = split(raw.trim());
-    const expected = rect(address.normalize('NFKC').split(':').map(x => x.trim()).join(':'));
+    const expected = rect(address
+        .normalize('NFKC')
+        .split(':')
+        .map(x => x.trim())
+        .join(':'));
     if (!expected || !singleLane(expected))
         return { kind: 'invalid' };
     const sheetsInFormula = new Set(actual.map(range => range.sheet));
@@ -35,7 +39,8 @@ function checkSumRange(actual, raw, owner, resolve) {
     if (!matching.length)
         return { kind: 'different-lane' };
     const [from, to] = vertical ? [expected.r1, expected.r2] : [expected.c1, expected.c2];
-    const intervals = matching.map(range => vertical ? [range.r1, range.r2] : [range.c1, range.c2])
+    const intervals = matching
+        .map(range => (vertical ? [range.r1, range.r2] : [range.c1, range.c2]))
         .map(([start, end]) => [Math.max(from, start), Math.min(to, end)])
         .filter(([start, end]) => start <= end)
         .sort(([left], [right]) => left - right);
@@ -66,7 +71,8 @@ function renderSumTablePicker(actual, sheets, field, clear) {
         for (const table of sheet.tables ?? []) {
             for (const column of table.columns) {
                 const expected = column.address ? rect(column.address) : null;
-                if (!expected || expected.c1 !== expected.c2 ||
+                if (!expected ||
+                    expected.c1 !== expected.c2 ||
                     !matchingSumLane(actual, expected, sheet.name, true).some(r => r.r1 <= expected.r2 && expected.r1 <= r.r2))
                     continue;
                 const choice = el('option', sheet.name + ' › ' + table.name + ' [' + column.name + '] (' + expected.addr + ')');
@@ -109,7 +115,10 @@ function renderSumCheck(owner, actual, entered, sheets, resolve, jump, onCompare
         panel.setAttribute('open', '');
     field.value = saved ?? '';
     $('sum-actual').textContent = '数式の参照範囲：' + actual.map(range => id(range.sheet, range.addr)).join('、');
-    const clear = () => { field.removeAttribute('aria-invalid'); output.replaceChildren(); };
+    const clear = () => {
+        field.removeAttribute('aria-invalid');
+        output.replaceChildren();
+    };
     field.oninput = () => {
         clear();
         const select = $('sum-table-column');
@@ -152,5 +161,9 @@ function renderSumCheck(owner, actual, entered, sheets, resolve, jump, onCompare
     field.removeAttribute('aria-invalid');
     if (saved !== undefined)
         show(saved);
-    form.onsubmit = event => { event.preventDefault(); entered.set(key, field.value); show(field.value, true); };
+    form.onsubmit = event => {
+        event.preventDefault();
+        entered.set(key, field.value);
+        show(field.value, true);
+    };
 }

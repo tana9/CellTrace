@@ -20,7 +20,7 @@ internal static class FormulaPatternReview
         foreach (var (location, candidate) in positions)
         {
             var isInput = candidate.Formula is null;
-            if (isInput && candidate is not { ValueType: "Number", Value: not null, ValueState: "input" })
+            if (isInput && candidate is not { ValueType: CellValueType.Number, Value: not null, ValueState: CellValueState.Input })
                 continue;
             var above = (location.Row - 1, location.Column);
             var below = (location.Row + 1, location.Column);
@@ -34,7 +34,7 @@ internal static class FormulaPatternReview
             try
             {
                 var expected = "=" + FormulaConverter.ToA1(pattern, location.Row, location.Column);
-                findings.Add(new(candidate.Address, isInput ? "manualNumber" : "formulaMismatch",
+                findings.Add(new(candidate.Address, isInput ? FormulaReviewKind.ManualNumber : FormulaReviewKind.FormulaMismatch,
                     expected, top.Address, bottom.Address));
             }
             catch (Exception ex) when (ex is ParsingException or ArgumentException or FormatException or InvalidOperationException)

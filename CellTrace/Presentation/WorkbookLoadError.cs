@@ -1,3 +1,6 @@
+using System.IO;
+using CellTrace.Application.Workbooks;
+
 namespace CellTrace.Presentation;
 
 internal sealed record WorkbookLoadError(string FileName, string Detail, string? PreviousFileName)
@@ -9,4 +12,18 @@ internal sealed record WorkbookLoadError(string FileName, string Detail, string?
         : $"前のブック「{PreviousFileName}」を表示中です。";
 
     public string Status => "読み込めませんでした: " + Detail;
+
+    public static WorkbookLoadError FromException(string fileName, Exception error, string? previousFileName) =>
+        new(fileName, Describe(error), previousFileName);
+
+    // Library exceptions are usually English and technical; explain the common causes in the user's terms.
+    internal static string Describe(Exception error) => error switch
+    {
+        WorkbookNotSupportedException => error.Message,
+        FileNotFoundException or DirectoryNotFoundException => "ファイルが見つかりません。移動または削除されていないか確認してください。",
+        UnauthorizedAccessException => "ファイルを読む権限がありません。",
+        InvalidDataException => WorkbookNotSupportedException.Corrupt().Message,
+        IOException => "ファイルを読み込めませんでした。ネットワークやディスクの状態を確認してください。（詳細: " + error.Message + "）",
+        _ => "予期しないエラーが発生しました。（詳細: " + error.Message + "）"
+    };
 }

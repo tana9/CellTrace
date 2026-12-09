@@ -32,6 +32,15 @@ public sealed class WorkbookTransferTests
         using var remainder = JsonDocument.Parse(last.Json);
         Assert.Equal("A4001", remainder.RootElement[0].GetProperty("address").GetString());
         Assert.Equal("値 4001", remainder.RootElement[0].GetProperty("value").GetString());
+        // Enum values keep the JSON names the viewer reads (workbook-types.d.ts).
+        Assert.Equal("Text", remainder.RootElement[0].GetProperty("valueType").GetString());
+        Assert.Equal("input", remainder.RootElement[0].GetProperty("valueState").GetString());
+        var review = new FormulaReviewFinding("A1", FormulaReviewKind.ManualNumber, "=A2", "A0", "A2");
+        Assert.Contains("\"kind\":\"manualNumber\"", JsonSerializer.Serialize(review, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        var note = new CellAnnotation(AnnotationKind.Note, null, "x");
+        Assert.Contains("\"kind\":\"note\"", JsonSerializer.Serialize(note, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        Assert.Contains("\"valueState\":\"missingCache\"", JsonSerializer.Serialize(
+            CreateCell("A1", "x") with { ValueState = CellValueState.MissingCache }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
     }
 
     [Fact]
@@ -55,5 +64,5 @@ public sealed class WorkbookTransferTests
     }
 
     private static CellSnapshot CreateCell(string address, string value) =>
-        new(address, null, value, "Text", "input", "", 0);
+        new(address, null, value, CellValueType.Text, CellValueState.Input, "", 0);
 }

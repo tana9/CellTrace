@@ -10,10 +10,9 @@ using Microsoft.Web.WebView2.Wpf;
 
 namespace CellTrace.Presentation.WebView;
 
-internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) : IDisposable
+internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) : IWorkbookView, IDisposable
 {
-    private const string Origin = "https://celltrace.invalid/";
-    private const string PageUrl = Origin + "Viewer.html";
+    private const string PageUrl = ViewerAssets.PageUrl;
     private const int MaximumReviewPayloadLength = 16_000_000;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -44,7 +43,8 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
         }
     }
 
-    public async Task ShowWorkbookAsync(WorkbookSnapshot workbook, Action<int, int>? progress = null)
+    public async Task ShowWorkbookAsync(WorkbookSnapshot workbook, Action<int, int>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         var nextRevision = revision + 1;
         var header = await Task.Run(() => WorkbookTransfer.CreateHeader(workbook));
@@ -61,6 +61,8 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
                 var cells = workbook.Sheets[sheet].Cells;
                 for (var offset = 0; offset < cells.Length;)
                 {
+                    // Between chunks the previous workbook is still on screen, so a cancel can stop cleanly here.
+                    cancellationToken.ThrowIfCancellationRequested();
                     var start = offset;
                     var chunk = await Task.Run(() => WorkbookTransfer.CreateChunk(cells, start));
                     await ExecuteTransferStepAsync($"window.appendWorkbookCells({nextRevision},{sheet},{start},{chunk.Json})");
@@ -70,6 +72,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             await ExecuteTransferStepAsync($"window.finishWorkbookTransfer({nextRevision})");
             this.workbook = workbook;
             revision = nextRevision;
@@ -136,33 +139,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
         view.NewWindowRequested += (_, args) => args.Handled = true;
         view.NavigationStarting += (_, args) =>
             args.Cancel = !string.Equals(args.Uri, PageUrl, StringComparison.Ordinal);
-
-        view.AddWebResourceRequestedFilter(Origin + "*", CoreWebView2WebResourceContext.All,
-            CoreWebView2WebResourceRequestSourceKinds.All);
-        view.WebResourceRequested += ServeViewerAsset;
-    }
-
-    private static void ServeViewerAsset(object? sender, CoreWebView2WebResourceRequestedEventArgs args)
-    {
-        if (sender is not CoreWebView2 view)
-            return;
-
-        var uri = args.Request.Uri;
-        var name = uri.StartsWith(Origin, StringComparison.Ordinal) ? uri[Origin.Length..] : "";
-        var contentType = Path.GetExtension(name) switch
-        {
-            ".html" when name == "Viewer.html" => "text/html; charset=utf-8",
-            ".css" => "text/css; charset=utf-8",
-            ".js" when name != "report-bootstrap.js" => "text/javascript; charset=utf-8",
-            _ => null
-        };
-        var resource = contentType is not null && name.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '-')
-            ? typeof(WorkbookWebView).Assembly.GetManifestResourceStream("CellTrace.Viewer." + name)
-            : null;
-        args.Response = resource is null
-            ? view.Environment.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store")
-            : view.Environment.CreateWebResourceResponse(resource, 200, "OK",
-                $"Content-Type: {contentType}\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store");
+        ViewerAssets.Install(view);
     }
 
     private async void ReceiveMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs args)

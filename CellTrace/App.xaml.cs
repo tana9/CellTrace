@@ -16,7 +16,9 @@ public partial class App : System.Windows.Application
         var openWorkbook = new OpenWorkbook(new ClosedXmlWorkbookReader());
         var review = new ReviewWorkbook(new LocalFormulaReview());
         var exportReport = new ExportWorkbookReport(new HtmlWorkbookReportWriter(), review);
-        var window = new MainWindow(openWorkbook, exportReport, review);
+        // "Open with" and file associations pass the workbook path as the first argument.
+        var startupPath = e.Args.FirstOrDefault(arg => !arg.StartsWith('-'));
+        var window = new MainWindow(openWorkbook, exportReport, review, startupPath);
         MainWindow = window;
         window.Show();
     }

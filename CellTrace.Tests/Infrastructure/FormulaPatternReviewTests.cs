@@ -11,7 +11,7 @@ public sealed class FormulaPatternReviewTests
     {
         var cells = new[] { Formula("E4","=C4*$D$1"), Formula("E5","=C4*$D$1"), Formula("E6","= C6 * $D$1") };
         var result = Assert.Single(FormulaPatternReview.Find("Sales", cells));
-        Assert.Equal(new FormulaReviewFinding("E5", "formulaMismatch", "=C5*$D$1", "E4", "E6"), result);
+        Assert.Equal(new FormulaReviewFinding("E5", FormulaReviewKind.FormulaMismatch, "=C5*$D$1", "E4", "E6"), result);
     }
 
     [Fact]
@@ -26,7 +26,7 @@ public sealed class FormulaPatternReviewTests
             Formula("I4","='Other'!C4"), Number("I5"), Formula("I6","='Other'!C6")
         };
         var result = Assert.Single(FormulaPatternReview.Find("Sales", cells));
-        Assert.Equal(new FormulaReviewFinding("E5", "manualNumber", "=C5*D5", "E4", "E6"), result);
+        Assert.Equal(new FormulaReviewFinding("E5", FormulaReviewKind.ManualNumber, "=C5*D5", "E4", "E6"), result);
     }
 
     [Fact]
@@ -37,8 +37,8 @@ public sealed class FormulaPatternReviewTests
     }
 
     private static CellSnapshot Formula(string address,string formula) =>
-        new(address, formula, null, "Number", "missingCache", "", 0,
+        new(address, formula, null, CellValueType.Number, CellValueState.MissingCache, "", 0,
             Analysis:new FormulaReferenceAnalyzer(["Sales","Other"],[]).Analyze(formula,"Sales"));
 
-    private static CellSnapshot Number(string address) => new(address, null, "42", "Number", "input", "", 0);
+    private static CellSnapshot Number(string address) => new(address, null, "42", CellValueType.Number, CellValueState.Input, "", 0);
 }

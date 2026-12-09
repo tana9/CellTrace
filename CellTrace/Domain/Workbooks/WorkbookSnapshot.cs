@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CellTrace.Domain.Workbooks;
 
 internal sealed record WorkbookSnapshot(string FileName, SheetSnapshot[] Sheets, NameSnapshot[] Names);
@@ -11,21 +13,56 @@ internal sealed record TableSnapshot(string Name, TableColumnSnapshot[] Columns,
 internal sealed record TableColumnSnapshot(string Name, string? Address);
 
 internal sealed record FormulaReviewFinding(
-    string Address, string Kind, string ExpectedFormula, string Above, string Below);
+    string Address, FormulaReviewKind Kind, string ExpectedFormula, string Above, string Below);
+
+// The JSON names are part of the viewer contract (workbook-types.d.ts), so they are fixed here
+// instead of depending on each serializer's naming policy.
+[JsonConverter(typeof(JsonStringEnumConverter<FormulaReviewKind>))]
+internal enum FormulaReviewKind
+{
+    [JsonStringEnumMemberName("formulaMismatch")] FormulaMismatch,
+    [JsonStringEnumMemberName("manualNumber")] ManualNumber
+}
 
 internal sealed record CellSnapshot(
     string Address,
     string? Formula,
     string? Value,
-    string ValueType,
-    string ValueState,
+    CellValueType ValueType,
+    CellValueState ValueState,
     string NumberFormat,
     int NumberFormatId,
     string? FormattedValue = null,
     FormulaAnalysis? Analysis = null,
     CellAnnotation[]? Annotations = null);
 
-internal sealed record CellAnnotation(string Kind, string? Author, string Text, bool IsReply = false);
+/// <summary>The type of the value shown: the input, or the cached result of a formula.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<CellValueType>))]
+internal enum CellValueType { Blank, Boolean, Number, Text, Error, DateTime, TimeSpan }
+
+[JsonConverter(typeof(JsonStringEnumConverter<CellValueState>))]
+internal enum CellValueState
+{
+    /// <summary>A typed value, not a formula.</summary>
+    [JsonStringEnumMemberName("input")] Input,
+    /// <summary>A formula whose last result was saved in the file. CellTrace never recalculates it.</summary>
+    [JsonStringEnumMemberName("cached")] Cached,
+    /// <summary>A formula saved without its result.</summary>
+    [JsonStringEnumMemberName("missingCache")] MissingCache,
+    /// <summary>An empty cell kept only for its note or comment.</summary>
+    [JsonStringEnumMemberName("blank")] Blank
+}
+
+internal sealed record CellAnnotation(AnnotationKind Kind, string? Author, string Text, bool IsReply = false);
+
+[JsonConverter(typeof(JsonStringEnumConverter<AnnotationKind>))]
+internal enum AnnotationKind
+{
+    /// <summary>A legacy note.</summary>
+    [JsonStringEnumMemberName("note")] Note,
+    /// <summary>A threaded comment or reply.</summary>
+    [JsonStringEnumMemberName("comment")] Comment
+}
 
 internal sealed record NameSnapshot(string Name, string? SheetScope, string RefersTo);
 

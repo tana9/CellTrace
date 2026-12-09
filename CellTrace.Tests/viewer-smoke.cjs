@@ -43,6 +43,16 @@ elements.address.value='集計!J22';elements.jump.submit({preventDefault(){}});
 key('ArrowRight');key('ArrowDown');a.equal(elements.selected.textContent,'集計!K23');
 console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and viewport shift');
 
+// Moving inside the visible window keeps the same cell buttons and only moves the selection marks.
+elements.address.value='集計!B3';elements.jump.submit({preventDefault(){}});
+const tableBodyBefore=elements.grid.children[2];
+key('ArrowDown');
+a.equal(elements.grid.children[2],tableBodyBefore);
+a.equal(elements.grid.all().filter(x=>x.tabIndex===0).length,1);
+a.ok(elements.grid.all().find(x=>x.tabIndex===0).title.startsWith('集計!B4'));
+a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);
+console.log('PASS: moving within the window redecorates the grid without rebuilding it');
+
 elements.address.value='売上明細!C1';elements.jump.submit({preventDefault(){}});
 a.equal(elements.selected.textContent,'売上明細!A1');
 a.equal(elements.address.value,'売上明細!A1');
@@ -229,10 +239,10 @@ elements.back.click();
 treeLink('Test!C26').click();
 a.equal(elements.selected.textContent,'Test!C26');
 a.equal(elements.forward.disabled,true); // A different journey replaces the forward history.
-const originalBackCount=run('backHistory.length');
+const originalBackCount=run('nav.back.length');
 key('ArrowRight');key('ArrowDown');
 a.equal(elements.selected.textContent,'Test!D27');
-a.equal(run('backHistory.length'),originalBackCount);
+a.equal(run('nav.back.length'),originalBackCount);
 elements.back.click();a.equal(elements.selected.textContent,'Test!A1');
 run('loadWorkbook(workbook)');
 a.equal(elements.back.disabled,true);a.equal(elements.forward.disabled,true);
@@ -250,10 +260,10 @@ for(const move of [
  key('ArrowLeft'); // A boundary no-op must not erase a valid forward entry.
  elements.grid.all().find(x=>x.tabIndex===0).click(); // Nor should clicking the current cell.
  a.equal(elements.forward.disabled,false);
- const before=run('backHistory.length');
+ const before=run('nav.back.length');
  move();
  a.match(elements.selected.textContent,/^集計![BC]99$/);
- a.equal(run('backHistory.length'),before);
+ a.equal(run('nav.back.length'),before);
  a.equal(elements.forward.disabled,true);
 }
 run('loadWorkbook(workbook)');
@@ -268,6 +278,13 @@ found.click();
 a.equal(elements.selected.textContent,'売上明細!D3');
 a.equal(elements['cell-search'].hidden,true);
 elements.back.click();a.equal(elements.selected.textContent,'集計!B3');
+const searchAddresses=query=>{elements.address.value=query;elements.jump.submit({preventDefault(){}});return [...elements['search-results'].children].map(item=>item.children[0].children[0].textContent);};
+// Numbers match both the shown text and the saved value; text search still works as before.
+a.ok(searchAddresses('11,240').includes('集計!B3'));
+a.ok(searchAddresses('11240').includes('集計!B3'));
+a.ok(searchAddresses('10%').includes('設定!B3'));
+elements['close-search'].click();
+console.log('PASS: cell search finds numbers by shown text and saved value');
 elements.address.value='これは見つからない';elements.jump.submit({preventDefault(){}});
 a.match(elements['search-summary'].textContent,/一致するセルはありません/);
 elements['close-search'].click();a.equal(elements['cell-search'].hidden,true);
@@ -325,7 +342,7 @@ a.equal(elements.selected.textContent,'売上明細!E7');
 a.equal(elements['sum-check'].hidden,true);
 elements.back.click();
 a.equal(elements['sum-expected'].value,'売上明細!Ｅ４:Ｅ７');
-const compare=(range)=>JSON.parse(run("JSON.stringify(checkSumRange(sumCheckTarget(cell('集計','B3')),"+JSON.stringify(range)+",current,sheetKey))"));
+const compare=(range)=>JSON.parse(run("JSON.stringify(checkSumRange(sumCheckTarget(cell('集計','B3')),"+JSON.stringify(range)+",nav.current,sheetKey))"));
 a.equal(compare('E4:E6').kind,'ok');
 a.deepEqual(compare('E2:E8').gaps.map(x=>x.addr),['E2:E3','E7:E8']);
 a.equal(compare('E1:E1048576').count,1048573);
@@ -333,7 +350,7 @@ a.equal(compare('集計!E4:E7').kind,'different-lane');
 a.equal(compare('設定!E4:E7').kind,'different-lane');
 a.equal(compare('D4:E7').kind,'invalid');
 a.equal(compare('XFE1:XFE2').kind,'invalid');
-a.deepEqual(JSON.parse(run("JSON.stringify(checkSumRange([{sheet:'売上明細',addr:'C8:E8',r1:8,r2:8,c1:3,c2:5}],'B8:F8',current,sheetKey))")).gaps.map(x=>x.addr),['B8','F8']);
+a.deepEqual(JSON.parse(run("JSON.stringify(checkSumRange([{sheet:'売上明細',addr:'C8:E8',r1:8,r2:8,c1:3,c2:5}],'B8:F8',nav.current,sheetKey))")).gaps.map(x=>x.addr),['B8','F8']);
 a.equal(run("sumCheckTarget(cell('集計','B4'))"),null);
 run("go({sheet:'集計',addr:'B9'})");
 a.match(elements['sum-actual'].textContent,/E4:E5.*E7/);
@@ -363,10 +380,10 @@ elements['sum-expected'].value='E4:E5';
 elements['sum-form'].onsubmit({preventDefault(){}});
 a.equal(elements['formula-result-sum'].textContent,'参照漏れ 1');
 console.log('PASS: manual SUM findings enter one panel; sheet filtering and navigation preserve it; no-omission recomparison clears results');
-const multi=(spec)=>JSON.parse(run("JSON.stringify(checkSumRange(sumCheckTarget(cell('集計','B9')),"+JSON.stringify(spec)+",current,sheetKey))"));
+const multi=(spec)=>JSON.parse(run("JSON.stringify(checkSumRange(sumCheckTarget(cell('集計','B9')),"+JSON.stringify(spec)+",nav.current,sheetKey))"));
 a.deepEqual(multi('E1:E8').gaps.map(x=>x.addr),['E1:E3','E6','E8']);
 const overlapping="[{sheet:'売上明細',addr:'E4:E6',r1:4,r2:6,c1:5,c2:5},{sheet:'売上明細',addr:'E5:F7',r1:5,r2:7,c1:5,c2:6}]";
-const union=(formula,spec)=>JSON.parse(run("JSON.stringify(checkSumRange("+formula+","+JSON.stringify(spec)+",current,sheetKey))"));
+const union=(formula,spec)=>JSON.parse(run("JSON.stringify(checkSumRange("+formula+","+JSON.stringify(spec)+",nav.current,sheetKey))"));
 a.equal(union(overlapping,'E4:E7').kind,'ok');
 const twoSheets=overlapping.replace("sheet:'売上明細',addr:'E5:F7'","sheet:'設定',addr:'E5:F7'");
 a.equal(union(twoSheets,'E4:E7').kind,'ambiguous-sheet');
@@ -422,6 +439,17 @@ elements['formula-result-more'].click();
 a.equal(elements['formula-result-groups'].all().filter(x=>x.attrs['aria-label']).length,52);
 a.equal(elements['formula-result-more'].hidden,true);
 console.log('PASS: saved formula errors and missing caches, cell navigation, pagination, and reset');
+
+// Form-like sheets can carry thousands of merges; drawing a window must not scan all of them per cell.
+const mergeStart=performance.now();
+run(`loadWorkbook({fileName:'forms.xlsx',sheets:[{name:'forms',cells:[{address:'A15000',value:'x',valueType:'Text',valueState:'input'}],
+  mergedRanges:Array.from({length:20000},(_,i)=>'A'+(i+1)+':B'+(i+1))}]})`);
+elements.address.value='forms!B15000';elements.jump.submit({preventDefault(){}});
+const mergeElapsed=performance.now()-mergeStart;
+a.equal(elements.selected.textContent,'forms!A15000');
+a.ok(elements.grid.all().filter(n=>n.colSpan===2).length>=20);
+a.ok(mergeElapsed<1000,'drawing 20,000 merges took '+Math.round(mergeElapsed)+' ms');
+console.log('PASS: thousands of merged ranges render by window, not by scanning every merge per cell');
 
 run("loadWorkbook(workbook)");
 const crossLink=elements.links.all().find(n=>'data-source-preview' in n.attrs);

@@ -11,7 +11,7 @@ function renderReviewDetail(sheet, finding, select) {
         return;
     }
     const context = el('div');
-    context.append(el('span', '比較したセル：'), ...([finding.above, finding.below].map(addr => button(addr, () => select({ sheet, addr })))));
+    context.append(el('span', '比較したセル：'), ...[finding.above, finding.below].map(addr => button(addr, () => select({ sheet, addr }))));
     const pattern = el('div');
     pattern.append(el('span', '前後と同じパターンなら：'), el('code', finding.expectedFormula));
     panel.replaceChildren(el('strong', '要確認：' + reviewKind(finding)), pattern, context);

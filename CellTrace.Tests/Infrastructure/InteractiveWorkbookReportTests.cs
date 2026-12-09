@@ -20,12 +20,12 @@ public sealed class InteractiveWorkbookReportTests
         var workbook = new WorkbookSnapshot(@"C:\private-location\サンプル.xlsx",
         [
             new("公開", [
-                new("A1", null, text, "Text", "input", "", 0,
-                    Annotations: [new("note", "AUTHOR-NOT-EXPORTED", "NOTE-NOT-EXPORTED")]),
-                new("A2", "='内部'!A1", "42", "Number", "cached", "", 0,
+                new("A1", null, text, CellValueType.Text, CellValueState.Input, "", 0,
+                    Annotations: [new(AnnotationKind.Note, "AUTHOR-NOT-EXPORTED", "NOTE-NOT-EXPORTED")]),
+                new("A2", "='内部'!A1", "42", CellValueType.Number, CellValueState.Cached, "", 0,
                     Analysis: new([new("内部", "A1", 1, 1, 1, 1)], []))
-            ], ["B1:C2"], ReviewFindings: [new("A2", "formulaMismatch", "OLD-REVIEW", "0", "0")]),
-            new("内部", [new("A1", null, "HIDDEN-SHEET-VALUE", "Text", "input", "", 0)], [], IsHidden: true)
+            ], ["B1:C2"], ReviewFindings: [new("A2", FormulaReviewKind.FormulaMismatch, "OLD-REVIEW", "0", "0")]),
+            new("内部", [new("A1", null, "HIDDEN-SHEET-VALUE", CellValueType.Text, CellValueState.Input, "", 0)], [], IsHidden: true)
         ], [new("UnrelatedName", null, "SECRET-NAMED-VALUE")]);
 
         var directory = Directory.CreateTempSubdirectory("CellTrace-interactive-");

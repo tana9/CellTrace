@@ -5,6 +5,6 @@ namespace CellTrace.Application.Workbooks;
 
 internal interface IWorkbookReader
 {
-    WorkbookSnapshot Read(string path);
-    WorkbookSnapshot Read(Func<Stream> openStream, string fileName);
+    WorkbookSnapshot Read(string path, CancellationToken cancellationToken = default);
+    WorkbookSnapshot Read(Func<Stream> openStream, string fileName, CancellationToken cancellationToken = default);
 }

@@ -27,6 +27,8 @@ jobs:
 
       - name: Install web tooling
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check TypeScript formatting
+        run: npm run check:format
       - name: Check generated JavaScript
         run: npm run check:web
       - name: Build and run C# tests

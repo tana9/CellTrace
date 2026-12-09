@@ -1,5 +1,6 @@
 using System.IO;
 using System.Security.Cryptography;
+using CellTrace.Domain.Workbooks;
 using CellTrace.Infrastructure.Excel;
 using ClosedXML.Excel;
 using DocumentFormat.OpenXml.Packaging;
@@ -48,14 +49,14 @@ public sealed class WorkbookAnnotationsTests
             var snapshot = new ClosedXmlWorkbookReader().Read(path);
             var a1 = snapshot.Sheets[0].Cells.Single(c => c.Address == "A1");
             var note = Assert.Single(a1.Annotations!);
-            Assert.Equal(("note", "Legacy user", "Plain note\nSecond line"), (note.Kind, note.Author, note.Text.Replace("\r\n", "\n")));
+            Assert.Equal((AnnotationKind.Note, "Legacy user", "Plain note\nSecond line"), (note.Kind, note.Author, note.Text.Replace("\r\n", "\n")));
             var blank = snapshot.Sheets[0].Cells.Single(c => c.Address == "C4");
-            Assert.Equal("blank", blank.ValueState);
+            Assert.Equal(CellValueState.Blank, blank.ValueState);
             Assert.Equal("Blank cell", Assert.Single(blank.Annotations!).Text);
             var thread = snapshot.Sheets[1].Cells.Single(c => c.Address == "B3");
             Assert.Collection(thread.Annotations!,
-                comment => Assert.Equal(("comment", "Review user", "Review <b>text</b>", false), (comment.Kind, comment.Author, comment.Text, comment.IsReply)),
-                comment => Assert.Equal(("comment", "Review user", "A reply", true), (comment.Kind, comment.Author, comment.Text, comment.IsReply)));
+                comment => Assert.Equal((AnnotationKind.Comment, "Review user", "Review <b>text</b>", false), (comment.Kind, comment.Author, comment.Text, comment.IsReply)),
+                comment => Assert.Equal((AnnotationKind.Comment, "Review user", "A reply", true), (comment.Kind, comment.Author, comment.Text, comment.IsReply)));
             Assert.Equal(before, SHA256.HashData(File.ReadAllBytes(path)));
         }
         finally

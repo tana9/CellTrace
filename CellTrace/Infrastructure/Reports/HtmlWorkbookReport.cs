@@ -79,7 +79,7 @@ internal sealed class HtmlWorkbookReport(TextWriter output, WorkbookSnapshot wor
         output.Write($"<tr id=\"{anchor}\"><th scope=\"row\"><a href=\"#{anchor}\">{Encode(address)}</a></th><td class=\"value\">");
         if (cell is null)
             output.Write("<span class=\"muted\">空欄</span>");
-        else if (cell.ValueState == "missingCache")
+        else if (cell.ValueState == CellValueState.MissingCache)
             output.Write("<span class=\"muted\">保存値なし</span>");
         else
             output.Write(Encode(cell.FormattedValue ?? cell.Value));

@@ -43,7 +43,7 @@ internal static class WorkbookAnnotations
             .OrderBy(c => c.IsReply)
             .ToArray();
         foreach (var comment in threaded)
-            yield return new(sheet, comment.Address!, new("comment", comment.Author, comment.Body!, comment.IsReply));
+            yield return new(sheet, comment.Address!, new(AnnotationKind.Comment, comment.Author, comment.Body!, comment.IsReply));
 
         // Modern Excel can store a compatibility note for a threaded comment at the same address.
         var threadedAddresses = threaded.Select(c => c.Address).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -55,7 +55,7 @@ internal static class WorkbookAnnotations
             if (address is null || threadedAddresses.Contains(address) || note.CommentText?.InnerText is not { } body)
                 continue;
             var author = note.AuthorId?.Value is { } index && index < authors.Length ? authors[index] : null;
-            yield return new(sheet, address, new("note", author, body));
+            yield return new(sheet, address, new(AnnotationKind.Note, author, body));
         }
     }
 

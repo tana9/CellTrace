@@ -3,9 +3,12 @@
   "private": true,
   "scripts": {
     "build:web": "node scripts/build-web.cjs",
-    "check:web": "node scripts/build-web.cjs --check"
+    "check:web": "node scripts/build-web.cjs --check",
+    "format": "prettier --write \"CellTrace/Presentation/WebSource/**/*.ts\"",
+    "check:format": "prettier --check \"CellTrace/Presentation/WebSource/**/*.ts\""
   },
   "devDependencies": {
+    "prettier": "3.10.2",
     "typescript": "7.0.2"
   }
 }

@@ -3,41 +3,45 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using CellTrace.Application.Workbooks;
-using CellTrace.Domain.Workbooks;
 using CellTrace.Presentation.WebView;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 
 namespace CellTrace.Presentation;
 
+/// <summary>
+/// Hosts the viewer and turns user input into view model calls: dialogs, drag and drop, shortcuts
+/// and the remembered window position. Workflows and status text live in <see cref="MainWindowViewModel"/>.
+/// </summary>
 public partial class MainWindow : Window
 {
-    private const string SampleFileName = "SalesSample.xlsx";
     private static readonly SolidColorBrush NormalDropOutline = CreateNormalDropOutline();
-    private readonly OpenWorkbook openWorkbook;
-    private readonly ExportWorkbookReport exportReport;
+    private readonly MainWindowViewModel state;
+    private readonly WorkbookWebView viewer;
+    private readonly string? startupPath;
+    private bool closing;
+
+    internal MainWindow(OpenWorkbook openWorkbook, ExportWorkbookReport exportReport, ReviewWorkbook review,
+        string? startupPath = null)
+    {
+        InitializeComponent();
+        state = new MainWindowViewModel(openWorkbook, exportReport);
+        this.startupPath = startupPath;
+        viewer = new WorkbookWebView(Preview, review);
+        viewer.WorkbookDropped += path => _ = state.OpenAsync(path);
+        viewer.InvalidDrop += state.ReportInvalidDrop;
+        DataContext = state;
+        RestorePlacement();
+        Loaded += InitializeOnLoad;
+        Closing += (_, _) => SavePlacement();
+        Closed += CloseViewer;
+    }
 
     private static SolidColorBrush CreateNormalDropOutline()
     {
         var brush = new SolidColorBrush(Color.FromRgb(88, 149, 124));
         brush.Freeze();
         return brush;
-    }
-    private readonly MainWindowViewModel state = new();
-    private readonly WorkbookWebView viewer;
-    private bool closing;
-
-    internal MainWindow(OpenWorkbook openWorkbook, ExportWorkbookReport exportReport, ReviewWorkbook review)
-    {
-        InitializeComponent();
-        this.openWorkbook = openWorkbook;
-        this.exportReport = exportReport;
-        viewer = new WorkbookWebView(Preview, review);
-        viewer.WorkbookDropped += OnWorkbookDropped;
-        viewer.InvalidDrop += () => SetStatus(".xlsx ファイルを1つ選んでください。");
-        DataContext = state;
-        Loaded += InitializeOnLoad;
-        Closed += CloseViewer;
     }
 
     private async void InitializeOnLoad(object sender, RoutedEventArgs e)
@@ -47,59 +51,73 @@ public partial class MainWindow : Window
         {
             await viewer.InitializeAsync();
             if (closing)
-            {
                 return;
-            }
 
-            state.IsReady = true;
-            state.Status = "";
+            state.AttachView(viewer);
         }
         catch (WebView2RuntimeNotFoundException)
         {
-            SetStatus("Microsoft Edge WebView2 Runtime が必要です。");
+            state.ReportViewUnavailable("Microsoft Edge WebView2 Runtime が必要です。");
+            return;
         }
         catch (Exception ex)
         {
-            SetStatus($"画面を初期化できません: {ex.Message}");
-        }
-    }
-
-    private async void SheetShortcut_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (!state.IsReady || state.IsBusy || closing
-            || Keyboard.Modifiers != ModifierKeys.Control || e.Key is not (Key.PageUp or Key.PageDown))
-        {
+            state.ReportViewUnavailable($"画面を初期化できません: {ex.Message}");
             return;
         }
+
+        // A workbook passed on the command line ("Open with", file association, drop onto the EXE).
+        if (startupPath is not null)
+            await state.OpenAsync(startupPath);
+    }
+
+    private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (closing || Keyboard.Modifiers != ModifierKeys.Control)
+            return;
+
+        if (e.Key == Key.O)
+        {
+            e.Handled = true;
+            await OpenWithDialogAsync();
+            return;
+        }
+
+        if (e.Key is not (Key.PageUp or Key.PageDown) || !state.IsReady || state.IsBusy)
+            return;
 
         e.Handled = true;
         try
         {
             if (await viewer.SwitchSheetAsync(e.Key == Key.PageUp ? -1 : 1) && !closing)
-            {
                 Preview.Focus();
-            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
-            SetStatus("シートを切り替えられませんでした。");
+            state.Status = "シートを切り替えられませんでした。";
         }
     }
 
     private void CloseViewer(object? sender, EventArgs e)
     {
         closing = true;
+        state.Close();
         viewer.Dispose();
     }
 
-    private async void Open_Click(object sender, RoutedEventArgs e)
+    private async void Open_Click(object sender, RoutedEventArgs e) => await OpenWithDialogAsync();
+
+    private async Task OpenWithDialogAsync()
     {
+        if (!state.CanOpenWorkbook)
+            return;
+
         var dialog = new OpenFileDialog { Filter = "Excel ブック (*.xlsx)|*.xlsx", Multiselect = false };
         if (dialog.ShowDialog(this) == true)
-        {
-            await ShowWorkbookAsync(dialog.FileName);
-        }
+            await state.OpenAsync(dialog.FileName);
     }
+
+    private async void Sample_Click(object sender, RoutedEventArgs e) => await state.OpenSampleAsync();
 
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
@@ -122,34 +140,8 @@ public partial class MainWindow : Window
                 (reportOptions.Format == WorkbookReportFormat.Interactive ? "-CellTrace-Viewer.html" : "-CellTrace.html")
         };
         if (dialog.ShowDialog(this) == true)
-            await SaveReportAsync(dialog.FileName, workbook, reportOptions);
+            await state.ExportAsync(dialog.FileName, reportOptions);
     }
-
-    private async Task SaveReportAsync(string path, Domain.Workbooks.WorkbookSnapshot workbook, WorkbookReportOptions options)
-    {
-        state.IsBusy = true;
-        SetStatus("HTMLを出力中…");
-        try
-        {
-            await exportReport.ExecuteAsync(path, workbook, options);
-            SetStatus("HTMLを保存しました: " + Path.GetFileName(path));
-        }
-        catch (Exception ex)
-        {
-            // Export runs from an async void handler; an escaped exception would close the app.
-            SetStatus("HTMLを保存できませんでした: " + ex.Message);
-        }
-        finally
-        {
-            state.IsBusy = false;
-        }
-    }
-
-    private async void Sample_Click(object sender, RoutedEventArgs e) =>
-        await ShowWorkbookAsync(() => openWorkbook.ExecuteAsync(
-            () => typeof(MainWindow).Assembly.GetManifestResourceStream("CellTrace.Samples.SalesSample.xlsx")
-                ?? throw new FileNotFoundException("同梱サンプルが見つかりません。"),
-            SampleFileName), SampleFileName);
 
     private void Drop_DragOver(object sender, DragEventArgs e)
     {
@@ -173,91 +165,37 @@ public partial class MainWindow : Window
         SetNativeDropCue(false);
         e.Handled = true;
         if (!state.CanOpenWorkbook)
-        {
             return;
-        }
 
         if (FindDroppedWorkbook(e.Data) is string path)
-        {
-            await ShowWorkbookAsync(path);
-        }
+            await state.OpenAsync(path);
         else
-        {
-            SetStatus(".xlsx ファイルを1つ選んでください。");
-        }
+            state.ReportInvalidDrop();
     }
 
     private static string? FindDroppedWorkbook(IDataObject data) =>
         data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } paths
         && string.Equals(Path.GetExtension(paths[0]), ".xlsx", StringComparison.OrdinalIgnoreCase) ? paths[0] : null;
 
-    private async void OnWorkbookDropped(string path) => await ShowWorkbookAsync(path);
-
-    private Task ShowWorkbookAsync(string path) =>
-        ShowWorkbookAsync(() => openWorkbook.ExecuteAsync(path), Path.GetFileName(path));
-
-    private async Task ShowWorkbookAsync(Func<Task<WorkbookSnapshot>> load, string fileName)
+    private void RestorePlacement()
     {
-        if (!state.CanOpenWorkbook || closing)
-        {
-            return;
-        }
-
-        state.IsBusy = true;
-        state.LoadError = null;
-        SetWorkbookLoadProgress(new(fileName));
-        try
-        {
-            var workbook = await load();
-            if (!closing)
-            {
-                await viewer.ShowWorkbookAsync(workbook, (loaded, total) =>
-                    SetWorkbookLoadProgress(new(workbook.FileName, loaded, total)));
-                state.Workbook = workbook;
-                DropCueText.Text = "ここに .xlsx をドロップして切り替え";
-                SetStatus("読み取り専用");
-            }
-        }
-        catch (Exception ex)
-        {
-            if (!closing)
-            {
-                var error = new WorkbookLoadError(fileName, ex.Message, state.Workbook?.FileName);
-                state.LoadError = error;
-                SetStatus(error.Status);
-            }
-        }
-        finally
-        {
-            state.LoadingWorkbook = null;
-            state.IsBusy = false;
-        }
-    }
-
-    private void DismissLoadError_Click(object sender, RoutedEventArgs e)
-    {
-        if (state.LoadError is not { } error)
+        var saved = WindowPlacement.Load()?.FitTo(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+            SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight, MinWidth, MinHeight);
+        if (saved is null)
             return;
 
-        state.LoadError = null;
-        if (state.Status == error.Status)
-            SetStatus(state.Workbook is null ? "" : "読み取り専用");
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        (Left, Top, Width, Height) = (saved.Left, saved.Top, saved.Width, saved.Height);
+        if (saved.Maximized)
+            WindowState = WindowState.Maximized;
     }
 
-    private void SetWorkbookLoadProgress(WorkbookLoadProgress progress)
+    private void SavePlacement()
     {
-        if (closing)
-            return;
-
-        state.LoadingWorkbook = progress;
-        SetStatus(progress.Status);
-    }
-
-    private void SetStatus(string message)
-    {
-        if (!closing)
-        {
-            state.Status = message;
-        }
+        // RestoreBounds keeps the normal size while the window is maximized or minimized.
+        var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+        if (!bounds.IsEmpty)
+            new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height,
+                WindowState == WindowState.Maximized).Save();
     }
 }

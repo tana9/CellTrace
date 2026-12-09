@@ -64,13 +64,13 @@ public sealed class WorkbookReaderTests
             var result = new ClosedXmlWorkbookReader().Read(filename);
             var data = result.Sheets.Single(s => s.Name == "結果");
             var outCell = data.Cells.Single(c => c.Address == "C5");
-            Check(outCell.Formula == "=入力!D8*入力!E8" && outCell.Value == "30000000" && outCell.ValueState == "cached", "formula and cache");
-            Check(data.Cells.Single(c => c.Address == "C6") is { Value: "0", ValueState: "cached" }, "cached zero");
-            Check(data.Cells.Single(c => c.Address == "C7") is { Value: null, ValueState: "missingCache" }, "missing cache");
+            Check(outCell.Formula == "=入力!D8*入力!E8" && outCell.Value == "30000000" && outCell.ValueState == CellValueState.Cached, "formula and cache");
+            Check(data.Cells.Single(c => c.Address == "C6") is { Value: "0", ValueState: CellValueState.Cached }, "cached zero");
+            Check(data.Cells.Single(c => c.Address == "C7") is { Value: null, ValueState: CellValueState.MissingCache }, "missing cache");
             Assert.Equal("3000000000.0%", outCell.FormattedValue);
             Assert.Null(data.Cells.Single(c => c.Address == "C7").FormattedValue);
             var input = result.Sheets.Single(s => s.Name == "入力");
-            Check(input.Cells.Single(c => c.Address == "D8") is { Value: "120", ValueState: "input" }, "input");
+            Check(input.Cells.Single(c => c.Address == "D8") is { Value: "120", ValueState: CellValueState.Input }, "input");
             Check(input.MergedRanges.Single().Contains("A1:B1"), "merge");
             Check(result.Names.Any(n => n.Name == "Target" && n.SheetScope == null), "workbook scope");
             Check(result.Names.Any(n => n.Name == "Target" && n.SheetScope == "入力"), "sheet scope");
@@ -97,10 +97,10 @@ public sealed class WorkbookReaderTests
         Assert.Contains("INDIRECT", Assert.Single(summary.Cells.Single(c => c.Address == "B16").Analysis!.UnresolvedReferences!));
         Assert.Null(summary.Cells.Single(c => c.Address == "B17").Analysis!.UnresolvedReferences);
         var sampleError = summary.Cells.Single(c => c.Address == "B15");
-        Assert.Equal(("Error", "cached", "#DIV/0!"), (sampleError.ValueType, sampleError.ValueState, sampleError.Value));
+        Assert.Equal((CellValueType.Error, CellValueState.Cached, "#DIV/0!"), (sampleError.ValueType, sampleError.ValueState, sampleError.Value));
         var sampleMissing = workbook.Sheets.Single(s => s.Name == "設定").Cells.Single(c => c.Address == "B6");
         Assert.Equal("=B3+1", sampleMissing.Formula);
-        Assert.Equal("missingCache", sampleMissing.ValueState);
+        Assert.Equal(CellValueState.MissingCache, sampleMissing.ValueState);
         Assert.Null(sampleMissing.Value);
         var structured = summary.Cells.Single(c => c.Address == "B10").Analysis!;
         Assert.True(structured.HasStaticSumRanges);
@@ -156,7 +156,7 @@ public sealed class WorkbookReaderTests
         }
 
         var bytes = content.ToArray();
-        Assert.Throws<NotSupportedException>(() =>
+        Assert.Throws<WorkbookNotSupportedException>(() =>
             new ClosedXmlWorkbookReader().Read(() => new MemoryStream(bytes), "large.xlsx"));
     }
 
@@ -165,10 +165,34 @@ public sealed class WorkbookReaderTests
     {
         var reader = new ClosedXmlWorkbookReader();
         // A seekable stream is refused from its length without being read.
-        Assert.Throws<NotSupportedException>(() =>
+        Assert.Throws<WorkbookNotSupportedException>(() =>
             reader.Read(() => new ZeroStream(WorkbookLimits.MaximumFileBytes + 1, seekable: true), "large.xlsx"));
-        Assert.Throws<NotSupportedException>(() =>
+        Assert.Throws<WorkbookNotSupportedException>(() =>
             reader.Read(() => new ZeroStream(WorkbookLimits.MaximumFileBytes + 1, seekable: false), "large.xlsx"));
+    }
+
+    [Fact]
+    public void ExplainsPasswordProtectedAndBrokenFilesInJapanese()
+    {
+        var reader = new ClosedXmlWorkbookReader();
+        // Encrypted .xlsx files and legacy .xls files start with the OLE compound file signature.
+        byte[] compound = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0];
+        var encrypted = Assert.Throws<WorkbookNotSupportedException>(() =>
+            reader.Read(() => new MemoryStream(compound), "protected.xlsx"));
+        Assert.Contains("パスワード", encrypted.Message);
+
+        var broken = Assert.Throws<WorkbookNotSupportedException>(() =>
+            reader.Read(() => new MemoryStream("not a workbook"u8.ToArray()), "broken.xlsx"));
+        Assert.Contains("壊れている", broken.Message);
+    }
+
+    [Fact]
+    public void StopsReadingWhenCancelled()
+    {
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        Assert.ThrowsAny<OperationCanceledException>(() => new ClosedXmlWorkbookReader().Read(
+            Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"), cancel.Token));
     }
 
     private sealed class ZeroStream(long length, bool seekable) : Stream
