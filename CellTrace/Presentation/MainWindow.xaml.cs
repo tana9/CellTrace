@@ -134,8 +134,9 @@ public partial class MainWindow : Window
             await exportReport.ExecuteAsync(path, workbook, options);
             SetStatus("HTMLを保存しました: " + Path.GetFileName(path));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex)
         {
+            // Export runs from an async void handler; an escaped exception would close the app.
             SetStatus("HTMLを保存できませんでした: " + ex.Message);
         }
         finally

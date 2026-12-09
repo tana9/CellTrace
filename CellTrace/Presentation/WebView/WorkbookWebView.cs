@@ -22,6 +22,8 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
     private int revision;
     private Task<string>? reviewJson;
     private bool disposed;
+    private bool transferring;
+    private bool reviewDeferred;
 
     public event Action<string>? WorkbookDropped;
     public event Action? InvalidDrop;
@@ -45,6 +47,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
         var total = workbook.Sheets.Sum(sheet => sheet.Cells.Length);
         var sent = 0;
 
+        transferring = true;
         try
         {
             await ExecuteTransferStepAsync($"window.beginWorkbookTransfer({header},{nextRevision})");
@@ -72,6 +75,15 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
         {
             await CancelTransferAsync(nextRevision);
             throw;
+        }
+        finally
+        {
+            transferring = false;
+            if (reviewDeferred)
+            {
+                reviewDeferred = false;
+                _ = ShowReviewAsync();
+            }
         }
     }
 
@@ -184,7 +196,18 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
 
     private async Task ShowReviewAsync()
     {
-        if (disposed || workbook is not { } source)
+        if (disposed)
+            return;
+
+        // The viewer may already show the incoming workbook before this side records it.
+        // Answer once the transfer settles so the request is not dropped against a stale revision.
+        if (transferring)
+        {
+            reviewDeferred = true;
+            return;
+        }
+
+        if (workbook is not { } source)
             return;
 
         var requestedRevision = revision;

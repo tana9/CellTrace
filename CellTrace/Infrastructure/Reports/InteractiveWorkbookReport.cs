@@ -17,7 +17,9 @@ internal static partial class InteractiveWorkbookReport
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    private static readonly Lazy<(string Head, string Tail)> Template = new(BuildTemplate);
+    // PublicationOnly does not cache an exception, so one failed build cannot block every later export.
+    private static readonly Lazy<(string Head, string Tail)> Template =
+        new(BuildTemplate, LazyThreadSafetyMode.PublicationOnly);
 
     public static void Render(TextWriter writer, WorkbookSnapshot workbook, bool includeReview)
     {

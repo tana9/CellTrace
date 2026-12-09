@@ -8,18 +8,34 @@ namespace CellTrace.Infrastructure.Excel;
 
 internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
 {
-    public WorkbookSnapshot Read(string path) => Read(() => File.OpenRead(path), Path.GetFileName(path));
+    // Excel keeps an open workbook writable, so readers must share write access to open it at all.
+    public WorkbookSnapshot Read(string path) => Read(() => new FileStream(path, FileMode.Open, FileAccess.Read,
+        FileShare.ReadWrite | FileShare.Delete), Path.GetFileName(path));
 
     public WorkbookSnapshot Read(Func<Stream> openStream, string fileName)
     {
-        using var input = openStream();
+        // Read the file once so cells and annotations come from the same saved version.
+        byte[] content;
+        using (var source = openStream())
+        using (var buffer = new MemoryStream())
+        {
+            source.CopyTo(buffer);
+            content = buffer.ToArray();
+        }
+
+        using var input = new MemoryStream(content, writable: false);
         using var workbook = new XLWorkbook(input);
+        // Stop before formula analysis and formatting, the costly part of a huge workbook.
+        if (workbook.Worksheets.Sum(sheet => (long)sheet.CellsUsed(XLCellsUsedOptions.Contents).Count())
+            > WorkbookLimits.MaximumCellCount)
+            throw WorkbookLimits.TooManyCells();
+
         var names = ReadNames(workbook);
         var tables = workbook.Worksheets.ToDictionary(sheet => sheet.Name, ReadTables, StringComparer.OrdinalIgnoreCase);
         var analyzer = new FormulaReferenceAnalyzer(workbook.Worksheets.Select(sheet => sheet.Name), names,
             tables.SelectMany(entry => (entry.Value ?? []).Select(table => (entry.Key, table))));
         var formatter = new ExcelCellFormatter(CultureInfo.GetCultureInfo("ja-JP"), workbook.Use1904DateSystem);
-        using var annotationInput = openStream();
+        using var annotationInput = new MemoryStream(content, writable: false);
         var annotations = WorkbookAnnotations.Read(annotationInput);
         var sheets = workbook.Worksheets.Select(sheet =>
             ReadSheet(sheet, analyzer, formatter, annotations[sheet.Name], tables[sheet.Name])).ToArray();

@@ -5,8 +5,6 @@ namespace CellTrace.Application.Workbooks;
 
 internal sealed class OpenWorkbook(IWorkbookReader reader)
 {
-    private const int MaximumCellCount = 100_000;
-
     public Task<WorkbookSnapshot> ExecuteAsync(string path, CancellationToken cancellationToken = default) =>
         Task.Run(() => ReadWorkbook(path), cancellationToken);
 
@@ -41,9 +39,9 @@ internal sealed class OpenWorkbook(IWorkbookReader reader)
             throw new InvalidOperationException("表示できるシートがありません。");
         }
 
-        if (workbook.Sheets.Sum(sheet => (long)sheet.Cells.Length) > MaximumCellCount)
+        if (workbook.Sheets.Sum(sheet => (long)sheet.Cells.Length) > WorkbookLimits.MaximumCellCount)
         {
-            throw new NotSupportedException("現バージョンでは値の入ったセルが10万件を超えるブックは表示できません。");
+            throw WorkbookLimits.TooManyCells();
         }
 
         return workbook;

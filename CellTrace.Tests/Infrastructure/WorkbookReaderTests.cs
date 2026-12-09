@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Xml.Linq;
+using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Infrastructure.Excel;
 using ClosedXML.Excel;
@@ -122,6 +123,41 @@ public sealed class WorkbookReaderTests
         Assert.Equal(["E4:E5", "E7"], sum.Refs.Select(r => r.Addr));
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "sales-snapshot.json"),
             JsonSerializer.Serialize(workbook, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+    }
+
+    [Fact]
+    public void ReadsWorkbookKeptOpenForWritingByAnotherProgram()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"), filename);
+            // Excel holds an open workbook with write access and lets others only read it.
+            using var excel = new FileStream(filename, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+
+            var workbook = new ClosedXmlWorkbookReader().Read(filename);
+
+            Assert.Equal(3, workbook.Sheets.Length);
+        }
+        finally
+        {
+            if (File.Exists(filename)) File.Delete(filename);
+        }
+    }
+
+    [Fact]
+    public void RejectsWorkbookOverCellLimitWhileReading()
+    {
+        using var content = new MemoryStream();
+        using (var w = new XLWorkbook())
+        {
+            w.AddWorksheet("大量").Range(1, 1, WorkbookLimits.MaximumCellCount + 1, 1).Value = 1;
+            w.SaveAs(content);
+        }
+
+        var bytes = content.ToArray();
+        Assert.Throws<NotSupportedException>(() =>
+            new ClosedXmlWorkbookReader().Read(() => new MemoryStream(bytes), "large.xlsx"));
     }
 
     private static void Check(bool result, string label) => Assert.True(result, label);
