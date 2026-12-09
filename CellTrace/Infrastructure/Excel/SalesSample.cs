@@ -1,0 +1,110 @@
+using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+
+namespace CellTrace.Infrastructure.Excel;
+
+internal static class SalesSample
+{
+    public static void Create(string path)
+    {
+        using var book = new XLWorkbook();
+        var summary = book.AddWorksheet("集計");
+        var sales = book.AddWorksheet("売上明細");
+        var settings = book.AddWorksheet("設定");
+        Title(summary, "架空の売上集計", "A1:D1");
+        Title(sales, "売上明細（すべて架空）", "A1:E1");
+        Title(settings, "集計の設定", "A1:B1");
+        foreach (var (col, label) in new[] { (1,"日付"), (2,"商品"), (3,"数量"), (4,"単価（円）"), (5,"小計（円）") })
+            sales.Cell(3,col).Value = label;
+        var items = new[] { ("ノート", 12, 450), ("ペン", 20, 180), ("ファイル", 7, 320), ("付箋", 5, 120) };
+        for (int i = 0; i < items.Length; i++)
+        {
+            var r = i + 4;
+            sales.Cell(r,1).Value = new DateTime(2026,4,r-3);
+            sales.Cell(r,2).Value = items[i].Item1;
+            sales.Cell(r,3).Value = items[i].Item2;
+            sales.Cell(r,4).Value = items[i].Item3;
+            sales.Cell(r,5).FormulaA1 = $"C{r}*D{r}";
+        }
+        sales.Cell("D4").CreateComment().SetAuthor("CellTrace").AddText("この単価は架空のサンプルです。");
+        sales.Range("A4:A7").Style.DateFormat.Format = "yyyy-mm-dd";
+        sales.Range("D4:E7").Style.NumberFormat.Format = "#,##0";
+        var table = sales.Range("A3:E7").CreateTable("SalesDetails");
+         table.ShowTotalsRow = true;
+        table.Field("商品").TotalsRowLabel = "合計";
+        table.Field("小計（円）").TotalsRowFormulaA1 = "SUM(E4:E7)";
+        // Intentionally omit row 7 so the sample also demonstrates a missed SUM reference.
+        sales.Range("E4:E6").AddToNamed("SalesAmounts");
+        sales.Cell("G3").Value = "数式のずれの例（集計には含めない）";
+        sales.Cell("G4").Value = 2; sales.Cell("H4").Value = 100; sales.Cell("I4").FormulaA1 = "G4*H4";
+        sales.Cell("G5").Value = 3; sales.Cell("H5").Value = 100; sales.Cell("I5").FormulaA1 = "G4*H5";
+        sales.Cell("G6").Value = 4; sales.Cell("H6").Value = 100; sales.Cell("I6").FormulaA1 = "G6*H6";
+        settings.Cell("A3").Value = "サンプル加算率";
+        settings.Cell("B3").Value = 0.10;
+        settings.Cell("B3").Style.NumberFormat.Format = "0%";
+        settings.Range("B3").AddToNamed("SampleRate");
+        summary.Cell("A3").Value = "売上合計";
+        summary.Cell("B3").FormulaA1 = "SUM(SalesAmounts)";
+        summary.Cell("A4").Value = "加算額";
+        summary.Cell("B4").FormulaA1 = "ROUND(B3*SampleRate,0)";
+        summary.Cell("A5").Value = "合計";
+        summary.Cell("B5").FormulaA1 = "B3+B4";
+        summary.Cell("A7").Value = "別シート参照の例";
+        summary.Cell("B7").FormulaA1 = "'売上明細'!E4";
+        summary.Cell("A9").Value = "複数範囲のSUM（E6の漏れ）";
+        summary.Cell("B9").FormulaA1 = "SUM('売上明細'!E4:E5,'売上明細'!E7)";
+        summary.Cell("A10").Value = "テーブル列参照の例";
+        summary.Cell("B10").FormulaA1 = "SUM(SalesDetails[小計（円）])";
+        summary.Cell("A11").Value = "テーブルの集計行";
+        summary.Cell("B11").FormulaA1 = "SalesDetails[[#Totals],[小計（円）]]";
+        summary.Cell("A12").Value = "テーブルの見出し行";
+        summary.Cell("B12").FormulaA1 = "SalesDetails[[#Headers],[小計（円）]]";
+        summary.Cell("A13").Value = "テーブル列の全行";
+        summary.Cell("B13").FormulaA1 = "SUM(SalesDetails[[#All],[小計（円）]])";
+        summary.Cell("A15").Value = "保存済み数式エラーの例";
+        summary.Cell("B15").FormulaA1 = "1/0";
+        summary.Cell("A16").Value = "参照先が動的に決まる例";
+        summary.Cell("B16").FormulaA1 = "INDIRECT(\"B3\")";
+        summary.Cell("A17").Value = "参照先は固定の条件分岐";
+        summary.Cell("B17").FormulaA1 = "IF(B3>0,B3,B4)";
+        settings.Cell("A6").Value = "保存結果がない数式の例";
+        settings.Cell("B6").FormulaA1 = "B3+1";
+        summary.Range("B3:B13").Style.NumberFormat.Format = "#,##0";
+        foreach (var ws in book.Worksheets) ws.Columns(1, 5).Width = 19;
+        sales.Range("A3:E3").Style.Font.Bold = true;
+        summary.Range("A5:B5").Style.Font.Bold = true;
+        book.SaveAs(path, new SaveOptions { EvaluateFormulasBeforeSaving = true });
+        ApplyReadOnlyExamples(path);
+    }
+
+    private static void ApplyReadOnlyExamples(string path)
+    {
+        // The sample's formula engine does not calculate the @ shorthand. Preserve the equivalent C7*D7 cache.
+        using var document = SpreadsheetDocument.Open(path, true);
+        var workbookPart = document.WorkbookPart!;
+        var sales = FindWorksheet(workbookPart, "売上明細");
+        var example = sales.Descendants<Cell>().Single(cell => cell.CellReference?.Value == "E7");
+        example.CellFormula = new CellFormula("[@数量]*[@[単価（円）]]");
+        sales.Save();
+
+        // Keep this saved formula but deliberately omit its cached value for the demo.
+        var settings = FindWorksheet(workbookPart, "設定");
+        settings.Descendants<Cell>().Single(cell => cell.CellReference?.Value == "B6").CellValue = null;
+        settings.Save();
+    }
+
+    private static Worksheet FindWorksheet(WorkbookPart workbook, string name)
+    {
+        var sheet = workbook.Workbook.Sheets!.Elements<Sheet>().Single(item => item.Name?.Value == name);
+        return ((WorksheetPart)workbook.GetPartById(sheet.Id!.Value!)).Worksheet;
+    }
+
+    private static void Title(IXLWorksheet sheet, string value, string address)
+    {
+        var range = sheet.Range(address).Merge();
+        range.FirstCell().Value = value;
+        range.Style.Font.Bold = true;
+        range.Style.Fill.BackgroundColor = XLColor.FromHtml("#E2F0D9");
+    }
+}

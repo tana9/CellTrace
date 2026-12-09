@@ -1,0 +1,11 @@
+{
+  "name": "celltrace-web-build",
+  "private": true,
+  "scripts": {
+    "build:web": "node scripts/build-web.cjs",
+    "check:web": "node scripts/build-web.cjs --check"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

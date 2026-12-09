@@ -1,0 +1,274 @@
+using System.Globalization;
+using CellTrace.Domain.Workbooks;
+using ClosedXML.Parser;
+
+namespace CellTrace.Infrastructure.Excel;
+
+internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, IEnumerable<NameSnapshot> definedNames,
+    IEnumerable<(string Sheet, TableSnapshot Table)>? tables = null)
+{
+    private const string ParseWarning = "数式を解析できませんでした";
+    private const string ConditionalAdvisory = "分岐によっては使われない参照を含みます";
+
+    private static readonly HashSet<string> DynamicFunctions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "INDIRECT", "OFFSET", "INDEX", "CHOOSE", "LET", "LAMBDA"
+    };
+    private static readonly HashSet<string> ConditionalFunctions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "IF", "IFS", "IFERROR", "IFNA", "SWITCH"
+    };
+    private static readonly HashSet<string> ValueFunctions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "SUM", "AVERAGE", "MIN", "MAX", "ABS", "ROUND", "ROUNDUP", "ROUNDDOWN",
+        "INT", "TRUNC", "MOD", "POWER", "SQRT", "IF", "IFS", "IFERROR", "IFNA",
+        "AND", "OR", "NOT"
+    };
+    private readonly Dictionary<string, string> sheets = sheetNames.ToDictionary(s => s, StringComparer.OrdinalIgnoreCase);
+    private readonly ILookup<string, NameSnapshot> names = definedNames.ToLookup(n => n.Name, StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<NameSnapshot, FormulaNode?> parsedNames = [];
+    private readonly StructuredTableReferenceResolver tableResolver = new(tables ?? []);
+
+    public FormulaAnalysis Analyze(string formula, string sheet, string? formulaAddress = null)
+    {
+        var root = Parse(formula, out var offset);
+        if (root is null)
+        {
+            return new([], [ParseWarning], UnresolvedReferences: [ParseWarning]);
+        }
+
+        var references = new List<FormulaReference>();
+        var warnings = new HashSet<string>(StringComparer.Ordinal);
+        var conditional = false;
+        var operands = new List<FormulaOperand>();
+        var stack = new Stack<(FormulaNode Node, bool CanSubstitute)>();
+        stack.Push((root, true));
+        while (stack.TryPop(out var entry))
+        {
+            var (node, canSubstitute) = entry;
+            var oldCount = references.Count;
+            switch (node.Kind)
+            {
+                case FormulaNodeKind.Reference:
+                    AddArea(node.Sheet ?? sheet, node.Area, null, references, warnings);
+                    break;
+                case FormulaNodeKind.Name:
+                    AddName(node.Text!, node.Sheet ?? sheet, references, warnings);
+                    break;
+                case FormulaNodeKind.StructuredColumn:
+                    node = NormalizeThisRowShorthand(formula, offset, node);
+                    if (tableResolver.Resolve(node, sheet, formulaAddress, out var tableSheet, out var tableArea) is not { } issue)
+                    {
+                        var start = offset + node.Span.Start;
+                        var end = start + node.Span.Length;
+                        var label = start >= 0 && end > start && end <= formula.Length
+                            ? formula[start..end]
+                            : $"{node.Text}[{node.FirstColumn}]";
+                        AddArea(tableSheet, tableArea, label, references, warnings);
+                    }
+                    else
+                        warnings.Add(issue);
+
+                    // Only same-row single-cell references can be shown as scalar values.
+                    canSubstitute &= node.StructuredArea == StructuredReferenceArea.ThisRow;
+                    break;
+                case FormulaNodeKind.Function:
+                    conditional |= CheckFunction(node.Text!, warnings);
+                    canSubstitute &= ValueFunctions.Contains(ShortFunctionName(node.Text!));
+                    break;
+                case FormulaNodeKind.Unsupported:
+                    warnings.Add(node.Text!);
+                    canSubstitute = false;
+                    break;
+            }
+            if (canSubstitute && references.Count == oldCount + 1
+                && TryCreateOperand(formula, offset, node.Span, references[^1]) is { } operand)
+            {
+                operands.Add(operand);
+            }
+            if (node.Children is { } children)
+            {
+                for (var i = children.Count - 1; i >= 0; i--)
+                    stack.Push((children[i], canSubstitute));
+            }
+        }
+
+        var isStaticSum = root.Kind == FormulaNodeKind.Function
+            && string.Equals(root.Text, "SUM", StringComparison.OrdinalIgnoreCase)
+            && root.Children is { Count: > 0 } arguments
+            && arguments.All(arg => arg.Kind is FormulaNodeKind.Reference or FormulaNodeKind.Name
+                || (arg.Kind == FormulaNodeKind.StructuredColumn
+                    && NormalizeThisRowShorthand(formula, offset, arg).StructuredArea is StructuredReferenceArea.None or StructuredReferenceArea.Data))
+            && warnings.Count == 0
+            && references.Count == arguments.Count
+            && references.All(reference => reference.Sheet is not null && reference.Literal is null);
+
+        var unresolved = warnings.Count == 0 ? null : warnings.ToArray();
+        if (conditional)
+            warnings.Add(ConditionalAdvisory);
+        return new(references.Distinct().ToArray(), [.. warnings], operands.Count == 0 ? null : [.. operands],
+            isStaticSum, unresolved);
+    }
+
+    private static FormulaNode NormalizeThisRowShorthand(string formula, int offset, FormulaNode node)
+    {
+        if (node.StructuredArea != StructuredReferenceArea.None || node.FirstColumn is not { } first
+            || !first.StartsWith('@'))
+            return node;
+
+        // The parser represents [@Column] as a column whose name starts with @.
+        // Check the source token so an escaped literal column such as ['@Column] is not mistaken for a row selector.
+        var start = offset + node.Span.Start;
+        var end = start + node.Span.Length;
+        if (start < 0 || end <= start || end > formula.Length)
+            return node;
+
+        var token = formula.AsSpan(start, end - start);
+        var bracket = token.IndexOf('[');
+        if (bracket < 0 || !token[bracket..].StartsWith("[@", StringComparison.Ordinal))
+            return node;
+
+        var columnToken = token[(bracket + 2)..];
+        if (columnToken.StartsWith("[", StringComparison.Ordinal) && !columnToken.EndsWith("]]", StringComparison.Ordinal)
+            && end < formula.Length && formula[end] == ']')
+        {
+            end++;
+            columnToken = formula.AsSpan(start + bracket + 2, end - start - bracket - 2);
+        }
+        if (columnToken.StartsWith("[", StringComparison.Ordinal) && columnToken.EndsWith("]]", StringComparison.Ordinal))
+            columnToken = columnToken[1..^2];
+        else if (columnToken.EndsWith("]", StringComparison.Ordinal))
+            columnToken = columnToken[..^1];
+        else
+            return node with { StructuredArea = StructuredReferenceArea.ThisRow, FirstColumn = "" };
+
+        if (columnToken.IsEmpty || columnToken.Contains('[') || columnToken.Contains(']'))
+            return node with { StructuredArea = StructuredReferenceArea.ThisRow, FirstColumn = "" };
+        var column = columnToken.ToString();
+        return node with { StructuredArea = StructuredReferenceArea.ThisRow,
+            FirstColumn = column, LastColumn = column, Span = new SymbolRange(node.Span.Start, end - offset) };
+    }
+
+    private static FormulaOperand? TryCreateOperand(string formula, int offset, SymbolRange span, FormulaReference reference)
+    {
+        var start = offset + span.Start;
+        var length = span.Length;
+        if (start < 0 || length <= 0 || start + length > formula.Length
+            || formula.AsSpan(start, length).Contains(':'))
+        {
+            return null;
+        }
+        if (reference.Literal is { } literal
+            && double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            && double.IsFinite(number))
+        {
+            return new(start, length, null, null, literal);
+        }
+        return reference.Sheet is not null && reference.R1 == reference.R2 && reference.C1 == reference.C2
+            ? new(start, length, reference.Sheet, Address(reference.R1, reference.C1), null)
+            : null;
+    }
+
+    private static FormulaNode? Parse(string formula, out int offset)
+    {
+        var leading = formula.TrimStart();
+        offset = formula.Length - leading.Length;
+        if (leading.StartsWith('=')) offset++;
+        var text = formula[offset..].TrimEnd();
+        // Excel's formula limit. Refuse malformed/oversized input instead of guessing.
+        if (text.Length is 0 or > 8192) return null;
+        try
+        {
+            return FormulaParser<FormulaNode, FormulaNode, int>.CellFormulaA1(text, 0, FormulaTreeFactory.Instance);
+        }
+        catch (Exception ex) when (ex is ParsingException or ArgumentException or FormatException or OverflowException)
+        {
+            return null;
+        }
+    }
+
+    private static bool CheckFunction(string name, HashSet<string> warnings)
+    {
+        var shortName = ShortFunctionName(name);
+        if (DynamicFunctions.Contains(shortName))
+            warnings.Add($"{shortName.ToUpperInvariant()}: 動的に決まる参照は未確定");
+        return ConditionalFunctions.Contains(shortName);
+    }
+
+    private static string ShortFunctionName(string name) => name[(name.LastIndexOf('.') + 1)..];
+
+    private void AddName(string name, string scope, List<FormulaReference> references, HashSet<string> warnings)
+    {
+        if (!sheets.ContainsKey(scope))
+        {
+            warnings.Add("シート名を解決できません: " + scope);
+            return;
+        }
+
+        var candidates = names[name];
+        var definition = candidates.FirstOrDefault(n => string.Equals(n.SheetScope, scope, StringComparison.OrdinalIgnoreCase))
+            ?? candidates.FirstOrDefault(n => n.SheetScope is null);
+        if (definition is null)
+        {
+            warnings.Add("未解決の名前または参照: " + name);
+            return;
+        }
+
+        if (!parsedNames.TryGetValue(definition, out var parsed))
+        {
+            parsed = Parse(definition.RefersTo, out _);
+            parsedNames[definition] = parsed;
+        }
+
+        var target = parsed?.Sheet ?? definition.SheetScope;
+        if (parsed is { Kind: FormulaNodeKind.Reference } && target is not null
+            && IsFixed(parsed.Area.First) && IsFixed(parsed.Area.Second))
+        {
+            AddArea(target, parsed.Area, definition.Name, references, warnings);
+            return;
+        }
+
+        var literal = definition.RefersTo.Trim().TrimStart('=').Trim();
+        if (parsed is { Kind: FormulaNodeKind.Literal }
+            || double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out var num) && double.IsFinite(num))
+        {
+            references.Add(new(Alias: definition.Name, Literal: literal));
+            return;
+        }
+        warnings.Add("固定のセル範囲ではない名前: " + definition.Name);
+    }
+
+    private static bool IsFixed(RowCol point) =>
+        point.RowType != ReferenceAxisType.Relative && point.ColumnType != ReferenceAxisType.Relative;
+
+    private void AddArea(string target, ReferenceArea area, string? alias, List<FormulaReference> refs, HashSet<string> warnings)
+    {
+        if (!sheets.TryGetValue(target, out var sheet))
+        {
+            warnings.Add("シート名を解決できません: " + target);
+            return;
+        }
+
+        var first = area.First;
+        var last = area.Second;
+        var wholeColumns = first.RowType == ReferenceAxisType.None;
+        var wholeRows = first.ColumnType == ReferenceAxisType.None;
+        var r1 = wholeColumns ? 1 : Math.Min(first.RowValue, last.RowValue);
+        var r2 = wholeColumns ? 1048576 : Math.Max(first.RowValue, last.RowValue);
+        var c1 = wholeRows ? 1 : Math.Min(first.ColumnValue, last.ColumnValue);
+        var c2 = wholeRows ? 16384 : Math.Max(first.ColumnValue, last.ColumnValue);
+        if (r1 < 1 || r2 > 1048576 || c1 < 1 || c2 > 16384)
+        {
+            warnings.Add("範囲を解決できない参照");
+            return;
+        }
+        var label = area.GetDisplayStringA1().Replace("$", "", StringComparison.Ordinal);
+        // Normalize a single cell's letter case and a reversed range for display and matching.
+        if (!wholeColumns && !wholeRows)
+            label = r1 == r2 && c1 == c2 ? Address(r1, c1) : Address(r1, c1) + ":" + Address(r2, c2);
+        refs.Add(new(sheet, label, r1, r2, c1, c2, alias));
+    }
+
+    private static string Address(int row, int column) =>
+        new RowCol(ReferenceAxisType.Relative, row, ReferenceAxisType.Relative, column, ReferenceStyle.A1).GetDisplayStringA1();
+}

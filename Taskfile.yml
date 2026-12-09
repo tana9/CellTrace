@@ -1,0 +1,20 @@
+version: '3'
+
+tasks:
+  release:
+    desc: Build the self-contained Windows x64 release as one executable
+    # WPF's DirectWrite bridge needs disk extraction when published as a bundle.
+    cmds:
+      - >-
+        dotnet publish CellTrace/CellTrace.csproj
+        --configuration Release
+        --runtime win-x64
+        --self-contained
+        --artifacts-path artifacts/dotnet-release
+        --output artifacts/release
+        -p:PublishSingleFile=true
+        -p:IncludeNativeLibrariesForSelfExtract=true
+        -p:IncludeAllContentForSelfExtract=true
+        -p:DebugType=none
+        -p:DebugSymbols=false
+        -p:PublishDocumentationFiles=false

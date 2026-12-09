@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Presentation\Assets\CellTrace.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
+    <PackageReference Include="ClosedXML.Parser" Version="2.0.0" />
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.1.1" />
+    <PackageReference Include="ExcelNumberFormat" Version="1.1.0" />
+    <Resource Include="Presentation\Assets\CellTrace.ico" />
+    <InternalsVisibleTo Include="CellTrace.Tests" />
+    <EmbeddedResource Include="Presentation\WebUi\*.html;Presentation\WebUi\*.css;Presentation\WebUi\*.js"
+                      LogicalName="CellTrace.Viewer.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="samples\SalesSample.xlsx" LogicalName="CellTrace.Samples.SalesSample.xlsx" />
+    <None Update="samples\SalesSample.xlsx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+</Project>

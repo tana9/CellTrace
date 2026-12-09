@@ -1,0 +1,46 @@
+<Window x:Class="CellTrace.Presentation.ReportOptionsDialog"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="HTMLレポートの出力" Width="490" SizeToContent="Height" ResizeMode="NoResize"
+ ShowInTaskbar="False" WindowStartupLocation="CenterOwner" FontFamily="Segoe UI, Yu Gothic UI">
+ <Window.Resources>
+  <BooleanToVisibilityConverter x:Key="BooleanToVisibility"/>
+ </Window.Resources>
+ <StackPanel Margin="22">
+  <TextBlock Text="HTMLレポートを保存" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
+  <Label Content="出力形式" Target="{Binding ElementName=FormatSelector}" Padding="0,0,0,5"/>
+  <ComboBox x:Name="FormatSelector" ItemsSource="{Binding FormatChoices}" DisplayMemberPath="Label"
+     SelectedValuePath="Value" SelectedValue="{Binding Format, Mode=TwoWay}" Padding="8,5" Margin="0,0,0,12"/>
+  <Label Content="出力するシート" Target="{Binding ElementName=ScopeSelector}" Padding="0,0,0,5"/>
+  <ComboBox x:Name="ScopeSelector" ItemsSource="{Binding ScopeChoices}" DisplayMemberPath="Label"
+     SelectedValuePath="Value" SelectedValue="{Binding Scope, Mode=TwoWay}" Padding="8,5"/>
+  <WrapPanel Margin="0,9,0,0" Visibility="{Binding IsCustomScope, Converter={StaticResource BooleanToVisibility}}">
+   <Button x:Name="SelectAllSheetsButton" Content="全選択" ToolTip="非表示シートも含め、すべて選びます。"
+           Click="SelectAll_Click" Padding="10,4" Margin="0,0,6,3"/>
+   <Button x:Name="SelectVisibleSheetsButton" Content="非表示を除いて選択"
+           Click="SelectVisible_Click" Padding="10,4" Margin="0,0,6,3"/>
+   <Button x:Name="ClearSheetsButton" Content="全解除"
+           Click="ClearSelection_Click" Padding="10,4" Margin="0,0,0,3"/>
+  </WrapPanel>
+  <ScrollViewer Margin="0,6,0,0" MaxHeight="180" VerticalScrollBarVisibility="Auto"
+                Visibility="{Binding IsCustomScope, Converter={StaticResource BooleanToVisibility}}">
+   <ItemsControl ItemsSource="{Binding Sheets}">
+    <ItemsControl.ItemTemplate>
+     <DataTemplate>
+      <CheckBox Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="5,3"/>
+     </DataTemplate>
+    </ItemsControl.ItemTemplate>
+   </ItemsControl>
+  </ScrollViewer>
+  <TextBlock Text="{Binding SelectionSummary}" Margin="0,7,0,12"/>
+  <CheckBox x:Name="IncludeReview" IsChecked="{Binding IncludeReview, Mode=TwoWay}"
+            Content="数式のずれの候補（要確認）を含める" Margin="0,0,0,10"/>
+  <TextBlock TextWrapping="Wrap" Margin="0,0,0,16"
+     Text="選んだシートの非表示行・列は出力されます。数式と保存値はそのままなので、対象外シートの名前や計算結果が残ることがあります。メモ・コメント、手動のSUM比較結果は含めません。"/>
+  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+   <Button Content="キャンセル" IsCancel="True" Padding="14,6" Margin="0,0,8,0"/>
+   <Button x:Name="ContinueButton" Content="保存先を選ぶ…" IsDefault="True" Padding="14,6"
+           IsEnabled="{Binding CanContinue}" Click="Confirm_Click"/>
+  </StackPanel>
+ </StackPanel>
+</Window>

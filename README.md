@@ -1,0 +1,42 @@
+# CellTrace
+
+Excelブックの**保存値・数式・参照関係**を確認する、読み取り専用のWindowsアプリです。数式がどのセルを読んでいるか、入力値がどこに使われるかを、Excel風の表でたどれます。Excel本体は不要で、元の `.xlsx` は変更しません。
+
+## 主な機能
+
+- **セルの参照元と影響先**：同一ブック内の別シートへ移動し、参照ツリーを展開できます。名前付き範囲、一部のテーブル構造化参照にも対応します。
+- **数式と保存値**：元の数式と、参照セルの数値を代入した表示を並べて確認できます。メモ・コメントも表示します。
+- **チェック結果**：保存済みの数式エラー、保存結果の未取得、参照未確定を一覧化します。数式のずれの候補や、指定範囲とSUMの参照との差も調べられます。
+- **HTML出力**：シートを選び、静的な一覧か、セル選択や参照ジャンプができるHTMLに保存できます。出力したHTMLはブラウザでオフライン閲覧できます。
+
+## 使い方
+
+1. Windowsで `CellTrace.exe` を起動します。起動には [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) が必要です。
+2. 「Excelを開く…」で `.xlsx` を選ぶか、ファイルを画面へドロップします。
+3. セルを選び、右側で数式・参照元・影響先を確認します。「サンプルを開く」なら架空の売上ブックを試せます。まず `集計!B3` の参照元をクリックすると、売上明細へ移動します。
+
+[詳しい操作とサンプルの見どころ](docs/USER_GUIDE.md)
+
+## 対応範囲と共有時の注意
+
+- 1つの `.xlsx` が対象です。Excelの再計算は行わず、ファイルに保存されている値を表示します。動的参照や外部ブックの参照先は確定できない場合があります。Excelの見た目を完全には再現しません。
+- CellTraceは確認のためにブックを外部へアップロードしません。ただし、**出力したHTML自体にはブックの値や数式が含まれます**。非表示シートを除外しても、選んだシート内の非表示行・列や、対象外シートの名前、計算結果が含まれる場合があります。共有前に内容を確認してください。
+
+## ソースからビルド
+
+Windows x64、.NET 11 SDK、Microsoft Edge WebView2 Runtime が必要です。
+
+```powershell
+dotnet run --project CellTrace/CellTrace.csproj
+dotnet test CellTrace.slnx
+```
+
+[Go Task](https://taskfile.dev/) を使う場合は、リポジトリ直下で `task release` を実行します。出力は `artifacts/release/CellTrace.exe` です。実行ファイルは1本で、.NETランタイム・Web画面・サンプルを同梱します。WebView2 Runtimeは実行先に別途必要です。
+
+Web画面を編集した場合は `npm install`、`npm run build:web`、`npm run check:web` の順に実行します。生成済みJavaScriptはリポジトリに含まれるため、通常のC#ビルドだけならNode.jsは不要です。
+
+[開発計画](docs/PLAN.md) · [公開前チェック](docs/PUBLISHING.md)
+
+## ライセンス
+
+CellTraceのコードは [MIT License](LICENSE) です。依存ライブラリにはそれぞれのライセンスが適用されます。[サードパーティ依存関係と通知](THIRD_PARTY_NOTICES.md) を参照してください。

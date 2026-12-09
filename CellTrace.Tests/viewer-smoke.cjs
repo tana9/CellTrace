@@ -1,0 +1,399 @@
+const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict');
+class E{constructor(){this.children=[];this.value='';this.dataset={};this.attrs={};this.style={setProperty(k,v){this[k]=v}};this.classList={contains:name=>(this.className??'').split(' ').includes(name),add(){},remove(){}}}append(...c){this.children.push(...c)}insertBefore(child,before){this.children.splice(this.children.indexOf(before),0,child)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}addEventListener(k,v){this[k]=v}focus(){this.focused=true}setPointerCapture(){}getBoundingClientRect(){return {left:41,top:28,right:133,bottom:56,width:92,height:28}}get tHead(){return {offsetHeight:28}}all(){return [this,...this.children.flatMap(c=>c.all())]}}
+const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,document:{documentElement:{clientWidth:1280,clientHeight:840},addEventListener:(type,handler)=>documentEvents[type]=handler,createElement:()=>new E(),getElementById:id=>elements[id]??=new E()},workbook:JSON.parse(fs.readFileSync('CellTrace.Tests/bin/Debug/net11.0-windows/sales-snapshot.json','utf8'))});
+ctx.window=undefined;ctx.reviewRequest=null;
+for (const asset of ['references.js', 'sheet-interactions.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-review.js', 'sum-range-check.js', 'formula-results.js', 'source-preview.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
+a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(elements.links.children[0].children[0].children[0].textContent,/SalesAmounts → 売上明細!E4:E6/);
+elements.links.children[0].children[0].children[0].click();a.equal(elements.selected.textContent,'売上明細!E4');a.equal(elements.links.children.length,2);for(const cell of ['C4','D4','E5','E6'])a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!'+cell+':')).className,/\bref\b/);a.ok(elements.grid.all().some(n=>n.colSpan===5));elements.back.click();a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');
+elements.impact.click();a.match(elements.links.children[0].children[0].children[0].textContent,/集計!B4/);
+elements.address.value='集計!B7';elements.jump.submit({preventDefault(){}});elements.sources.click();a.equal(elements.links.children[0].children[0].children[0].textContent,'売上明細!E4');
+console.log('PASS: workbook snapshot, named range and cross-sheet jumps, merge, reverse links, direct range and warnings');
+
+elements.address.value='集計!B4';elements.jump.submit({preventDefault(){}});
+a.match(elements.grid.all().find(x=>x.title?.startsWith('集計!B3:')).className,/\bref\b/);
+a.equal(elements.tabs.children.find(x=>x.textContent==='設定').className,'has-reference');
+console.log('PASS: focused formula marks same-sheet cells and cross-sheet tabs');
+const key = (key, mods={}) => {
+ const target = elements.grid.all().find(x => x.tabIndex===0);
+ let handled=false;
+ elements.grid.keydown({target,key,preventDefault(){handled=true},...mods});
+ return handled;
+};
+a.equal(key('ArrowUp'),true);
+a.equal(elements.selected.textContent,'集計!B3');
+a.ok(elements.grid.all().find(x=>x.tabIndex===0).focused);
+a.equal(key('ArrowRight'),true);
+a.equal(elements.selected.textContent,'集計!C3');
+a.equal(key('ArrowDown'),true);
+a.equal(elements.selected.textContent,'集計!C4');
+a.equal(key('ArrowLeft'),true);
+a.equal(elements.selected.textContent,'集計!B4');
+a.equal(key('ArrowLeft',{target:elements.address}),false);
+a.equal(key('ArrowRight',{ctrlKey:true}),false);
+elements.address.value='売上明細!A1';elements.jump.submit({preventDefault(){}});
+key('ArrowLeft');a.equal(elements.selected.textContent,'売上明細!A1');
+key('ArrowRight');a.equal(elements.selected.textContent,'売上明細!F1');
+key('ArrowLeft');a.equal(elements.selected.textContent,'売上明細!A1');
+elements.address.value='集計!J22';elements.jump.submit({preventDefault(){}});
+key('ArrowRight');key('ArrowDown');a.equal(elements.selected.textContent,'集計!K23');
+console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and viewport shift');
+
+elements.address.value='集計!A1';elements.jump.submit({preventDefault(){}});
+const resizeHandle = () => elements.grid.all().find(x=>x.title?.startsWith('A列の幅を調整'));
+const colWidth = () => elements.grid.children[0].children[1].style.width;
+const handle=resizeHandle(), initialWidth=elements.grid.style.width;
+elements['sheet-scroll'].scrollLeft=0;
+handle.pointerdown({button:0,isPrimary:true,pointerId:1,clientX:100,preventDefault(){}});
+handle.pointermove({pointerId:1,clientX:160});
+handle.pointerup({pointerId:1});
+a.equal(colWidth(),'152px');
+a.equal(parseInt(elements.grid.style.width),parseInt(initialWidth)+60);
+key('ArrowDown');a.equal(colWidth(),'152px');
+elements.tabs.children.find(x=>x.textContent==='設定').click();a.equal(colWidth(),'92px');
+elements.tabs.children.find(x=>x.textContent==='集計').click();a.equal(colWidth(),'152px');
+resizeHandle().dblclick();a.equal(colWidth(),'92px');
+a.equal(fs.readFileSync('CellTrace/App.xaml','utf8').includes('ThemeMode="Light"'),true);
+const css=fs.readFileSync('CellTrace/Presentation/WebUi/viewer.css','utf8');
+a.match(css,/color-scheme:only light/);a.doesNotMatch(css,/prefers-color-scheme/);
+console.log('PASS: column drag, per-sheet width and reset, fixed light appearance');
+const sheetKey = (key,mods={}) => {
+ let handled=false;
+ documentEvents.keydown({key,ctrlKey:true,preventDefault(){handled=true},...mods});
+ return handled;
+};
+elements.address.value='集計!B4';elements.jump.submit({preventDefault(){}});
+a.equal(sheetKey('PageUp'),true);a.equal(elements.selected.textContent,'集計!B4');
+a.equal(sheetKey('PageDown',{shiftKey:true}),false);
+a.equal(sheetKey('PageDown',{ctrlKey:false}),false);
+a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^売上明細!/);
+a.ok(elements.grid.all().find(x=>x.tabIndex===0).focused);
+const sheetCell=elements.selected.textContent;
+a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^設定!/);
+a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^設定!/);
+a.equal(sheetKey('PageUp'),true);a.equal(elements.selected.textContent,sheetCell);
+a.equal(sheetKey('PageUp'),true);a.equal(elements.selected.textContent,'集計!B4');
+a.doesNotMatch(fs.readFileSync('CellTrace/Presentation/WebUi/Viewer.html','utf8'),/<header\b/i);
+console.log('PASS: Ctrl+Page Up/Down, no wrapping, focus and per-sheet selection, no HTML header');
+elements.address.value='売上明細!E4';elements.jump.submit({preventDefault(){}});
+a.equal(elements['formula-preview-panel'].hidden,false);
+a.equal(elements.formula.textContent,'=C4*D4');
+a.equal(elements['formula-preview'].children.map(part=>part.textContent).join(''),'=12*450');
+const priceLink=elements['formula-preview'].children.find(part=>part.textContent==='450');
+a.equal(priceLink.title,'売上明細!D4');
+a.equal(priceLink.attrs['aria-label'],'450：売上明細!D4へ移動');
+priceLink.click();
+a.equal(elements.selected.textContent,'売上明細!D4');
+a.equal(elements['annotations-panel'].hidden,false);
+a.match(elements['annotations-list'].children[0].children[1].textContent,/架空のサンプル/);
+a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!D4:')).className,/has-annotation/);
+elements.back.click();
+a.equal(elements.selected.textContent,'売上明細!E4');
+a.equal(elements['annotations-panel'].hidden,true);
+elements.address.value='集計!B4';elements.jump.submit({preventDefault(){}});
+a.equal(elements['formula-preview'].children.map(part=>part.textContent).join(''),'=ROUND(11240*0.1,0)');
+const rateLink=elements['formula-preview'].children.find(part=>part.textContent==='0.1');
+a.equal(rateLink.title,'設定!B3');
+rateLink.click();
+a.equal(elements.selected.textContent,'設定!B3');
+elements.address.value='集計!B3';elements.jump.submit({preventDefault(){}});
+a.equal(elements['formula-preview'].children.map(part=>part.textContent).join(''),'=SUM(SalesAmounts)');
+elements.address.value='売上明細!C4';elements.jump.submit({preventDefault(){}});
+a.equal(elements['formula-preview-panel'].hidden,true);
+a.equal(run(`
+ formulaValueParts('=A1+A2+A3+A4+C4',[
+  {start:1,length:2,sheet:'X',address:'A1'},
+  {start:4,length:2,sheet:'X',address:'A2'},
+  {start:7,length:2,sheet:'X',address:'A3'},
+  {start:10,length:2,sheet:'X',address:'A4'},
+  {start:13,length:2,sheet:'X',address:'C4'}
+ ],(s,a)=>({
+  A1:{value:'-1.23456',valueType:'Number',formattedValue:'-1.23',valueState:'input'},
+  A2:{value:null,valueState:'missingCache'},
+  A3:{value:'0',valueType:'Number',valueState:'cached'},
+  A4:{value:'999',valueType:'Text',valueState:'input'}
+ })[a]).map(part=>part.text).join('')
+`),'=(-1.23456)+〔未取得〕+0+A4+C4');
+console.log('PASS: preview substitutes saved raw values, preserves ranges and missing values, and hides for inputs');
+
+const treeNodes=()=>elements['trace-tree'].all();
+const expandable=target=>treeNodes().find(x=>x.className==='trace-toggle'&&x.attrs['aria-label']==='参照を展開：'+target);
+const treeLink=target=>treeNodes().find(x=>x.className==='trace-link'&&x.title===target);
+elements.address.value='集計!B5';elements.jump.submit({preventDefault(){}});
+elements.trace.click();
+a.equal(elements['trace-panel'].hidden,false);
+a.equal(elements['links-table'].hidden,true);
+a.equal(elements.trace.attrs['aria-pressed'],'true');
+expandable('集計!B3').click();
+expandable('売上明細!E4:E6').click();
+expandable('売上明細!E4').click();
+a.ok(treeLink('売上明細!C4'));
+a.ok(treeLink('売上明細!D4'));
+a.equal(elements.selected.textContent,'集計!B5');
+treeLink('売上明細!D4').click();
+a.equal(elements.selected.textContent,'売上明細!D4');
+a.equal(elements['annotations-panel'].hidden,false);
+elements.back.click();
+a.equal(elements.selected.textContent,'集計!B5');
+elements.sources.click();
+a.equal(elements['trace-panel'].hidden,true);
+a.equal(elements['links-table'].hidden,false);
+
+run(`
+ const testRef=(addr,r,c)=>({sheet:'Test',addr,r1:r,r2:r,c1:c,c2:c});
+ const testCell=(address,refs,warnings=[])=>({address,formula:'=1',value:'1',analysis:{refs,warnings}});
+ loadWorkbook({sheets:[{name:'Test',mergedRanges:[],cells:[
+  testCell('A1',[testRef('B1',1,2),{sheet:'Test',addr:'C:C',r1:1,r2:1048576,c1:3,c2:3}]),
+  testCell('B1',[testRef('A1',1,1)],['動的参照は未確定']),
+  ...Array.from({length:27},(_,i)=>({address:'C'+(i+1),value:String(i+1),valueType:'Number'}))
+ ]}]})
+`);
+elements.trace.click();
+expandable('Test!B1').click();
+a.ok(treeNodes().some(x=>x.className==='trace-badge'&&x.textContent==='循環参照'));
+a.ok(treeNodes().some(x=>x.textContent==='動的参照は未確定'));
+expandable('Test!C:C').click();
+a.ok(treeLink('Test!C25'));
+a.equal(treeLink('Test!C26'),undefined);
+treeNodes().find(x=>x.textContent==='次の25件を表示').click();
+a.ok(treeLink('Test!C27'));
+a.equal(treeNodes().find(x=>x.textContent==='次の25件を表示')!=null,true);
+a.equal(treeNodes().find(x=>x.textContent==='次の25件を表示').focused,undefined);
+console.log('PASS: multi-level source tree, range expansion, pagination, warnings and loop protection');
+
+vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/workbook-drop.js','utf8'),ctx);
+run("installWorkbookDrop(document,{postMessageWithAdditionalObjects(){},postMessage(){}})");
+const dragData=(files,items=[])=>({files,items,types:['Files']});
+const drag=(name,dataTransfer)=>documentEvents[name]({dataTransfer,preventDefault(){}});
+const dropCue=run("document.getElementById('drop-cue')");
+let data=dragData([{name:'Second.XLSX'}]);
+drag('dragenter',data);
+a.equal(dropCue.hidden,false);a.equal(dropCue.attrs['data-drop-state'],'ready');
+drag('dragleave',data);a.equal(dropCue.hidden,true);
+data=dragData([{name:'example.txt'}]);drag('dragover',data);
+a.equal(dropCue.hidden,true);a.equal(data.dropEffect,'none');
+data=dragData([{name:'a.xlsx'},{name:'b.xlsx'}]);drag('dragover',data);a.equal(dropCue.hidden,true);
+data=dragData([],[{kind:'file',type:''}]);drag('dragover',data);
+a.equal(dropCue.attrs['data-drop-state'],'pending');a.equal(data.dropEffect,'copy');
+data=dragData([],[{kind:'file',type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}]);
+drag('dragover',data);a.equal(dropCue.attrs['data-drop-state'],'ready');
+data=dragData([{name:'Second.xlsx'}]);drag('drop',data);a.equal(dropCue.hidden,true);
+console.log('PASS: blue cue for one Excel workbook, no cue for invalid files, neutral when type is protected');
+const traceScroll=elements['trace-tree'];
+traceScroll.scrollTop=87;traceScroll.scrollLeft=12;
+elements['sheet-scroll'].scrollTop=45;elements['sheet-scroll'].scrollLeft=27;
+treeLink('Test!C27').click();
+a.equal(elements.selected.textContent,'Test!C27');
+a.equal(elements.forward.disabled,true);
+a.equal(elements.back.disabled,false);
+elements.back.click();
+a.equal(elements.selected.textContent,'Test!A1');
+a.equal(elements.trace.attrs['aria-pressed'],'true');
+a.ok(treeLink('Test!C27')); // The second range page and branches were restored.
+a.ok(treeNodes().some(x=>x.textContent==='循環参照'));
+a.equal(traceScroll.scrollTop,87);a.equal(traceScroll.scrollLeft,12);
+a.equal(elements['sheet-scroll'].scrollTop,45);a.equal(elements['sheet-scroll'].scrollLeft,27);
+a.equal(elements.forward.disabled,false);
+elements.forward.click();
+a.equal(elements.selected.textContent,'Test!C27');
+elements.back.click();
+treeLink('Test!C26').click();
+a.equal(elements.selected.textContent,'Test!C26');
+a.equal(elements.forward.disabled,true); // A different journey replaces the forward history.
+const originalBackCount=run('backHistory.length');
+key('ArrowRight');key('ArrowDown');
+a.equal(elements.selected.textContent,'Test!D27');
+a.equal(run('backHistory.length'),originalBackCount);
+elements.back.click();a.equal(elements.selected.textContent,'Test!A1');
+run('loadWorkbook(workbook)');
+a.equal(elements.back.disabled,true);a.equal(elements.forward.disabled,true);
+console.log('PASS: back and forward restore tree branches, pagination and scroll; new navigation forks history');
+
+elements.address.value='単価';elements.jump.submit({preventDefault(){}});
+a.equal(elements['cell-search'].hidden,false);
+a.equal(elements['search-results'].children.length,1);
+const found=elements['search-results'].children[0].children[0];
+a.equal(found.children[0].textContent,'売上明細!D3');
+found.click();
+a.equal(elements.selected.textContent,'売上明細!D3');
+a.equal(elements['cell-search'].hidden,true);
+elements.back.click();a.equal(elements.selected.textContent,'集計!B3');
+elements.address.value='これは見つからない';elements.jump.submit({preventDefault(){}});
+a.match(elements['search-summary'].textContent,/一致するセルはありません/);
+elements['close-search'].click();a.equal(elements['cell-search'].hidden,true);
+elements.address.value='売上明細！Ｄ４';elements.jump.submit({preventDefault(){}});
+a.equal(elements.selected.textContent,'売上明細!D4');
+const splitter=elements['panel-splitter'];
+elements.workspace.clientWidth=1100;
+elements['detail-panel'].getBoundingClientRect=()=>({width:parseInt(elements.workspace.style['--detail-width']??'330')});
+splitter.pointerdown({button:0,isPrimary:true,pointerId:3,clientX:600,preventDefault(){}});
+splitter.pointermove({pointerId:3,clientX:510});splitter.pointerup({pointerId:3});
+a.equal(elements.workspace.style['--detail-width'],'420px');
+splitter.keydown({key:'ArrowRight',preventDefault(){}});a.equal(elements.workspace.style['--detail-width'],'396px');
+splitter.dblclick();a.equal(elements.workspace.style['--detail-width'],'330px');
+console.log('PASS: workbook text search and jump, no matches, fullwidth addresses, resizable panel and reset');
+
+run('loadWorkbook(workbook)');
+a.equal(elements['formula-results-panel'].hidden,true);
+elements['formula-results-open'].click();
+elements['formula-result-pattern'].click();
+a.equal(elements['formula-result-pattern'].textContent,'数式のずれ 0');
+a.equal(elements['review-enabled'].checked,false);
+a.equal(elements.grid.all().some(x=>x.className?.includes('needs-review')),false);
+run("window={chrome:{webview:{postMessage:x=>reviewRequest=x}}}");
+elements['review-enabled'].checked=true;
+elements['review-enabled'].change();
+a.equal(run('reviewRequest'),'celltrace:formula-review');
+run("receiveFormulaReview(999,[{name:'売上明細',findings:[]}])");
+a.equal(elements['formula-result-pattern'].textContent,'数式のずれ 0');
+run("receiveFormulaReview(0,[{name:'売上明細',findings:[{address:'I5',kind:'formulaMismatch',expectedFormula:'=G5*H5',above:'I4',below:'I6'}]}])");
+a.equal(elements['formula-result-pattern'].textContent,'数式のずれ 1');
+a.equal(elements['formula-results-panel'].hidden,false);
+elements['formula-result-groups'].all().find(e=>e.attrs['aria-label']==='売上明細!I5 へ移動').click();
+a.equal(elements.selected.textContent,'売上明細!I5');
+a.equal(elements['review-detail'].hidden,false);
+a.equal(elements['review-detail'].children[1].children[1].textContent,'=G5*H5');
+a.equal(elements.formula.textContent,'=G4*H5');
+a.ok(elements.grid.all().some(x=>x.className?.includes('needs-review')));
+elements['review-detail'].children[2].children[1].click();
+a.equal(elements.selected.textContent,'売上明細!I4');
+a.equal(elements['review-detail'].hidden,true);
+elements['review-enabled'].checked=false;
+elements['review-enabled'].change();
+a.equal(elements['formula-result-pattern'].textContent,'数式のずれ 0');
+a.equal(elements['review-detail'].hidden,true);
+a.equal(elements.grid.all().some(x=>x.className?.includes('needs-review')),false);
+console.log('PASS: opt-in formula review, stale response, expected pattern, neighbor link, and turning off');
+
+run("go({sheet:'集計',addr:'B3'})");
+a.equal(elements['sum-check'].hidden,false);
+elements['sum-expected'].value='売上明細!Ｅ４:Ｅ７';
+elements['sum-form'].onsubmit({preventDefault(){}});
+a.match(elements['sum-result'].children[0].textContent,/1件/);
+elements['sum-result'].all().find(e=>e.textContent==='売上明細!E7').click();
+a.equal(elements.selected.textContent,'売上明細!E7');
+a.equal(elements['sum-check'].hidden,true);
+elements.back.click();
+a.equal(elements['sum-expected'].value,'売上明細!Ｅ４:Ｅ７');
+const compare=(range)=>JSON.parse(run("JSON.stringify(checkSumRange(sumCheckTarget(cell('集計','B3')),"+JSON.stringify(range)+",current,sheetKey))"));
+a.equal(compare('E4:E6').kind,'ok');
+a.deepEqual(compare('E2:E8').gaps.map(x=>x.addr),['E2:E3','E7:E8']);
+a.equal(compare('E1:E1048576').count,1048573);
+a.equal(compare('集計!E4:E7').kind,'different-lane');
+a.equal(compare('設定!E4:E7').kind,'different-lane');
+a.equal(compare('D4:E7').kind,'invalid');
+a.equal(compare('XFE1:XFE2').kind,'invalid');
+a.deepEqual(JSON.parse(run("JSON.stringify(checkSumRange([{sheet:'売上明細',addr:'C8:E8',r1:8,r2:8,c1:3,c2:5}],'B8:F8',current,sheetKey))")).gaps.map(x=>x.addr),['B8','F8']);
+a.equal(run("sumCheckTarget(cell('集計','B4'))"),null);
+run("go({sheet:'集計',addr:'B9'})");
+a.match(elements['sum-actual'].textContent,/E4:E5.*E7/);
+a.equal(elements['sum-table-picker'].hidden,false);
+const picker=elements['sum-table-column'];
+a.equal(picker.children.length,2);
+a.match(picker.children[1].textContent,/SalesDetails.*小計.*E4:E7/);
+picker.value=picker.children[1].value;
+picker.onchange();
+a.equal(elements['sum-expected'].value,"'売上明細'!E4:E7");
+elements['sum-form'].onsubmit({preventDefault(){}});
+a.equal(elements['sum-result'].children[1].children[0].children[0].textContent,'売上明細!E6');
+elements['formula-result-sum'].click();
+a.equal(elements['formula-result-sum'].textContent,'参照漏れ 2');
+elements['formula-result-sheet'].value='設定';
+elements['formula-result-sheet'].change();
+a.equal(elements['formula-result-sum'].textContent,'参照漏れ 0');
+elements['formula-result-sheet'].value='売上明細';
+elements['formula-result-sheet'].change();
+elements['formula-result-groups'].all().find(e=>e.attrs['aria-label']==='売上明細!E6 へ移動').click();
+a.equal(elements.selected.textContent,'売上明細!E6');
+a.equal(elements['formula-results-panel'].hidden,false);
+a.equal(elements['formula-result-sheet'].value,'売上明細');
+elements.back.click();
+a.equal(elements.selected.textContent,'集計!B9');
+elements['sum-expected'].value='E4:E5';
+elements['sum-form'].onsubmit({preventDefault(){}});
+a.equal(elements['formula-result-sum'].textContent,'参照漏れ 1');
+console.log('PASS: manual SUM findings enter one panel; sheet filtering and navigation preserve it; no-omission recomparison clears results');
+const multi=(spec)=>JSON.parse(run("JSON.stringify(checkSumRange(sumCheckTarget(cell('集計','B9')),"+JSON.stringify(spec)+",current,sheetKey))"));
+a.deepEqual(multi('E1:E8').gaps.map(x=>x.addr),['E1:E3','E6','E8']);
+const overlapping="[{sheet:'売上明細',addr:'E4:E6',r1:4,r2:6,c1:5,c2:5},{sheet:'売上明細',addr:'E5:F7',r1:5,r2:7,c1:5,c2:6}]";
+const union=(formula,spec)=>JSON.parse(run("JSON.stringify(checkSumRange("+formula+","+JSON.stringify(spec)+",current,sheetKey))"));
+a.equal(union(overlapping,'E4:E7').kind,'ok');
+const twoSheets=overlapping.replace("sheet:'売上明細',addr:'E5:F7'","sheet:'設定',addr:'E5:F7'");
+a.equal(union(twoSheets,'E4:E7').kind,'ambiguous-sheet');
+a.deepEqual(union(twoSheets,'売上明細!E4:E7').gaps.map(x=>x.addr),['E7']);
+a.equal(run("loadWorkbook(workbook)"),true);
+a.equal(elements['sum-expected'].value,'');
+console.log('PASS: SUM range check, qualification, bounds, row/column, syntax guard, navigation and reset');
+
+run("go({sheet:'集計',addr:'B10'})");
+a.match(elements.links.children[0].children[0].children[0].textContent,/SalesDetails\[小計（円）\].*売上明細!E4:E7/);
+a.equal(elements['sum-check'].hidden,false);
+elements['sum-expected'].value='E4:E7';
+elements['sum-form'].onsubmit({preventDefault(){}});
+a.match(elements['sum-result'].children[0].textContent,/参照漏れはありません/);
+console.log('PASS: parsed structured reference renders and participates in SUM comparison');
+
+run("go({sheet:'売上明細',addr:'E7'})");
+a.deepEqual(elements.links.children.map(r=>r.children[0].children[0].textContent.split(' → ').at(-1)),['売上明細!C7','売上明細!D7']);
+a.equal(elements['formula-preview'].children.map(c=>c.textContent).join(''),'=5*120');
+console.log('PASS: workbook snapshot resolves [@列] from formula position');
+
+a.equal(elements['formula-results-panel'].hidden,true);
+elements['formula-results-open'].click();
+let issue=elements['formula-result-groups'].all().find(e=>e.attrs['aria-label']==='集計!B15 へ移動');
+a.ok(issue);
+issue.click();
+a.equal(elements.selected.textContent,'集計!B15');
+a.equal(elements.value.textContent,'#DIV/0!');
+elements['formula-result-missing'].click();
+issue=elements['formula-result-groups'].all().find(e=>e.attrs['aria-label']==='設定!B6 へ移動');
+a.ok(issue);
+issue.click();
+a.equal(elements.selected.textContent,'設定!B6');
+a.equal(elements.value.textContent,'未取得');
+a.equal(run("loadWorkbook(workbook)"),true);
+a.equal(elements['formula-results-panel'].hidden,true);
+
+const syntheticResults=JSON.parse(run(`JSON.stringify(collectFormulaResults([{name:'test',cells:[
+  {address:'B3',formula:'=1/0',value:'#DIV/0!',valueState:'cached',valueType:'Error'},
+  {address:'C2',formula:'=0',value:'0',valueState:'cached',valueType:'Number'},
+  {address:'D2',formula:'=""',value:'',valueState:'cached',valueType:'Text'},
+  {address:'E2',value:'#REF!',valueState:'input',valueType:'Text'},
+  {address:'B2',formula:'=1+1',valueState:'missingCache',valueType:'Blank'},
+  {address:'A3',formula:'=NA()',value:'#N/A',valueState:'cached',valueType:'Error'}
+]}]))`));
+a.deepEqual(syntheticResults.error.map(r=>r.addr),['A3','B3']);
+a.deepEqual(syntheticResults.missing.map(r=>r.addr),['B2']);
+run(`loadWorkbook({fileName:'many.xlsx',sheets:[{name:'many',mergedRanges:[],
+  cells:Array.from({length:52},(_,i)=>({address:'A'+(i+1),formula:'=1/0',value:'#DIV/0!',valueState:'cached',valueType:'Error'}))}]})`);
+elements['formula-results-open'].click();
+a.equal(elements['formula-result-groups'].all().filter(x=>x.attrs['aria-label']).length,50);
+elements['formula-result-more'].click();
+a.equal(elements['formula-result-groups'].all().filter(x=>x.attrs['aria-label']).length,52);
+a.equal(elements['formula-result-more'].hidden,true);
+console.log('PASS: saved formula errors and missing caches, cell navigation, pagination, and reset');
+
+run("loadWorkbook(workbook)");
+const crossLink=elements.links.all().find(n=>'data-source-preview' in n.attrs);
+a.ok(crossLink);
+crossLink.pointerenter({pointerType:'mouse'});
+a.equal(elements['source-preview'].hidden,false);
+a.equal(elements['source-preview-target'].textContent,'売上明細!E4:E6');
+a.equal(elements.selected.textContent,'集計!B3');
+a.equal(elements['source-preview-grid'].all().find(n=>n.className==='source-preview-anchor').textContent,'5,400');
+crossLink.pointerleave();
+a.equal(elements['source-preview'].hidden,true);
+console.log('PASS: cross-sheet link preview displays neighbors without navigation');
+
+run("loadWorkbook(workbook)");
+elements['formula-results-open'].click();
+elements['formula-result-unresolved'].click();
+const unresolved=elements['formula-result-groups'].all();
+const unresolvedLink=unresolved.find(e=>e.attrs['aria-label']==='集計!B16 へ移動');
+a.ok(unresolvedLink);
+a.ok(unresolved.some(e=>e.textContent?.includes('INDIRECT')));
+a.ok(!unresolved.some(e=>e.attrs['aria-label']==='集計!B17 へ移動'));
+unresolvedLink.click();
+a.equal(elements.selected.textContent,'集計!B16');
+a.equal(elements['formula-results-panel'].hidden,false);
+console.log('PASS: unresolved source tab distinguishes dynamic references from ordinary IF and opens the cell');

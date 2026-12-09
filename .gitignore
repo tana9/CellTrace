@@ -1,0 +1,26 @@
+bin/
+obj/
+.vs/
+*.user
+
+node_modules/
+artifacts/
+
+# Local-only files and workbook data
+.env
+.env.*
+!.env.example
+*.userprefs
+*.suo
+*.log
+*.pfx
+*.p12
+*.key
+*.xlsx
+*.xls
+*.xlsm
+*.xlsb
+*.csv
+!/CellTrace/samples/SalesSample.xlsx
+*-CellTrace.html
+*-CellTrace-Viewer.html

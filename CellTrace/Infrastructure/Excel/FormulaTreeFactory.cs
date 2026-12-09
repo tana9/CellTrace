@@ -1,0 +1,82 @@
+using ClosedXML.Parser;
+
+namespace CellTrace.Infrastructure.Excel;
+
+internal enum FormulaNodeKind
+{
+    Expression, Literal, Reference, Name, StructuredColumn, Function, Unsupported
+}
+
+internal sealed record FormulaNode(
+    FormulaNodeKind Kind, string? Text = null, string? Sheet = null,
+    ReferenceArea Area = default, IReadOnlyList<FormulaNode>? Children = null, SymbolRange Span = default,
+    StructuredReferenceArea StructuredArea = default, string? FirstColumn = null, string? LastColumn = null);
+
+internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode, int>
+{
+    internal static readonly FormulaTreeFactory Instance = new();
+    private static readonly FormulaNode Literal = new(FormulaNodeKind.Literal);
+    private static readonly FormulaNode Empty = new(FormulaNodeKind.Expression);
+    private static FormulaNode Unsupported(string reason, IReadOnlyList<FormulaNode>? args = null) =>
+        new(FormulaNodeKind.Unsupported, reason, Children: args);
+    private static FormulaNode FunctionNode(ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) =>
+        new(FormulaNodeKind.Function, name.ToString(), Children: args);
+
+    public FormulaNode LogicalValue(int c, SymbolRange s, bool value) => Literal;
+    public FormulaNode NumberValue(int c, SymbolRange s, double value) => Literal;
+    public FormulaNode TextValue(int c, SymbolRange s, string value) => Literal;
+    public FormulaNode ErrorValue(int c, SymbolRange s, ReadOnlySpan<char> value) => Empty;
+    public FormulaNode BlankNode(int c, SymbolRange s) => Empty;
+    public FormulaNode LogicalNode(int c, SymbolRange s, bool value) => Literal;
+    public FormulaNode ErrorNode(int c, SymbolRange s, ReadOnlySpan<char> value) =>
+        value.Equals("#REF!", StringComparison.OrdinalIgnoreCase) ? Unsupported("無効なセル参照（#REF!）") : Empty;
+    public FormulaNode NumberNode(int c, SymbolRange s, double value) => Literal;
+    public FormulaNode TextNode(int c, SymbolRange s, string value) => Literal;
+    public FormulaNode ArrayNode(int c, SymbolRange s, int rows, int columns, IReadOnlyList<FormulaNode> values) => Empty;
+
+    public FormulaNode Reference(int c, SymbolRange s, ReferenceArea area) =>
+        new(FormulaNodeKind.Reference, Area: area, Span: s);
+    public FormulaNode SheetReference(int c, SymbolRange s, string sheet, ReferenceArea area) =>
+        new(FormulaNodeKind.Reference, Sheet: sheet, Area: area, Span: s);
+    public FormulaNode BangReference(int c, SymbolRange s, ReferenceArea area) => Unsupported("シートを特定できない参照");
+    public FormulaNode Reference3D(int c, SymbolRange s, string first, string last, ReferenceArea area) =>
+        Unsupported("複数シートをまとめた3D参照は未対応");
+    public FormulaNode ExternalSheetReference(int c, SymbolRange s, int book, string sheet, ReferenceArea area) =>
+        Unsupported("外部ブックの参照は未対応");
+    public FormulaNode ExternalReference3D(int c, SymbolRange s, int book, string first, string last, ReferenceArea area) =>
+        Unsupported("外部ブックの参照は未対応");
+
+    public FormulaNode Name(int c, SymbolRange s, string name) => new(FormulaNodeKind.Name, name, Span: s);
+    public FormulaNode SheetName(int c, SymbolRange s, string sheet, string name) => new(FormulaNodeKind.Name, name, sheet, Span: s);
+    public FormulaNode BangName(int c, SymbolRange s, string name) => Unsupported("シートを特定できない名前");
+    public FormulaNode ExternalName(int c, SymbolRange s, int book, string name) => Unsupported("外部ブックの名前は未対応");
+    public FormulaNode ExternalSheetName(int c, SymbolRange s, int book, string sheet, string name) =>
+        Unsupported("外部ブックの名前は未対応");
+
+    public FormulaNode Function(int c, SymbolRange s, ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) => FunctionNode(name, args);
+    public FormulaNode Function(int c, SymbolRange s, string sheet, ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) =>
+        Unsupported("シート修飾付きの関数の参照は未確定", args);
+    public FormulaNode ExternalFunction(int c, SymbolRange s, int book, string sheet, ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) =>
+        Unsupported("外部ブックの関数は未対応", args);
+    public FormulaNode ExternalFunction(int c, SymbolRange s, int book, ReadOnlySpan<char> name, IReadOnlyList<FormulaNode> args) =>
+        Unsupported("外部ブックの関数は未対応", args);
+    public FormulaNode CellFunction(int c, SymbolRange s, RowCol cell, IReadOnlyList<FormulaNode> args) =>
+        Unsupported("セルを関数として呼ぶ参照は未対応", args);
+    public FormulaNode StructureReference(int c, SymbolRange s, StructuredReferenceArea area, string? first, string? last) =>
+        new(FormulaNodeKind.StructuredColumn, Span: s, StructuredArea: area, FirstColumn: first, LastColumn: last);
+    public FormulaNode StructureReference(int c, SymbolRange s, string table, StructuredReferenceArea area, string? first, string? last) =>
+        new(FormulaNodeKind.StructuredColumn, table, Span: s, StructuredArea: area, FirstColumn: first, LastColumn: last);
+    public FormulaNode ExternalStructureReference(int c, SymbolRange s, int book, string table, StructuredReferenceArea area, string? first, string? last) =>
+        Unsupported("外部テーブルの構造化参照は未対応");
+
+    public FormulaNode BinaryNode(int c, SymbolRange s, BinaryOperation op, FormulaNode left, FormulaNode right) =>
+        op is BinaryOperation.Range or BinaryOperation.Intersection
+            ? Unsupported("演算で決まるセル範囲は未確定")
+            : new(FormulaNodeKind.Expression, Children: [left, right]);
+    public FormulaNode Unary(int c, SymbolRange s, UnaryOperation op, FormulaNode node) => op switch
+    {
+        UnaryOperation.SpillRange or UnaryOperation.ImplicitIntersection => Unsupported("動的なセル範囲は未確定"),
+        _ => new(FormulaNodeKind.Expression, Children: [node])
+    };
+    public FormulaNode Nested(int c, SymbolRange s, FormulaNode node) => node;
+}

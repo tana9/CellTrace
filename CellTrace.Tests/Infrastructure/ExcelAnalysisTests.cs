@@ -1,0 +1,90 @@
+using System.Globalization;
+using CellTrace.Domain.Workbooks;
+using CellTrace.Infrastructure.Excel;
+using ClosedXML.Excel;
+using Xunit;
+
+namespace CellTrace.Tests.Infrastructure;
+
+public sealed class ExcelAnalysisTests
+{
+    private readonly FormulaReferenceAnalyzer analyzer = new(
+        ["Summary", "Input Data", "O'Brien", "Last"],
+        [
+            new NameSnapshot("Amount", null, "'Input Data'!$A$2:$A$5"),
+            new NameSnapshot("Amount", "Summary", "'O''Brien'!$C$5"),
+            new NameSnapshot("Rate", null, "=0.1"),
+            new NameSnapshot("Moving", null, "OFFSET('Input Data'!A1,0,0)")
+        ]);
+
+    [Fact]
+    public void ResolvesQuotedSheetsRangesAndNames()
+    {
+        var result = analyzer.Analyze("=SUM(Amount,'Input Data'!$A1:B$2,A:A,2:3,Rate,A1,A1)", "Summary");
+        Assert.Empty(result.Warnings);
+        Assert.Collection(result.Refs,
+            r => Assert.Equal(("O'Brien", "C5", "Amount"), (r.Sheet, r.Addr, r.Alias)),
+            r => Assert.Equal(("Input Data", "A1:B2", 1, 2, 1, 2), (r.Sheet, r.Addr, r.R1, r.R2, r.C1, r.C2)),
+            r => Assert.Equal(("A:A", 1, 1048576), (r.Addr, r.R1, r.R2)),
+            r => Assert.Equal(("2:3", 1, 16384), (r.Addr, r.C1, r.C2)),
+            r => Assert.Equal(("Rate", "0.1"), (r.Alias, r.Literal)),
+            r => Assert.Equal(("Summary", "A1"), (r.Sheet, r.Addr)));
+        Assert.Equal("A2:A5", Assert.Single(analyzer.Analyze("=Amount", "Last").Refs).Addr);
+    }
+
+    [Fact]
+    public void WarnsWithoutGuessingAndKeepsIndependentReferences()
+    {
+        var dynamicResult = analyzer.Analyze("=IF(A1>0,INDIRECT(\"D4\"),B2)+Moving", "Summary");
+        Assert.Equal(new[] { "A1", "B2" }, dynamicResult.Refs.Select(r => r.Addr));
+        Assert.Equal(3, dynamicResult.Warnings.Length);
+        Assert.Equal(2, dynamicResult.UnresolvedReferences!.Length);
+        Assert.Contains(dynamicResult.UnresolvedReferences, warning => warning.Contains("INDIRECT"));
+        var conditional = analyzer.Analyze("=IF(A1>0,B1,C1)", "Summary");
+        Assert.Single(conditional.Warnings);
+        Assert.Null(conditional.UnresolvedReferences);
+        var special = analyzer.Analyze("=SUM('Input Data:Last'!A1,B3)", "Summary");
+        Assert.Equal("B3", Assert.Single(special.Refs).Addr);
+        Assert.Single(special.Warnings);
+        var external = analyzer.Analyze("=SUM([1]Data!A1,B3)", "Summary");
+        Assert.Equal("B3", Assert.Single(external.Refs).Addr);
+        Assert.Single(external.Warnings);
+        Assert.Contains("外部ブック", Assert.Single(external.UnresolvedReferences!));
+        var table = analyzer.Analyze("=SUM(Table1[Amount],C4)", "Summary");
+        Assert.Equal("C4", Assert.Single(table.Refs).Addr);
+        Assert.Single(table.Warnings);
+        Assert.Empty(analyzer.Analyze("=SUM(B1", "Summary").Refs);
+        Assert.NotEmpty(analyzer.Analyze("=SUM(B1", "Summary").Warnings);
+        Assert.Empty(analyzer.Analyze("=\"A1:B2\"", "Summary").Refs);
+    }
+
+    [Fact]
+    public void KeepsExactSpansForEachSubstitutableOperand()
+    {
+        const string formula = " =ROUND( 'O''Brien'!$C$5 + A1*A1 + Rate, 1)+SUM(A1:C4)+INDIRECT(A2)+ROW(B1) ";
+        var result = analyzer.Analyze(formula, "Summary");
+        Assert.NotNull(result.Operands);
+        Assert.Equal(new[] { "'O''Brien'!$C$5", "A1", "A1", "Rate" },
+            result.Operands!.Select(o => formula.Substring(o.Start, o.Length)));
+        Assert.Equal(("O'Brien", "C5"), (result.Operands![0].Sheet, result.Operands[0].Address));
+        Assert.Equal("0.1", result.Operands[^1].Literal);
+        Assert.Null(analyzer.Analyze("=SUM(A:A)", "Summary").Operands);
+        Assert.Null(analyzer.Analyze("=INDIRECT(A2)", "Summary").Operands);
+    }
+
+    [Fact]
+    public void FormatsExcelValuesWithoutChangingTheRawValue()
+    {
+        var format = new ExcelCellFormatter(CultureInfo.GetCultureInfo("ja-JP"), false);
+        Assert.Equal("1,234.50", format.Format(1234.5, "", 4));
+        Assert.Equal("12.5%", format.Format(0.125, "0.0%", 0));
+        Assert.Equal("¥1,250", format.Format(1250, "\"¥\"#,##0", 0));
+        Assert.Equal("(1,250)", format.Format(-1250, "#,##0;(#,##0)", 0));
+        Assert.Equal("2026年12月09日", format.Format(new DateTime(2026, 12, 9), "yyyy\"年\"mm\"月\"dd\"日\"", 0));
+        Assert.Equal("2026/12/9", format.Format(new DateTime(2026, 12, 9), "", 14));
+        Assert.Equal("0012", format.Format(12, "0000", 0));
+        Assert.Equal("36:00:00", format.Format(TimeSpan.FromHours(36), "[h]:mm:ss", 0));
+        Assert.Null(format.Format(default, "0000", 0));
+        Assert.Equal("1904-01-01", new ExcelCellFormatter(CultureInfo.GetCultureInfo("ja-JP"), true).Format(0, "yyyy-mm-dd", 0));
+    }
+}

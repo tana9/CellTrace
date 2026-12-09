@@ -1,0 +1,71 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'"><title>CellTrace</title><link rel="stylesheet" href="viewer.css"><link rel="stylesheet" href="source-preview.css">
+<div id="drop-cue" class="drop-cue" hidden><span id="drop-cue-text">ここに Excel ブックをドロップ</span></div>
+<main>
+<section id="welcome" class="panel welcome"><div><div class="welcome-mark" aria-hidden="true">▦</div><h2>Excel ブックを開く</h2><p>上部のボタンで選ぶか、画面に .xlsx をドロップ。</p><p>動作を試すだけなら「サンプルを開く」を選べます。</p></div></section>
+<div class="layout" id="workspace" hidden><section class="panel" aria-label="シート">
+<div class="panel-head"><span class="sheet-kicker" id="sheet-title">ワークシート</span><div class="sheet-flags"><details id="check-menu" class="check-menu">
+<summary>チェック</summary>
+<div class="check-options">
+<button id="formula-results-open" type="button" aria-controls="formula-results-panel" aria-expanded="false">チェック結果を開く</button>
+<button id="open-sum-check" type="button" title="固定範囲を参照するSUMのセルを選ぶと使えます">SUMの参照漏れを確認</button>
+</div>
+</details><div class="legend"><span><i class="swatch" aria-hidden="true"></i>選択セル</span><span><i class="swatch ref" aria-hidden="true"></i>直接の参照元・移動先の範囲</span></div></div></div>
+<section id="formula-results-panel" class="formula-results" aria-labelledby="formula-results-title" hidden>
+<div class="formula-results-head"><h2 id="formula-results-title" tabindex="-1">チェック結果</h2><button id="formula-results-close" type="button">閉じる</button></div>
+<div class="check-controls">
+<label>シート <select id="formula-result-sheet"></select></label>
+<label><input id="review-enabled" type="checkbox"> 数式のずれをチェック</label>
+<span id="check-status" role="status" aria-live="polite"></span>
+</div>
+<div class="formula-result-filters" role="group" aria-label="一覧の種類">
+<button id="formula-result-all" type="button" aria-pressed="true">すべて</button>
+<button id="formula-result-errors" type="button" aria-pressed="false">数式エラー</button>
+<button id="formula-result-unresolved" type="button" aria-pressed="false">参照未確定</button>
+<button id="formula-result-missing" type="button" aria-pressed="false">未取得</button>
+<button id="formula-result-pattern" type="button" aria-pressed="false">数式のずれ</button>
+<button id="formula-result-sum" type="button" aria-pressed="false">参照漏れ</button>
+</div>
+<p id="formula-result-note"></p><p id="formula-result-count" role="status"></p>
+<div id="formula-result-groups" class="formula-result-groups" tabindex="0" aria-label="該当セル一覧"></div>
+<button id="formula-result-more" type="button" hidden>さらに50件表示</button>
+</section>
+<div class="bar"><form id="jump" class="actions"><button type="button" id="back" title="前の表示に戻る">← 戻る</button><button type="button" id="forward" title="戻る前の表示に進む">進む →</button><button type="button" id="origin">最初のセルへ</button><label for="address">セル番地・検索</label><input id="address" required autocomplete="off" value="" placeholder="集計!B3 または 単価"><button>実行</button></form>
+<section id="cell-search" class="cell-search" aria-label="セル検索結果" hidden><div class="search-header"><strong id="search-summary" role="status"></strong><button type="button" id="close-search" aria-label="検索結果を閉じる">×</button></div><ul id="search-results"></ul></section></div>
+<div id="sheet-scroll" class="scroll"><table id="grid" class="grid" aria-labelledby="sheet-title"></table></div><div class="sheet-foot"><div id="tabs" class="tabs" aria-label="シート一覧" title="Ctrl＋Page Up：前のシート ／ Ctrl＋Page Down：次のシート"></div><div id="status" class="status" role="status"></div></div></section>
+<div id="panel-splitter" class="panel-splitter" role="separator" aria-label="詳細パネルの幅" aria-controls="detail-panel" aria-orientation="vertical" aria-valuemin="260" aria-valuemax="720" aria-valuenow="330" tabindex="0" title="ドラッグで幅を変更・ダブルクリックでリセット"></div>
+<aside class="panel" id="detail-panel"><div class="panel-head"><h2>セルの詳細</h2><span class="sheet-kicker">保存時の情報</span></div><div class="inspector-body"><div class="summary" id="summary"><div class="summary-label">選択中のセル</div><strong id="selected"></strong><div class="amount" id="value"></div><small class="value-status" id="vstatus"></small></div>
+<strong class="section-label">セルの数式</strong><div class="formula"><code id="formula"></code></div>
+<div id="formula-preview-panel" hidden>
+<strong class="section-label">参照値を入れた式</strong>
+<div class="formula formula-preview"><code id="formula-preview"></code></div>
+<p class="preview-note">下線付きの数値から参照元へ移動できます。範囲・文字・未確定の参照は展開せず、再計算はしません。</p>
+</div>
+<details id="sum-check" class="sum-check" hidden>
+<summary>参照漏れを確認</summary>
+<p id="sum-actual"></p>
+<div id="sum-table-picker" hidden>
+<label for="sum-table-column">Excelテーブルから選ぶ（明細行のみ）</label>
+<select id="sum-table-column"></select>
+</div>
+<form id="sum-form">
+<label for="sum-expected">本来の明細範囲</label>
+<input id="sum-expected" placeholder="例：E4:E7" autocomplete="off" spellcheck="false" aria-describedby="sum-actual">
+<button type="submit">比較</button>
+</form>
+<div id="sum-result" role="status"></div>
+</details>
+<section id="review-detail" class="review-detail" aria-label="このセルの要確認理由" hidden></section>
+<section id="annotations-panel" class="annotations" aria-labelledby="annotations-title" hidden>
+<strong class="section-label" id="annotations-title">セルのメモ・コメント</strong>
+<div id="annotations-list"></div>
+</section>
+<div class="segment" role="group" aria-label="参照関係"><button id="sources">参照元</button><button id="trace">参照ツリー</button><button id="impact">影響先</button></div>
+<section id="trace-panel" aria-label="参照ツリー" hidden><p class="trace-help">＋で参照を展開。セル番地を押すと該当セルに移動します。</p><div id="trace-tree"></div></section>
+<table id="links-table" class="links"><thead><tr><th>セル・範囲</th><th>保存値</th></tr></thead><tbody id="links"></tbody></table><div class="notice" id="notice"></div></div></aside></div>
+<span id="source-preview-instructions" class="source-preview-a11y">フォーカスすると参照元を表示します。Enterで移動、Escapeでプレビューを閉じます。</span>
+<span id="source-preview-announcement" class="source-preview-a11y" role="status"></span>
+<section id="source-preview" class="source-preview" aria-label="別シート参照のプレビュー" hidden>
+<h3>別シートの参照元 · 保存時の値</h3><strong id="source-preview-target"></strong><p id="source-preview-value"></p><table id="source-preview-grid" aria-label="参照元周辺のセル"></table>
+</section>
+<footer>保存済みの値を表示します。Excelの起動・再計算・外部参照の更新は行いません。</footer></main>
+<script src="references.js"></script><script src="sheet-interactions.js"></script><script src="formula-preview.js"></script><script src="reference-tree.js"></script><script src="cell-search.js"></script><script src="panel-splitter.js"></script><script src="formula-review.js"></script><script src="sum-range-check.js"></script><script src="formula-results.js"></script><script src="source-preview.js"></script><script src="viewer.js"></script><script src="workbook-drop.js"></script></html>

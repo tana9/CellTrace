@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CellTrace.Tests/CellTrace.Tests.csproj" />
+  <Project Path="CellTrace/CellTrace.csproj" />
+</Solution>
