@@ -690,3 +690,21 @@ setTimeout(()=>{
  a.match(elements.status.textContent,/値をコピーしました：（空）/);
  console.log('PASS: copy address, value and formula of the selected cell');
 },0);
+
+// Many matches are listed a page at a time; only the first 2,000 are kept, all are counted.
+run(`loadWorkbook({fileName:'list.xlsx',sheets:[{name:'list',mergedRanges:[],cells:Array.from({length:2100},(_,i)=>({address:'A'+(i+1),value:'item '+i,valueType:'Text',valueState:'input'}))}]})`);
+elements.address.value='item';elements.jump.submit({preventDefault(){}});
+const resultRows=()=>elements['search-results'].children;
+a.equal(resultRows().length,81);
+a.match(elements['search-summary'].textContent,/2,100件（先頭2,000件まで表示）/);
+const more=resultRows().at(-1);
+a.equal(more.className,'search-more');
+a.match(more.children[0].textContent,/残り1,920件/);
+more.children[0].click();
+a.equal(resultRows().length,161);
+a.equal(resultRows()[80].children[0].children[0].textContent,'list!A81');
+for(let i=0;i<30&&resultRows().at(-1).className==='search-more';i++)resultRows().at(-1).children[0].click();
+a.equal(resultRows().length,2000,'the button goes away once every kept result is shown');
+elements['close-search'].click();
+run('loadWorkbook(workbook)');
+console.log('PASS: search results beyond the first page are shown on request');

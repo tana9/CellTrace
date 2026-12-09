@@ -13,8 +13,11 @@ internal sealed record WorkbookLoadError(string FileName, string Detail, string?
 
     public string Status => "読み込めませんでした: " + Detail;
 
+    /// <summary>True when the failure was unexpected and written to the error log.</summary>
+    public bool IsLogged { get; init; }
+
     public static WorkbookLoadError FromException(string fileName, Exception error, string? previousFileName) =>
-        new(fileName, Describe(error), previousFileName);
+        new(fileName, Describe(error), previousFileName) { IsLogged = IsUnexpected(error) };
 
     // Library exceptions are usually English and technical; explain the common causes in the user's terms.
     internal static string Describe(Exception error) => error switch

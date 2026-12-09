@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 
@@ -16,6 +17,26 @@ internal sealed class ErrorLog(string path)
     public static ErrorLog Default { get; } = new(AppInfo.DataFile(System.IO.Path.Combine("logs", "celltrace.log")));
 
     public string Path { get; } = path;
+
+    /// <summary>Shows the log in Explorer (the file selected, or its folder before anything was logged).</summary>
+    public void Reveal()
+    {
+        try
+        {
+            if (File.Exists(Path))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{Path}\"") { UseShellExecute = true });
+                return;
+            }
+            var folder = System.IO.Path.GetDirectoryName(Path)!;
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            // Nothing else to offer; the path is shown in the message.
+        }
+    }
 
     public void Write(string context, Exception error)
     {

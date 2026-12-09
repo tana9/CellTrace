@@ -79,6 +79,7 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .search-result strong{min-width:100px;color:var(--accent)}.search-result span{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .search-result .search-kind{flex:none;padding:0 6px;border-radius:3px;background:var(--link-bg);color:var(--link);font-size:11px}
 .search-result .search-formula{font-family:Consolas,"Segoe UI",monospace}
+.search-more button{margin:6px 0 2px;font-size:12px}
 
 .sheet-flags{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 #review-toggle,.review-detail,.review-panel{color:#704811;background:#fff9ec;border:1px solid #ebd6a8;border-radius:7px}

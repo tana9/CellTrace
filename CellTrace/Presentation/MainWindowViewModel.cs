@@ -49,11 +49,13 @@ internal sealed class MainWindowViewModel : ObservableObject
         recentWorkbooks = this.recent.Load();
         CancelLoadingCommand = new RelayCommand(CancelLoading, () => IsLoadingWorkbook);
         DismissLoadErrorCommand = new RelayCommand(DismissLoadError);
+        OpenErrorLogCommand = new RelayCommand(this.log.Reveal);
         ReloadCommand = new AsyncRelayCommand(ReloadAsync, () => CanReload);
     }
 
     public IRelayCommand CancelLoadingCommand { get; }
     public IRelayCommand DismissLoadErrorCommand { get; }
+    public IRelayCommand OpenErrorLogCommand { get; }
     public IAsyncRelayCommand ReloadCommand { get; }
 
     public WorkbookSnapshot? Workbook

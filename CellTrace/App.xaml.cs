@@ -59,10 +59,12 @@ public partial class App : System.Windows.Application
         e.Handled = true;
         ErrorLog.Default.Write("画面操作", e.Exception);
         var message = "予期しないエラーが発生しました。\n" + e.Exception.Message
-            + "\n\n記録: " + ErrorLog.Default.Path;
-        if (MainWindow is { IsLoaded: true } owner)
-            MessageBox.Show(owner, message, "CellTrace", MessageBoxButton.OK, MessageBoxImage.Error);
-        else
-            MessageBox.Show(message, "CellTrace", MessageBoxButton.OK, MessageBoxImage.Error);
+            + "\n\n原因調査用に記録しました: " + ErrorLog.Default.Path
+            + "\n記録の場所を開きますか？";
+        var answer = MainWindow is { IsLoaded: true } owner
+            ? MessageBox.Show(owner, message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No)
+            : MessageBox.Show(message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes)
+            ErrorLog.Default.Reveal();
     }
 }

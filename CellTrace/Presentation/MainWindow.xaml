@@ -59,6 +59,10 @@
     <Button x:Name="DismissLoadErrorButton" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0"
             Content="閉じる" AutomationProperties.Name="読み込みエラーを閉じる"
             Padding="10,4" Command="{Binding DismissLoadErrorCommand}"/>
+    <Button x:Name="OpenErrorLogButton" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0"
+            Content="記録を開く" ToolTip="原因調査用の記録ファイルをエクスプローラーで表示します"
+            Visibility="{Binding LoadError.IsLogged, Converter={StaticResource BooleanVisibility}, FallbackValue=Collapsed}"
+            Padding="10,4" Command="{Binding OpenErrorLogCommand}"/>
     <StackPanel>
      <TextBlock x:Name="WorkbookLoadErrorTitle" FontWeight="SemiBold" FontSize="15" Foreground="#713D15"
                 Text="{Binding LoadError.Title}" ToolTip="{Binding LoadError.Title}"

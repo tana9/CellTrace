@@ -145,6 +145,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         Assert.True(state.HasLoadError);
         Assert.Contains("ない.xlsx", state.LoadError!.Title);
         Assert.Contains("見つかりません", state.Status);
+        Assert.False(state.LoadError.IsLogged);
         Assert.False(File.Exists(log.Path));
 
         state.DismissLoadErrorCommand.Execute(null);
@@ -154,6 +155,8 @@ public sealed class MainWindowViewModelTests : IDisposable
         reader.Failure = new InvalidOperationException("parser bug");
         await state.OpenAsync(Workbook("変.xlsx"));
         Assert.Contains("parser bug", File.ReadAllText(log.Path));
+        // The banner offers the log only when something was written to it.
+        Assert.True(state.LoadError!.IsLogged);
     }
 
     [Fact]
