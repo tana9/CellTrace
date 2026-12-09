@@ -5,5 +5,5 @@ internal sealed class WorkbookNotSupportedException(string message, Exception? i
     : NotSupportedException(message, innerException)
 {
     public static WorkbookNotSupportedException Corrupt(Exception? innerException = null) =>
-        new("ファイルが壊れているか、Excelブック（.xlsx）ではありません。", innerException);
+        new("ファイルが壊れているか、Excelブック（.xlsx / .xlsm）ではありません。", innerException);
 }

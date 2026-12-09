@@ -15,7 +15,7 @@
    <DockPanel LastChildFill="True">
 <Grid DockPanel.Dock="Left" Margin="0,0,4,0">
      <Button x:Name="OpenButton" AutomationProperties.AutomationId="OpenButton"
-             AutomationProperties.Name="Excelを開く" AutomationProperties.HelpText="クリックして選択、または .xlsx をドロップ"
+             AutomationProperties.Name="Excelを開く" AutomationProperties.HelpText="クリックして選択、または .xlsx / .xlsm をドロップ"
              AutomationProperties.AcceleratorKey="Ctrl+O" ToolTip="Excelブックを開く (Ctrl+O)"
              Click="Open_Click" IsEnabled="{Binding CanOpenWorkbook}" Padding="13,7" MinHeight="38"
              FontWeight="SemiBold" BorderThickness="0" Background="#EEF7F2">

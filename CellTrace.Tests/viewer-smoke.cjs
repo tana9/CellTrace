@@ -2,8 +2,9 @@ const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict'
 class E{constructor(){this.children=[];this.value='';this.dataset={};this.attrs={};this.style={setProperty(k,v){this[k]=v}};this.classList={contains:name=>(this.className??'').split(' ').includes(name),add(){},remove(){}}}append(...c){this.children.push(...c)}insertBefore(child,before){this.children.splice(this.children.indexOf(before),0,child)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}addEventListener(k,v){this[k]=v}focus(){this.focused=true}setPointerCapture(){}getBoundingClientRect(){return {left:41,top:28,right:133,bottom:56,width:92,height:28}}get tHead(){return {offsetHeight:28}}all(){return [this,...this.children.flatMap(c=>c.all())]}}
 const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,document:{documentElement:{clientWidth:1280,clientHeight:840},addEventListener:(type,handler)=>documentEvents[type]=handler,createElement:()=>new E(),getElementById:id=>elements[id]??=new E()},workbook:JSON.parse(fs.readFileSync('CellTrace.Tests/bin/Debug/net11.0-windows/sales-snapshot.json','utf8'))});
 ctx.window=undefined;ctx.reviewRequest=null;
+const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));}};
-for (const asset of ['references.js', 'sheet-interactions.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-review.js', 'sum-range-check.js', 'formula-results.js', 'source-preview.js', 'viewer-state.js', 'viewer-navigation.js', 'viewer-grid.js', 'viewer-references.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+for (const asset of ['references.js', 'sheet-interactions.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-review.js', 'sum-range-check.js', 'formula-results.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'viewer-navigation.js', 'viewer-grid.js', 'viewer-references.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(elements.links.children[0].children[0].children[0].textContent,/SalesAmounts → 売上明細!E4:E6/);
 elements.links.children[0].children[0].children[0].click();a.equal(elements.selected.textContent,'売上明細!E4');a.equal(elements.links.children.length,2);for(const cell of ['C4','D4','E5','E6'])a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!'+cell+':')).className,/\bref\b/);a.ok(elements.grid.all().some(n=>n.colSpan===5));elements.back.click();a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');
@@ -217,6 +218,11 @@ data=dragData([],[{kind:'file',type:''}]);drag('dragover',data);
 a.equal(dropCue.attrs['data-drop-state'],'pending');a.equal(data.dropEffect,'copy');
 data=dragData([],[{kind:'file',type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}]);
 drag('dragover',data);a.equal(dropCue.attrs['data-drop-state'],'ready');
+// Macro-enabled workbooks are accepted (their macros are never run); other Excel formats are not.
+data=dragData([{name:'Macro.xlsm'}]);drag('dragover',data);a.equal(dropCue.attrs['data-drop-state'],'ready');
+data=dragData([],[{kind:'file',type:'application/vnd.ms-excel.sheet.macroEnabled.12'}]);
+drag('dragover',data);a.equal(dropCue.attrs['data-drop-state'],'ready');
+for(const name of ['old.xls','binary.xlsb']){data=dragData([{name}]);drag('dragover',data);a.equal(dropCue.hidden,true);}
 data=dragData([{name:'Second.xlsx'}]);drag('drop',data);a.equal(dropCue.hidden,true);
 console.log('PASS: blue cue for one Excel workbook, no cue for invalid files, neutral when type is protected');
 const traceScroll=elements['trace-tree'];
@@ -272,8 +278,10 @@ console.log('PASS: arrow moves and grid clicks clear stale forward history witho
 
 elements.address.value='単価';elements.jump.submit({preventDefault(){}});
 a.equal(elements['cell-search'].hidden,false);
-a.equal(elements['search-results'].children.length,1);
-const found=elements['search-results'].children[0].children[0];
+// The header cell matches by value; formulas that use the 単価 column match by their text.
+const valueHits=elements['search-results'].children.map(item=>item.children[0]).filter(b=>b.children[1].textContent!=='数式');
+a.equal(valueHits.length,1);
+const found=valueHits[0];
 a.equal(found.children[0].textContent,'売上明細!D3');
 found.click();
 a.equal(elements.selected.textContent,'売上明細!D3');
@@ -285,7 +293,14 @@ a.ok(searchAddresses('11,240').includes('集計!B3'));
 a.ok(searchAddresses('11240').includes('集計!B3'));
 a.ok(searchAddresses('10%').includes('設定!B3'));
 elements['close-search'].click();
-console.log('PASS: cell search finds numbers by shown text and saved value');
+// Formulas match their text and show the formula; a value match keeps showing the value.
+const formulaHits=query=>{searchAddresses(query);return [...elements['search-results'].children].map(item=>item.children[0].children.map(c=>c.textContent));};
+const byName=formulaHits('salesamounts');
+a.ok(byName.some(([addr,kind,text])=>addr==='集計!B3'&&kind==='数式'&&/SalesAmounts/.test(text)),'defined name inside a formula');
+a.match(elements['search-summary'].textContent,/うち数式 \d+件/);
+a.ok(formulaHits('11,240').every(parts=>parts[1]!=='数式'));
+elements['close-search'].click();
+console.log('PASS: cell search finds numbers by shown text and saved value, and formulas by their text');
 elements.address.value='これは見つからない';elements.jump.submit({preventDefault(){}});
 a.match(elements['search-summary'].textContent,/一致するセルはありません/);
 elements['close-search'].click();a.equal(elements['cell-search'].hidden,true);
@@ -654,3 +669,24 @@ a.equal(elements.selected.textContent,'集計!B3');
 run('loadWorkbook(workbook)');
 a.equal(elements.selected.textContent,'集計!B3');
 console.log('PASS: reloading the same file keeps the selected sheet and cell');
+
+// Copying the selected cell: Excel-ready address, shown value, formula; Ctrl+C on the sheet copies the value.
+run("go(state('集計','B3'))");
+elements['copy-address'].click();a.equal(clip.at(-1),'集計!B3');
+elements['copy-value'].click();a.equal(clip.at(-1),'11,240');
+a.equal(elements['copy-formula'].disabled,false);
+elements['copy-formula'].click();a.match(clip.at(-1),/^=/);
+const copiedBefore=clip.length;
+elements.grid.keydown({key:'c',ctrlKey:true,altKey:false,metaKey:false,shiftKey:false,preventDefault(){},target:new E()});
+a.equal(clip.length,copiedBefore+1);a.equal(clip.at(-1),'11,240');
+run("go(state('集計','Z99'))");
+a.equal(elements['copy-formula'].disabled,true);
+elements['copy-value'].click();a.equal(clip.at(-1),'','a blank cell copies as empty text, not as its label');
+a.equal(run("excelReference('Sheet 1','B3')"),"'Sheet 1'!B3");
+a.equal(run(`excelReference("O'Brien",'A1')`),"'O''Brien'!A1");
+a.equal(run("excelReference('AB12','A1')"),"'AB12'!A1");
+a.equal(run("excelReference('2024年','A1')"),"'2024年'!A1");
+setTimeout(()=>{
+ a.match(elements.status.textContent,/値をコピーしました：（空）/);
+ console.log('PASS: copy address, value and formula of the selected cell');
+},0);

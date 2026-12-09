@@ -16,6 +16,24 @@ public sealed class OpenWorkbookTests
         Assert.False(reader.WasCalled);
     }
 
+    [Theory]
+    [InlineData("book.xlsx", true)]
+    [InlineData("BOOK.XLSM", true)]
+    [InlineData("old.xls", false)]
+    [InlineData("binary.xlsb", false)]
+    [InlineData("template.xltx", false)]
+    [InlineData("noextension", false)]
+    public async Task AcceptsOnlyOpenXmlWorkbooks(string name, bool accepted)
+    {
+        var reader = new StubReader();
+        var open = new OpenWorkbook(reader).ExecuteAsync(name, TestContext.Current.CancellationToken);
+        var error = await Assert.ThrowsAsync<WorkbookNotSupportedException>(() => open);
+        // An accepted name reaches the reader (and then fails only because the stub has no sheets).
+        Assert.Equal(accepted, reader.WasCalled);
+        if (!accepted)
+            Assert.Equal("対応形式は .xlsx / .xlsm です。", error.Message);
+    }
+
     [Fact]
     public async Task RejectsWorkbookWithoutSheets()
     {

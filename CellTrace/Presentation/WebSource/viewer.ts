@@ -18,7 +18,7 @@ function loadWorkbook(data: WorkbookDto, revision = 0, report?: { includeReview:
   selectStartCell(book.sheets.values().next().value!, previous);
   $('welcome').hidden = true;
   $('workspace').hidden = false;
-  $('drop-cue-text').textContent = 'ここに .xlsx をドロップして切り替え';
+  $('drop-cue-text').textContent = 'ここに Excel ブックをドロップして切り替え';
   if (review.ready) updateCheckStatus();
   grid = null;
   render();
@@ -165,6 +165,7 @@ function renderSelection(sheet: string, addr: string, c: CellDto | undefined, re
   $('selected').textContent = id(sheet, addr);
   $('value').textContent = display(c);
   $('formula').textContent = c?.formula ?? 'なし';
+  renderCopyButtons(c);
   $('formula-preview-panel').hidden = !c?.formula;
   renderFormulaValueLinks(c);
   renderAnnotations(c?.annotations);
@@ -303,6 +304,10 @@ function updateCheckStatus(): void {
 // ---- Page wiring ----------------------------------------------------------------------------
 
 installPanelSplitter($('workspace'), $('panel-splitter'), $('detail-panel'));
+installCellCopy(
+  () => (nav.current ? { ...nav.current, cell: cell(nav.current.sheet, nav.current.addr) } : null),
+  message => ($('status').textContent = message),
+);
 if (typeof ResizeObserver !== 'undefined') {
   let pendingFrame = 0;
   const scheduleGridResize = () => {

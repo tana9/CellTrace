@@ -77,6 +77,8 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 #search-results{list-style:none;margin:0;padding:0;max-height:164px;overflow:auto}
 .search-result{display:flex;width:100%;align-items:center;gap:12px;margin:2px 0;text-align:left;font-size:12px}
 .search-result strong{min-width:100px;color:var(--accent)}.search-result span{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search-result .search-kind{flex:none;padding:0 6px;border-radius:3px;background:var(--link-bg);color:var(--link);font-size:11px}
+.search-result .search-formula{font-family:Consolas,"Segoe UI",monospace}
 
 .sheet-flags{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 #review-toggle,.review-detail,.review-panel{color:#704811;background:#fff9ec;border:1px solid #ebd6a8;border-radius:7px}
@@ -122,6 +124,9 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .check-controls label { display:flex; align-items:center; gap:5px; }
 .check-controls select { max-width:14em; font:inherit; }
 .pin-current{margin-top:.45rem}
+.cell-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.copy-actions{display:inline-flex;align-items:center;gap:4px;margin-top:.45rem}
+.copy-label{color:var(--sub);font-size:12px;margin-right:2px}
 .pin-current[aria-pressed=true]{font-weight:600}
 .pinned-panel{margin:.65rem 0;padding:.55rem .65rem;border:1px solid var(--line);border-radius:8px}
 .pinned-panel h3{font-size:.85rem;margin:0 0 .35rem}

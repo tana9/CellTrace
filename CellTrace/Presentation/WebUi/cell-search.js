@@ -7,37 +7,48 @@ const foldSearchText = (text) => String(text ?? '')
 function searchWorkbookCells(query, orderedSheets, preferredSheet, showValue) {
     const needle = foldSearchText(query).trim();
     if (!needle)
-        return { matches: [], count: 0 };
+        return { matches: [], count: 0, formulaCount: 0 };
     const order = [...orderedSheets];
     const first = order.findIndex(sheet => sheet.name === preferredSheet);
     if (first > 0)
         order.unshift(...order.splice(first, 1));
     const matches = [];
-    let count = 0;
+    let count = 0, formulaCount = 0;
     for (const sheet of order)
         for (const cell of sheet.cells) {
-            if (cell.value == null || cell.valueState === 'missingCache')
-                continue;
-            const text = showValue(cell);
-            // Numbers and dates match their shown form ("11,240") and their saved value ("11240").
-            const raw = cell.valueType === 'Text' ? '' : cell.value;
-            if (!foldSearchText(text).includes(needle) && !(raw && foldSearchText(raw).includes(needle)))
+            const inValue = valueMatches(cell, needle, showValue);
+            // Formulas match their text, so "VLOOKUP" or a sheet or defined name finds the cells that use it.
+            const inFormula = !inValue && !!cell.formula && foldSearchText(cell.formula).includes(needle);
+            if (!inValue && !inFormula)
                 continue;
             count++;
+            if (inFormula)
+                formulaCount++;
             if (matches.length < cellSearchLimit)
-                matches.push({ sheet: sheet.name, addr: cell.address, text });
+                matches.push({
+                    sheet: sheet.name,
+                    addr: cell.address,
+                    text: inFormula ? cell.formula : showValue(cell),
+                    inFormula,
+                });
         }
-    return { matches, count };
+    return { matches, count, formulaCount };
+}
+function valueMatches(cell, needle, showValue) {
+    if (cell.value == null || cell.valueState === 'missingCache')
+        return false;
+    if (foldSearchText(showValue(cell)).includes(needle))
+        return true;
+    // Numbers and dates also match their saved value ("11240" as well as the shown "11,240").
+    return cell.valueType !== 'Text' && foldSearchText(cell.value).includes(needle);
 }
 function renderCellSearch(query, result, select) {
-    const { matches, count } = result;
+    const { matches, count, formulaCount } = result;
+    const shown = count > matches.length ? '先頭' + matches.length + '件' : '';
+    const inFormula = formulaCount ? 'うち数式 ' + formulaCount.toLocaleString('ja-JP') + '件' : '';
+    const details = [inFormula, shown].filter(Boolean).join('、');
     $('search-summary').textContent = count
-        ? '「' +
-            query +
-            '」 ' +
-            count.toLocaleString('ja-JP') +
-            '件' +
-            (count > matches.length ? '（先頭' + matches.length + '件）' : '')
+        ? '「' + query + '」 ' + count.toLocaleString('ja-JP') + '件' + (details ? '（' + details + '）' : '')
         : '「' + query + '」に一致するセルはありません。';
     $('search-results').replaceChildren(...matches.map(match => {
         const row = el('li');
@@ -45,7 +56,14 @@ function renderCellSearch(query, result, select) {
         selectButton.className = 'search-result';
         const snippet = el('span', match.text);
         snippet.title = match.text;
-        selectButton.append(el('strong', id(match.sheet, match.addr)), snippet);
+        selectButton.append(el('strong', id(match.sheet, match.addr)));
+        if (match.inFormula) {
+            const kind = el('span', '数式');
+            kind.className = 'search-kind';
+            selectButton.append(kind);
+            snippet.className = 'search-formula';
+        }
+        selectButton.append(snippet);
         row.append(selectButton);
         return row;
     }));

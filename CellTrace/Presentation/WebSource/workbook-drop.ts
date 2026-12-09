@@ -9,7 +9,11 @@ type WorkbookDropState = 'none' | 'ready' | 'pending';
 function installWorkbookDrop(target: Document, bridge?: WorkbookDropBridge) {
   if (typeof bridge?.postMessageWithAdditionalObjects !== 'function') return;
 
-  const xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  // Same list as WorkbookFormats in C#; macros in .xlsm files are never run.
+  const workbookTypes = new Set([
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel.sheet.macroenabled.12',
+  ]);
   const unknownTypes = new Set([
     '',
     'application/octet-stream',
@@ -17,7 +21,7 @@ function installWorkbookDrop(target: Document, bridge?: WorkbookDropBridge) {
     'application/zip',
     'application/vnd.ms-excel',
   ]);
-  const isWorkbook = (file: File) => /\.xlsx$/i.test(file.name);
+  const isWorkbook = (file: File) => /\.xls[xm]$/i.test(file.name);
   let dragDepth = 0;
 
   function showCue(kind: WorkbookDropState) {
@@ -39,7 +43,7 @@ function installWorkbookDrop(target: Document, bridge?: WorkbookDropBridge) {
     if (items.length > 1) return 'none';
     const type = items[0]?.type ?? '';
     // Explorer's names may be protected until drop. Do not mark unknown types blue.
-    return type === xlsxType ? 'ready' : unknownTypes.has(type) ? 'pending' : 'none';
+    return workbookTypes.has(type.toLowerCase()) ? 'ready' : unknownTypes.has(type) ? 'pending' : 'none';
   }
 
   target.addEventListener('dragenter', event => {

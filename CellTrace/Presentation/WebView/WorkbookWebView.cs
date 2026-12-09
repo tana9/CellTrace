@@ -175,7 +175,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
         }
 
         // Accept only the path supplied by WebView2 for a user-dropped file, never a JSON path.
-        if (string.Equals(Path.GetExtension(file.Path), ".xlsx", StringComparison.OrdinalIgnoreCase))
+        if (WorkbookFormats.IsSupported(file.Path))
         {
             WorkbookDropped?.Invoke(file.Path);
         }

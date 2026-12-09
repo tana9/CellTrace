@@ -1,7 +1,7 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'"><title>CellTrace</title><link rel="stylesheet" href="viewer.css"><link rel="stylesheet" href="source-preview.css">
 <div id="drop-cue" class="drop-cue" hidden><span id="drop-cue-text">ここに Excel ブックをドロップ</span></div>
 <main>
-<section id="welcome" class="panel welcome"><div><div class="welcome-mark" aria-hidden="true">▦</div><h2>Excel ブックを開く</h2><p>上部のボタンで選ぶか、画面に .xlsx をドロップ。</p><p>動作を試すだけなら「サンプルを開く」を選べます。</p></div></section>
+<section id="welcome" class="panel welcome"><div><div class="welcome-mark" aria-hidden="true">▦</div><h2>Excel ブックを開く</h2><p>上部のボタンで選ぶか、画面に .xlsx / .xlsm をドロップ。</p><p>動作を試すだけなら「サンプルを開く」を選べます。</p></div></section>
 <div class="layout" id="workspace" hidden><section class="panel" aria-label="シート">
 <div class="panel-head"><span class="sheet-kicker" id="sheet-title">ワークシート</span><div class="sheet-flags"><details id="check-menu" class="check-menu">
 <summary>チェック</summary>
@@ -34,7 +34,7 @@
 <div id="sheet-scroll" class="scroll"><table id="grid" class="grid" aria-labelledby="sheet-title"></table></div><div class="sheet-foot"><div id="tabs" class="tabs" aria-label="シート一覧" title="Ctrl＋Page Up：前のシート ／ Ctrl＋Page Down：次のシート"></div><div id="status" class="status" role="status"></div></div></section>
 <div id="panel-splitter" class="panel-splitter" role="separator" aria-label="詳細パネルの幅" aria-controls="detail-panel" aria-orientation="vertical" aria-valuemin="260" aria-valuemax="720" aria-valuenow="330" tabindex="0" title="ドラッグで幅を変更・ダブルクリックでリセット"></div>
 <aside class="panel" id="detail-panel"><div class="panel-head"><h2>セルの詳細</h2><span class="sheet-kicker">保存時の情報</span></div><div class="inspector-body"><div class="summary" id="summary"><div class="summary-label">選択中のセル</div><strong id="selected"></strong><div class="amount" id="value"></div><small class="value-status" id="vstatus"></small>
-<button id="pin-current" class="pin-current" type="button" aria-pressed="false" aria-controls="pinned-panel">ピン留め</button>
+<div class="cell-actions"><button id="pin-current" class="pin-current" type="button" aria-pressed="false" aria-controls="pinned-panel">ピン留め</button><span class="copy-actions" role="group" aria-label="コピー"><span class="copy-label">コピー</span><button id="copy-address" type="button" title="シート名付きの番地をコピー（例：集計!B3）">番地</button><button id="copy-value" type="button" title="表示されている値をコピー（表で Ctrl＋C）">値</button><button id="copy-formula" type="button" title="数式をコピー">数式</button></span></div>
 </div>
 <section id="pinned-panel" class="pinned-panel" aria-labelledby="pinned-count" hidden>
 <h3 id="pinned-count">ピン留めしたセル</h3><ul id="pinned-list"></ul>
@@ -77,4 +77,4 @@
 <h3>別シートの参照元 · 保存時の値</h3><strong id="source-preview-target"></strong><p id="source-preview-value"></p><table id="source-preview-grid" aria-label="参照元周辺のセル"></table>
 </section>
 <footer>保存済みの値を表示します。Excelの起動・再計算・外部参照の更新は行いません。</footer></main>
-<script src="references.js"></script><script src="sheet-interactions.js"></script><script src="formula-preview.js"></script><script src="reference-tree.js"></script><script src="cell-search.js"></script><script src="panel-splitter.js"></script><script src="formula-review.js"></script><script src="sum-range-check.js"></script><script src="formula-results.js"></script><script src="source-preview.js"></script><script src="viewer-state.js"></script><script src="viewer-navigation.js"></script><script src="viewer-grid.js"></script><script src="viewer-references.js"></script><script src="viewer.js"></script><script src="workbook-transfer.js"></script><script src="workbook-drop.js"></script></html>
+<script src="references.js"></script><script src="sheet-interactions.js"></script><script src="formula-preview.js"></script><script src="reference-tree.js"></script><script src="cell-search.js"></script><script src="panel-splitter.js"></script><script src="formula-review.js"></script><script src="sum-range-check.js"></script><script src="formula-results.js"></script><script src="source-preview.js"></script><script src="cell-copy.js"></script><script src="viewer-state.js"></script><script src="viewer-navigation.js"></script><script src="viewer-grid.js"></script><script src="viewer-references.js"></script><script src="viewer.js"></script><script src="workbook-transfer.js"></script><script src="workbook-drop.js"></script></html>

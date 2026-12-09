@@ -146,6 +146,35 @@ public sealed class WorkbookReaderTests
     }
 
     [Fact]
+    public void ReadsMacroEnabledWorkbookWithoutTouchingItsMacros()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsm");
+        try
+        {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"), filename);
+            using (var document = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(filename, isEditable: true))
+            {
+                // A macro-enabled package: different main content type plus a VBA project part.
+                document.ChangeDocumentType(DocumentFormat.OpenXml.SpreadsheetDocumentType.MacroEnabledWorkbook);
+                using var vba = new MemoryStream([0xCC, 0x61, 0x00, 0x00]);
+                document.WorkbookPart!.AddNewPart<DocumentFormat.OpenXml.Packaging.VbaProjectPart>().FeedData(vba);
+            }
+            var before = SHA256.HashData(File.ReadAllBytes(filename));
+
+            var workbook = new ClosedXmlWorkbookReader().Read(filename);
+
+            Assert.Equal(Path.GetFileName(filename), workbook.FileName);
+            Assert.Equal(3, workbook.Sheets.Length);
+            Assert.Contains(workbook.Sheets[0].Cells, c => c.Formula is not null);
+            Assert.Equal(before, SHA256.HashData(File.ReadAllBytes(filename)));
+        }
+        finally
+        {
+            if (File.Exists(filename)) File.Delete(filename);
+        }
+    }
+
+    [Fact]
     public void RejectsWorkbookOverCellLimitWhileReading()
     {
         using var content = new MemoryStream();

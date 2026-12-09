@@ -14,7 +14,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         Read(() => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete),
             Path.GetFileName(path), cancellationToken);
 
-    // An encrypted .xlsx and a legacy .xls are both OLE compound files, not the ZIP package .xlsx uses.
+    // An encrypted workbook and a legacy .xls are both OLE compound files, not the ZIP package .xlsx/.xlsm use.
     private static ReadOnlySpan<byte> CompoundFileSignature => [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 
     public WorkbookSnapshot Read(Func<Stream> openStream, string fileName, CancellationToken cancellationToken = default)

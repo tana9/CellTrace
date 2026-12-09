@@ -197,6 +197,11 @@ function resizeCurrentGrid() {
     }
 }
 $('grid').addEventListener('keydown', e => {
+    if (isCopyShortcut(e)) {
+        e.preventDefault();
+        void copySelectedCell('value');
+        return;
+    }
     const step = arrowSteps.get(e.key);
     if (!step ||
         !(e.target instanceof HTMLElement) ||

@@ -110,18 +110,24 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task OpenWhileBusyIsReportedInsteadOfDropped()
+    public async Task OpenWhileLoadingSwitchesToTheNewerWorkbook()
     {
         var view = new FakeView { Block = true };
         var state = CreateState();
         await state.AttachViewAsync(view);
         var first = state.OpenAsync(Workbook("一つ目.xlsx"));
+        Assert.True(state.IsLoadingWorkbook);
+        view.Block = false; // the first load stays blocked until it is cancelled
+
         await state.OpenAsync(Workbook("二つ目.xlsx"));
-        Assert.Contains("二つ目.xlsx", state.Status);
-        Assert.Contains("開けませんでした", state.Status);
-        view.Release();
+        await state.OpenAsync(Workbook("三つ目.xlsx")); // the latest request wins
         await first;
-        Assert.Equal("一つ目.xlsx", state.Workbook?.FileName);
+
+        Assert.Equal("三つ目.xlsx", state.Workbook?.FileName);
+        Assert.Equal(["三つ目.xlsx"], view.Shown.Select(w => w.FileName));
+        Assert.False(state.HasLoadError);
+        Assert.False(state.IsBusy);
+        Assert.Equal("読み取り専用", state.Status);
     }
 
     [Fact]

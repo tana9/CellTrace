@@ -24,6 +24,7 @@ internal sealed class MainWindowViewModel : ObservableObject
     private CancellationTokenSource? loading;
     private IDisposable? watcher;
     private string? pendingPath;
+    private string? queuedPath;
     private bool closed;
 
     private string status = "初期化中…";
@@ -85,7 +86,7 @@ internal sealed class MainWindowViewModel : ObservableObject
     public string WindowTitle => Workbook is null
         ? $"CellTrace {AppInfo.Version} | Excel 参照ビュー"
         : $"{Workbook.FileName} - CellTrace {AppInfo.Version}";
-    public string DropCueText => Workbook is null ? "ここに Excel ブックをドロップ" : "ここに .xlsx をドロップして切り替え";
+    public string DropCueText => Workbook is null ? "ここに Excel ブックをドロップ" : "ここに Excel ブックをドロップして切り替え";
     public string Status { get => status; private set => SetProperty(ref status, value); }
 
     /// <summary>True when the shown workbook's file was saved again after it was read.</summary>
@@ -148,7 +149,7 @@ internal sealed class MainWindowViewModel : ObservableObject
 
     public void ReportViewUnavailable(string message) => SetStatus(message);
 
-    public void ReportInvalidDrop() => SetStatus(".xlsx ファイルを1つ選んでください。");
+    public void ReportInvalidDrop() => SetStatus($"Excel ブック（{WorkbookFormats.Names}）を1つ選んでください。");
 
     /// <summary>Opens a workbook file. Before the view is ready, the latest request waits and opens once it is.</summary>
     public Task OpenAsync(string path)
@@ -160,9 +161,16 @@ internal sealed class MainWindowViewModel : ObservableObject
             pendingPath = path;
             return Task.CompletedTask;
         }
+        if (loading is not null)
+        {
+            // A newer request wins: stop the current load and open this one as soon as it has stopped.
+            queuedPath = path;
+            loading.Cancel();
+            return Task.CompletedTask;
+        }
         if (IsBusy)
         {
-            SetStatus($"読み込み中のため {Path.GetFileName(path)} を開けませんでした。終わってからもう一度開いてください。");
+            SetStatus($"HTMLの出力中のため {Path.GetFileName(path)} を開けませんでした。終わってからもう一度開いてください。");
             return Task.CompletedTask;
         }
 
@@ -279,6 +287,12 @@ internal sealed class MainWindowViewModel : ObservableObject
             loading = null;
             LoadingWorkbook = null;
             IsBusy = false;
+        }
+
+        if (queuedPath is { } requested && !closed)
+        {
+            queuedPath = null;
+            await OpenAsync(requested);
         }
     }
 

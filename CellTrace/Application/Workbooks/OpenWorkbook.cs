@@ -23,8 +23,8 @@ internal sealed class OpenWorkbook(IWorkbookReader reader)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        if (!string.Equals(Path.GetExtension(path), ".xlsx", StringComparison.OrdinalIgnoreCase))
-            throw new WorkbookNotSupportedException("対応形式は .xlsx のみです。");
+        if (!WorkbookFormats.IsSupported(path))
+            throw new WorkbookNotSupportedException($"対応形式は {WorkbookFormats.Names} です。");
     }
 
     private static WorkbookSnapshot ValidateWorkbook(WorkbookSnapshot workbook)

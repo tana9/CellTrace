@@ -132,7 +132,11 @@ public partial class MainWindow : Window
         if (!state.CanOpenWorkbook)
             return;
 
-        var dialog = new OpenFileDialog { Filter = "Excel ブック (*.xlsx)|*.xlsx", Multiselect = false };
+        var dialog = new OpenFileDialog
+        {
+            Filter = $"Excel ブック ({WorkbookFormats.Pattern})|{WorkbookFormats.Pattern}",
+            Multiselect = false
+        };
         if (state.WorkbookPath is { } current)
             dialog.InitialDirectory = Path.GetDirectoryName(current);
         if (dialog.ShowDialog(this) == true)
@@ -230,7 +234,7 @@ public partial class MainWindow : Window
 
     private static string? FindDroppedWorkbook(IDataObject data) =>
         data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } paths
-        && string.Equals(Path.GetExtension(paths[0]), ".xlsx", StringComparison.OrdinalIgnoreCase) ? paths[0] : null;
+        && WorkbookFormats.IsSupported(paths[0]) ? paths[0] : null;
 
     private void RestorePlacement()
     {
