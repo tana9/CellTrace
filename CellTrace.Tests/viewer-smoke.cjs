@@ -776,3 +776,23 @@ console.log('PASS: the sheet list shows, filters and jumps to sheets like Excel'
  a.equal(text(preview('=INDIRECT("B9")',[{text:'B9'}])),'=B9','a blank target shows its address');
 }
 console.log('PASS: the formula preview follows INDIRECT through saved values and links to the target');
+
+// Tab counts: 参照元 and 影響先 show how many rows each list has; 0 stays visible, dimmed.
+{
+ run('loadWorkbook(workbook)');
+ run(`go(state('集計','B3'))`);
+ const impact=run(`findDependents('集計',pt('B3')).map(k=>k.addr).join(',')`);
+ a.equal(impact,'B4,B5,B17,B22');
+ a.equal(elements['sources-count'].textContent,'1');
+ a.equal(elements['impact-count'].textContent,'4');
+ a.equal(elements.impact.attrs['aria-label'],'影響先（4件）');
+ a.equal(elements['impact-count'].className,'tab-count');
+ elements.impact.click();
+ a.equal(run('nav.impactCache.results.length'),4,'the list uses the same results');
+ elements.sources.click();
+ run(`go(state('設定','A3'))`);
+ a.equal(elements['sources-count'].textContent,'0');
+ a.equal(elements['sources-count'].className,'tab-count zero');
+ a.equal(elements.sources.attrs['aria-label'],'参照元（0件）');
+}
+console.log('PASS: the 参照元 and 影響先 tabs show their counts, 0 dimmed');

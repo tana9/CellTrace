@@ -173,6 +173,9 @@ function renderSelection(sheet: string, addr: string, c: CellDto | undefined, re
   $('sources').setAttribute('aria-pressed', String(nav.mode === 'src'));
   $('trace').setAttribute('aria-pressed', String(nav.mode === 'trace'));
   $('impact').setAttribute('aria-pressed', String(nav.mode === 'impact'));
+  setTabCount('sources', '参照元', refs.length);
+  const point = pt(addr);
+  setTabCount('impact', '影響先', point ? impactResults(sheet, point).length : 0);
   const linkedSheets = new Set(refs.filter(r => r.sheet && r.sheet !== sheet).map(r => r.sheet));
   $('tabs').replaceChildren(
     ...[...book.sheets.values()].map(x => {

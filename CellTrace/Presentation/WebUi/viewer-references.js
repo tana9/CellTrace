@@ -34,6 +34,20 @@ function findDependents(sheet, p) {
                 owners.add(owner);
     return [...owners].sort((a, b) => a.order - b.order);
 }
+/** The cells whose formulas refer to this one, cached for the selected cell (the tab count and the list share it). */
+function impactResults(sheet, p) {
+    const key = id(sheet, p.addr);
+    if (nav.impactCache?.key !== key)
+        nav.impactCache = { key, results: findDependents(sheet, p) };
+    return nav.impactCache.results;
+}
+/** A tab's count: shown even when 0 (dimmed), since knowing nothing refers here is useful too. */
+function setTabCount(tab, label, count) {
+    const badge = $(tab + '-count');
+    badge.textContent = count.toLocaleString('ja-JP');
+    badge.className = 'tab-count' + (count ? '' : ' zero');
+    $(tab).setAttribute('aria-label', label + '（' + count.toLocaleString('ja-JP') + '件）');
+}
 function renderReferences(sheet, p, a) {
     const trace = nav.mode === 'trace';
     $('trace-panel').hidden = !trace;
@@ -58,10 +72,7 @@ function renderReferences(sheet, p, a) {
     }
     $('trace-tree').replaceChildren();
     if (nav.mode === 'impact') {
-        const key = id(sheet, p.addr);
-        if (nav.impactCache?.key !== key)
-            nav.impactCache = { key, results: findDependents(sheet, p) };
-        renderImpactPage(nav.impactCache.results);
+        renderImpactPage(impactResults(sheet, p));
         $('notice').textContent = '数式に書かれた直接の参照関係のみ。動的参照や条件分岐の実行結果は保証しません。';
     }
     else {
