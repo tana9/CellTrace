@@ -22,7 +22,7 @@ internal sealed class MainWindowViewModel : ObservableObject
     private readonly ErrorLog log;
     private IWorkbookView? view;
     private CancellationTokenSource? loading;
-    private IDisposable? watcher;
+    private WorkbookObservation? observation;
     private string? pendingPath;
     private string? queuedPath;
     private bool closed;
@@ -237,8 +237,8 @@ internal sealed class MainWindowViewModel : ObservableObject
     {
         closed = true;
         loading?.Cancel();
-        watcher?.Dispose();
-        watcher = null;
+        observation?.Dispose();
+        observation = null;
     }
 
     private Task ReloadAsync() => WorkbookPath is { } path ? OpenAsync(path) : Task.CompletedTask;
@@ -253,8 +253,13 @@ internal sealed class MainWindowViewModel : ObservableObject
         IsBusy = true;
         LoadError = null;
         SetLoadProgress(new(fileName));
+        WorkbookObservation? nextObservation = null;
         try
         {
+            // Watch before reading, while preserving the previous workbook's watcher in case this load fails.
+            if (path is not null)
+                nextObservation = Observe(path);
+
             // Parsing cannot always stop mid-way; WaitAsync lets Cancel return to the previous workbook at once.
             var next = await load(cancel.Token).WaitAsync(cancel.Token);
             var sameFile = path is not null && string.Equals(path, WorkbookPath, StringComparison.OrdinalIgnoreCase);
@@ -264,7 +269,11 @@ internal sealed class MainWindowViewModel : ObservableObject
                 return;
             Workbook = next;
             WorkbookPath = path;
-            Watch(path);
+            var previousObservation = observation;
+            observation = nextObservation;
+            nextObservation = null;
+            IsWorkbookOutdated = observation?.Changed == true;
+            previousObservation?.Dispose();
             if (path is not null)
                 RecentWorkbooks = recent.Add(path);
             SetStatus(ReadOnlyStatus);
@@ -286,6 +295,7 @@ internal sealed class MainWindowViewModel : ObservableObject
         }
         finally
         {
+            nextObservation?.Dispose();
             loading = null;
             LoadingWorkbook = null;
             IsBusy = false;
@@ -298,11 +308,25 @@ internal sealed class MainWindowViewModel : ObservableObject
         }
     }
 
-    private void Watch(string? path)
+    private WorkbookObservation Observe(string path)
     {
-        watcher?.Dispose();
-        watcher = path is null ? null : watchFile(path, NotifyWorkbookFileChanged);
-        IsWorkbookOutdated = false;
+        var candidate = new WorkbookObservation();
+        candidate.Watcher = watchFile(path, () =>
+        {
+            candidate.Changed = true;
+            // A notification can already be queued on the dispatcher when its watcher is disposed.
+            if (ReferenceEquals(observation, candidate))
+                NotifyWorkbookFileChanged();
+        });
+        return candidate;
+    }
+
+    private sealed class WorkbookObservation : IDisposable
+    {
+        public IDisposable? Watcher { get; set; }
+        public bool Changed { get; set; }
+
+        public void Dispose() => Watcher?.Dispose();
     }
 
     private void CancelLoading() => loading?.Cancel();

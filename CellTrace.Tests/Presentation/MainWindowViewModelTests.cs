@@ -238,6 +238,71 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveDuringInitialLoadMarksTheResultOutdated()
+    {
+        var view = new FakeView { Block = true };
+        var state = CreateState();
+        await state.AttachViewAsync(view);
+        var path = Workbook("売上.xlsx");
+
+        var opening = state.OpenAsync(path);
+        var candidate = Assert.Single(watched);
+        Assert.Equal(path, candidate.Path);
+        candidate.Changed();
+        Assert.False(state.IsWorkbookOutdated);
+
+        view.Release();
+        await opening;
+        Assert.True(state.IsWorkbookOutdated);
+    }
+
+    [Fact]
+    public async Task CancelKeepsThePreviousWatcherAndIgnoresTheCancelledWatchersCallbacks()
+    {
+        var view = new FakeView();
+        var state = CreateState();
+        await state.AttachViewAsync(view);
+        await state.OpenAsync(Workbook("前.xlsx"));
+
+        view.Block = true;
+        var opening = state.OpenAsync(Workbook("後.xlsx"));
+        var abandoned = watched[1];
+        state.CancelLoadingCommand.Execute(null);
+        await opening;
+
+        abandoned.Changed();
+        Assert.False(state.IsWorkbookOutdated);
+        Assert.Equal(1, watchersDisposed);
+
+        watched[0].Changed();
+        Assert.True(state.IsWorkbookOutdated);
+    }
+
+    [Fact]
+    public async Task ReloadTracksSavesDuringTheReadAndIgnoresCallbacksFromReplacedWatchers()
+    {
+        var view = new FakeView();
+        var state = CreateState();
+        await state.AttachViewAsync(view);
+        await state.OpenAsync(Workbook("前.xlsx"));
+
+        view.Block = true;
+        var reloading = state.ReloadCommand.ExecuteAsync(null);
+        watched[1].Changed();
+        view.Release();
+        await reloading;
+        Assert.True(state.IsWorkbookOutdated);
+
+        await state.OpenAsync(Workbook("後.xlsx"));
+        Assert.False(state.IsWorkbookOutdated);
+        watched[0].Changed();
+        watched[1].Changed();
+        Assert.False(state.IsWorkbookOutdated);
+        watched[2].Changed();
+        Assert.True(state.IsWorkbookOutdated);
+    }
+
+    [Fact]
     public async Task SheetSwitchingGoesThroughTheViewAndReportsFailure()
     {
         var view = new FakeView();
