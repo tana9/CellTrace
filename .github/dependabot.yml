@@ -1,0 +1,24 @@
+version: 2
+updates:
+  # Workflow actions are pinned by commit SHA; Dependabot keeps the SHA and version comment current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
+
+  # TypeScript is pinned exactly; scripts/build-web.cjs checks that version.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly

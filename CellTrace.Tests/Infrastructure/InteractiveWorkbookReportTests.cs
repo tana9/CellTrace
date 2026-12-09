@@ -47,6 +47,9 @@ public sealed class InteractiveWorkbookReportTests
             Assert.DoesNotContain("beginWorkbookTransfer", html);
             Assert.DoesNotContain("<script src=", html);
             Assert.DoesNotContain("<link rel=\"stylesheet\"", html);
+            // Non-ASCII text is embedded as is, while the data still cannot close its element.
+            Assert.Contains("\"name\":\"公開\"", html);
+            Assert.Contains("\\u003C/script\\u003E", html);
             var csp = Regex.Match(html, """http-equiv="Content-Security-Policy" content="([^"]+)">""").Groups[1].Value;
             Assert.Contains("default-src 'none'", csp);
             Assert.Contains("form-action 'none'", csp);

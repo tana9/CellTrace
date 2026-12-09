@@ -17,11 +17,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         // Read the file once so cells and annotations come from the same saved version.
         byte[] content;
         using (var source = openStream())
-        using (var buffer = new MemoryStream())
-        {
-            source.CopyTo(buffer);
-            content = buffer.ToArray();
-        }
+            content = ReadWithinLimit(source);
 
         using var input = new MemoryStream(content, writable: false);
         using var workbook = new XLWorkbook(input);
@@ -40,6 +36,24 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         var sheets = workbook.Worksheets.Select(sheet =>
             ReadSheet(sheet, analyzer, formatter, annotations[sheet.Name], tables[sheet.Name])).ToArray();
         return new WorkbookSnapshot(fileName, sheets, names);
+    }
+
+    // The whole file is held in memory, so refuse oversized input before and while copying it.
+    private static byte[] ReadWithinLimit(Stream source)
+    {
+        if (source.CanSeek && source.Length > WorkbookLimits.MaximumFileBytes)
+            throw WorkbookLimits.FileTooLarge();
+
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81_920];
+        int read;
+        while ((read = source.Read(chunk)) > 0)
+        {
+            if (buffer.Length + read > WorkbookLimits.MaximumFileBytes)
+                throw WorkbookLimits.FileTooLarge();
+            buffer.Write(chunk, 0, read);
+        }
+        return buffer.ToArray();
     }
 
     private static SheetSnapshot ReadSheet(IXLWorksheet sheet, FormulaReferenceAnalyzer analyzer,

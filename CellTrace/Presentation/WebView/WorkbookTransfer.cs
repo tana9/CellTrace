@@ -1,6 +1,8 @@
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Unicode;
 using CellTrace.Domain.Workbooks;
 
 namespace CellTrace.Presentation.WebView;
@@ -14,6 +16,8 @@ internal static class WorkbookTransfer
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         // Workbook strings are inserted as JSON literals in trusted viewer calls.
+        // Keep non-ASCII text as is (\uXXXX would grow Japanese text sixfold); HTML-sensitive and quote characters stay escaped.
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 

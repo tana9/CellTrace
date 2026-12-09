@@ -10,6 +10,10 @@ elements.impact.click();a.match(elements.links.children[0].children[0].children[
 elements.address.value='集計!B7';elements.jump.submit({preventDefault(){}});elements.sources.click();a.equal(elements.links.children[0].children[0].children[0].textContent,'売上明細!E4');
 console.log('PASS: workbook snapshot, named range and cross-sheet jumps, merge, reverse links, direct range and warnings');
 
+// Sheet names compare like C#'s OrdinalIgnoreCase: one character at a time, no ß → SS expansion.
+a.equal(run('norm("Sheet1")'),'SHEET1');a.equal(run('norm("straße")'),'STRAßE');a.notEqual(run('norm("straße")'),run('norm("STRASSE")'));
+console.log('PASS: sheet name matching follows the C# case-insensitive comparison');
+
 elements.address.value='集計!B4';elements.jump.submit({preventDefault(){}});
 a.match(elements.grid.all().find(x=>x.title?.startsWith('集計!B3:')).className,/\bref\b/);
 a.equal(elements.tabs.children.find(x=>x.textContent==='設定').className,'has-reference');

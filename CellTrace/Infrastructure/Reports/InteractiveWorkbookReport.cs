@@ -1,8 +1,10 @@
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Unicode;
 using System.Text.RegularExpressions;
 using CellTrace.Domain.Workbooks;
 
@@ -13,7 +15,9 @@ internal static partial class InteractiveWorkbookReport
     private const string DataId = "celltrace-report-data";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
-        // Keep the default HTML-safe encoder: workbook text must never end the data element.
+        // Workbook text must never end the data element: this encoder still escapes < > & ' ".
+        // Only non-ASCII text is kept as is, so Japanese does not grow sixfold as \uXXXX.
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 

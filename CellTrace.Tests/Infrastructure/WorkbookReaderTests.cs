@@ -160,5 +160,40 @@ public sealed class WorkbookReaderTests
             new ClosedXmlWorkbookReader().Read(() => new MemoryStream(bytes), "large.xlsx"));
     }
 
+    [Fact]
+    public void RejectsOversizedFileBeforeOrWhileCopyingIt()
+    {
+        var reader = new ClosedXmlWorkbookReader();
+        // A seekable stream is refused from its length without being read.
+        Assert.Throws<NotSupportedException>(() =>
+            reader.Read(() => new ZeroStream(WorkbookLimits.MaximumFileBytes + 1, seekable: true), "large.xlsx"));
+        Assert.Throws<NotSupportedException>(() =>
+            reader.Read(() => new ZeroStream(WorkbookLimits.MaximumFileBytes + 1, seekable: false), "large.xlsx"));
+    }
+
+    private sealed class ZeroStream(long length, bool seekable) : Stream
+    {
+        private long position;
+        public override bool CanRead => true;
+        public override bool CanSeek => seekable;
+        public override bool CanWrite => false;
+        public override long Length => seekable ? length : throw new NotSupportedException();
+        public override long Position { get => position; set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            Assert.False(seekable, "A seekable oversized stream must be refused before reading.");
+            var read = (int)Math.Min(count, length - position);
+            Array.Clear(buffer, offset, read);
+            position += read;
+            return read;
+        }
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     private static void Check(bool result, string label) => Assert.True(result, label);
 }

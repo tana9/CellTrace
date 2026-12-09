@@ -44,6 +44,9 @@ public sealed class WorkbookTransferTests
         Assert.Equal(2, first.Count);
         Assert.True(first.Json.Length <= WorkbookTransfer.CellChunkLength);
         Assert.DoesNotContain("<合計>", first.Json);
+        // Japanese stays readable instead of growing as \uXXXX; quotes and angle brackets stay escaped.
+        Assert.Contains(" 確認 ", first.Json);
+        Assert.DoesNotContain("\"税込\"", first.Json);
         using var json = JsonDocument.Parse(first.Json);
         Assert.Equal(text, json.RootElement[1].GetProperty("value").GetString());
         Assert.Equal(1, WorkbookTransfer.CreateChunk(cells, 2).Count);

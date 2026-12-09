@@ -1,6 +1,8 @@
 using System.IO;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Unicode;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using Microsoft.Web.WebView2.Core;
@@ -15,6 +17,8 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
     private const int MaximumReviewPayloadLength = 16_000_000;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
+        // Same policy as WorkbookTransfer: keep non-ASCII text, escape HTML-sensitive and quote characters.
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
