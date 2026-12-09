@@ -9,7 +9,7 @@ public sealed class LayerDependencyTests
     private static readonly string[] Layers = ["Domain", "Application", "Infrastructure", "Presentation"];
     private static readonly string[] OutsideLayers = ["ClosedXML", "DocumentFormat.OpenXml", "System.Windows", "Microsoft.Web.WebView2", "CommunityToolkit", "Microsoft.Win32"];
     private const string ViewModelNamespace = "CellTrace.Presentation.ViewModels";
-    private static readonly string[] ViewModelForbidden = ["System.Windows", "Microsoft.Web.WebView2", "Microsoft.Win32", "CellTrace.Presentation.WebView"];
+    private static readonly string[] ViewModelForbidden = ["System.Windows", "Microsoft.Web.WebView2", "Microsoft.Win32", "CellTrace.Presentation.WebView", "CellTrace.Presentation.Views"];
 
     [Test]
     public void CompiledDependenciesRespectLayerDirection()
@@ -34,7 +34,7 @@ public sealed class LayerDependencyTests
         Assert.That(violations.Length == 0, Is.True, string.Join(Environment.NewLine, violations));
     }
 
-    /// <summary>View models stay free of WPF and WebView2 so they can be tested without a window.</summary>
+    /// <summary>View models stay free of WPF, WebView2 and the views so they can be tested without a window.</summary>
     [Test]
     public void ViewModelsDoNotDependOnUiFrameworks()
     {

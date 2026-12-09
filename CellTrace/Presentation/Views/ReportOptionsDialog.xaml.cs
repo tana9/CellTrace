@@ -3,7 +3,7 @@ using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Presentation.ViewModels;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Presentation.Views;
 
 public partial class ReportOptionsDialog : Window
 {

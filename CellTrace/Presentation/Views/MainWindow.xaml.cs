@@ -10,7 +10,7 @@ using CellTrace.Presentation.WebView;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Presentation.Views;
 
 /// <summary>
 /// Hosts the viewer and turns user input into view model calls: dialogs, drag and drop, shortcuts

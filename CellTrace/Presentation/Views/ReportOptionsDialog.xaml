@@ -1,4 +1,4 @@
-<Window x:Class="CellTrace.Presentation.ReportOptionsDialog"
+<Window x:Class="CellTrace.Presentation.Views.ReportOptionsDialog"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="HTMLレポートの出力" Width="490" SizeToContent="Height" ResizeMode="NoResize"
