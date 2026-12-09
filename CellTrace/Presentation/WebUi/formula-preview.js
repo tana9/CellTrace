@@ -11,8 +11,11 @@ function formulaValueParts(formula, operands, lookup, context) {
             continue;
         const original = formula.slice(operand.start, end);
         if (operand.indirect) {
-            parts.push({ text: formula.slice(cursor, operand.start) });
-            parts.push(...indirectParts(original, operand, lookup, context));
+            const replacement = indirectParts(original, operand, lookup, context);
+            // Leave unresolved calls intact and still link any ordinary arguments inside.
+            if (!replacement)
+                continue;
+            parts.push({ text: formula.slice(cursor, operand.start) }, ...replacement);
             cursor = end;
             continue;
         }
@@ -49,11 +52,14 @@ function formulaValueParts(formula, operands, lookup, context) {
 function indirectParts(original, operand, lookup, context) {
     const target = context ? indirectTarget(operand.indirect ?? [], lookup, context) : null;
     if (!target)
-        return [{ text: original }];
+        return null;
     const link = { sheet: target.sheet, address: target.address };
     const written = target.sheet === context.sheet ? target.range : excelReference(target.sheet, target.range);
-    if (target.range !== target.address)
-        return [{ text: written, ...link, range: target.range }];
+    const range = target.range === target.address ? null : target.range;
+    if (operand.linkOnly)
+        return [{ text: original, ...link, range }];
+    if (range)
+        return [{ text: written, ...link, range }];
     const source = lookup(target.sheet, target.address);
     if (source?.valueState === 'missingCache')
         return [{ text: '〔未取得〕', ...link }];
@@ -71,6 +77,8 @@ function indirectTarget(pieces, lookup, context) {
         }
         if (!piece.sheet || !piece.address)
             return null;
+        if (context.sheetName(piece.sheet) === null)
+            return null;
         const source = lookup(piece.sheet, piece.address);
         // A blank cell joins as empty text; an unsaved or error value leaves the address unknown.
         if (source?.valueState === 'missingCache' || source?.valueType === 'Error')
@@ -83,12 +91,8 @@ function indirectTarget(pieces, lookup, context) {
     if (!match)
         return null;
     const sheet = context.sheetName(match[1]?.replaceAll("''", "'") ?? match[2] ?? context.sheet);
-    const first = pt(match[3].replaceAll('$', ''));
-    const last = match[4] ? pt(match[4].replaceAll('$', '')) : first;
-    if (!sheet || !first || !last)
-        return null;
-    const range = first.addr === last.addr ? first.addr : first.addr + ':' + last.addr;
-    return { sheet, address: first.addr, range };
+    const bounds = rect(match[4] ? match[3] + ':' + match[4] : match[3]);
+    return sheet && bounds ? { sheet, address: ab(bounds.c1) + bounds.r1, range: bounds.addr } : null;
 }
 const indirectAlias = 'INDIRECT（保存値から）';
 /**

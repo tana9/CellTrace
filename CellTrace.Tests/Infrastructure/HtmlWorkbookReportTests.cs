@@ -12,6 +12,38 @@ namespace CellTrace.Tests.Infrastructure;
 public sealed class HtmlWorkbookReportTests
 {
     [Fact]
+    public void LinksResolvedIndirectRangesOnlyWhenTheAddressInputsAreAvailable()
+    {
+        using var fixture = new XLWorkbook();
+        var summary = fixture.AddWorksheet("集計");
+        var inputs = fixture.AddWorksheet("Input's data");
+        inputs.Cell("A1").Value = "Z";
+        summary.Cell("A1").FormulaA1 = "COUNTIF(INDIRECT(\"$B$4:$B$2\"),\">0\")";
+        summary.Cell("A2").FormulaA1 = "INDIRECT('Input''s data'!A1&\"9\")";
+        summary.Cell("A3").FormulaA1 = "INDIRECT(A4&\"X7\")";
+        summary.Cell("A4").FormulaA1 = "1+1";
+        var snapshot = new ClosedXmlWorkbookReader().Read(() =>
+        {
+            var stream = new MemoryStream();
+            fixture.SaveAs(stream);
+            stream.Position = 0;
+            return stream;
+        }, "sample.xlsx");
+
+        using var full = new StringWriter();
+        new HtmlWorkbookReport(full, snapshot).Render();
+        Assert.Contains("href=\"#cell-0-B2\"", full.ToString());
+        Assert.Contains("集計!B2:B4", full.ToString());
+        Assert.Contains("href=\"#cell-0-Z9\"", full.ToString());
+        Assert.DoesNotContain("href=\"#cell-0-X7\"", full.ToString());
+
+        using var filtered = new StringWriter();
+        new HtmlWorkbookReport(filtered, snapshot with { Sheets = [snapshot.Sheets[0]] }).Render();
+        Assert.Contains("出力対象外", filtered.ToString());
+        Assert.DoesNotContain("href=\"#cell-0-Z9\"", filtered.ToString());
+    }
+
+    [Fact]
     public async Task WritesEverySheetWithNavigableReferencesAndNoExecutableWorkbookContent()
     {
         var dir = Directory.CreateTempSubdirectory("CellTrace-report-");

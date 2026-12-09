@@ -98,8 +98,8 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
                     canSubstitute &= node.StructuredArea == StructuredReferenceArea.ThisRow;
                     break;
                 case FormulaNodeKind.Function:
-                    if (canSubstitute && IndirectOperand(formula, offset, node, sheet, acceptsText) is { } indirect)
-                        operands.Add(indirect);
+                    if (IndirectOperand(formula, offset, node, sheet, acceptsText) is { } indirect)
+                        operands.Add(indirect with { LinkOnly = !canSubstitute });
                     conditional |= CheckFunction(node.Text!, warnings);
                     canSubstitute &= ValueFunctions.Contains(ShortFunctionName(node.Text!));
                     break;

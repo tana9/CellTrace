@@ -46,7 +46,7 @@ internal sealed class ReportIndex(WorkbookSnapshot workbook)
         return (int.Parse(address.AsSpan(i), CultureInfo.InvariantCulture), column);
     }
 
-    private static string ToAddress(int row, int column)
+    internal static string ToAddress(int row, int column)
     {
         Span<char> letters = stackalloc char[3];
         var offset = letters.Length;

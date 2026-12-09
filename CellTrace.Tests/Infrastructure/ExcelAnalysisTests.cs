@@ -164,6 +164,17 @@ public sealed class ExcelAnalysisTests
         Assert.Contains(result.Warnings, w => w.StartsWith("INDIRECT", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("=COUNTIF(INDIRECT(\"B3:B8\"),\">0\")")]
+    [InlineData("=VLOOKUP(A1,INDIRECT(\"B3:B8\"),1,FALSE)")]
+    public void CollectsIndirectInsideReferenceTakingFunctionsWithoutReplacingTheCall(string formula)
+    {
+        var operand = Assert.Single(analyzer.Analyze(formula, "Summary").Operands!, o => o.Indirect is not null);
+        Assert.True(operand.LinkOnly);
+        Assert.Equal("B3:B8", Assert.Single(operand.Indirect!).Text);
+        Assert.Equal("INDIRECT(\"B3:B8\")", formula.Substring(operand.Start, operand.Length));
+    }
+
     [Fact]
     public void OmitsTheTextFlagFromJsonWhenItIsFalse()
     {

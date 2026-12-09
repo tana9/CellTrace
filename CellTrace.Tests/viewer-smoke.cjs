@@ -779,6 +779,13 @@ console.log('PASS: the sheet list shows, filters and jumps to sheets like Excel'
  const addrParts = [{sheet:'S',address:'A1'},{text:'B2'}];
  a.equal(run('indirectTarget')(addrParts,missing,context),null,'an unsaved value is not a blank address fragment');
  a.equal(run('indirectTarget')(addrParts,()=>undefined,context).address,'B2','a real blank is still empty text');
+ a.equal(run('indirectTarget')([{sheet:'excluded',address:'A1'},{text:'B2'}],()=>undefined,{sheet:'S',sheetName:n=>n==='S'?n:null}),null,'an excluded sheet is not blank');
+ const f = '=COUNTIF(INDIRECT("B4:B2"),">0")';
+ const op = {start:f.indexOf('INDIRECT'),length:'INDIRECT("B4:B2")'.length,linkOnly:true,indirect:[{text:'B4:B2'}]};
+ const parts = run('formulaValueParts')(f,[op],()=>undefined,context);
+ a.equal(text(parts),f,'a reference-taking function retains the original call');
+ a.equal(parts.find(p=>p.sheet).address,'B2','the call links to the top-left of its range');
+ a.equal(run('indirectReferences')({operands:[op],refs:[]},()=>undefined,context)[0].addr,'B2:B4');
 }
 console.log('PASS: the formula preview follows INDIRECT through saved values and links to the target');
 

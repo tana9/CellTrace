@@ -4,9 +4,18 @@ using CellTrace.Domain.Workbooks;
 
 namespace CellTrace.Infrastructure.Reports;
 
-internal sealed class HtmlWorkbookReport(TextWriter output, WorkbookSnapshot workbook)
+internal sealed class HtmlWorkbookReport
 {
-    private readonly ReportIndex index = new(workbook);
+    private readonly TextWriter output;
+    private readonly WorkbookSnapshot workbook;
+    private readonly ReportIndex index;
+
+    internal HtmlWorkbookReport(TextWriter output, WorkbookSnapshot workbook)
+    {
+        this.output = output;
+        this.workbook = IndirectReportReferences.IncludeSavedTargets(workbook);
+        index = new(this.workbook);
+    }
 
     internal void Render()
     {
