@@ -1,48 +1,50 @@
-// JSON sent by WorkbookWebView using JsonSerializerDefaults.Web. Nulls can be omitted.
-interface WorkbookDto {
-  readonly fileName: string;
+// JSON sent by the desktop viewer and HTML report. Keep view-only refinements here.
+type WireWorkbook = import('./generated/workbook-snapshot').WorkbookSnapshot;
+type WireSheet = import('./generated/sheet-snapshot').SheetSnapshot;
+type WireReview = import('./generated/formula-review-finding').FormulaReviewFinding;
+type WireCell = import('./generated/cell-snapshot').CellSnapshot;
+type WireAnnotation = import('./generated/cell-annotation').CellAnnotation;
+type WireAnalysis = import('./generated/formula-analysis').FormulaAnalysis;
+type WireOperand = import('./generated/formula-operand').FormulaOperand;
+type WireReference = import('./generated/formula-reference').FormulaReference;
+type WireTransferHeader = import('./generated/workbook-transfer-header').WorkbookTransferHeader;
+type WireReport = import('./generated/interactive-report-payload').InteractiveReportPayload;
+type WireReviewResponse = import('./generated/formula-review-response').FormulaReviewResponse;
+
+type DeepReadonly<T> = { readonly [K in keyof T]: DeepReadonly<T[K]> };
+
+interface WorkbookDto extends DeepReadonly<Omit<WireWorkbook, 'sheets'>> {
   readonly sheets: readonly SheetDto[];
-  readonly names?: readonly { name: string; sheetScope?: string | null; refersTo: string }[];
 }
-interface SheetDto {
-  readonly name: string;
-  readonly isHidden?: boolean;
+interface SheetDto extends DeepReadonly<Omit<WireSheet, 'cells' | 'reviewFindings'>> {
   readonly cells: readonly CellDto[];
-  readonly mergedRanges: readonly string[];
-  readonly tables?: readonly { name: string; columns: readonly { name: string; address?: string | null }[] }[] | null;
-  readonly reviewFindings?: readonly FormulaReviewDto[] | null;
+  readonly reviewFindings?: readonly FormulaReviewDto[];
 }
-interface FormulaReviewDto {
-  address: string;
-  kind: 'formulaMismatch' | 'manualNumber';
-  expectedFormula: string;
-  above: string;
-  below: string;
+interface FormulaReviewDto extends Readonly<Omit<WireReview, 'kind'>> {
+  readonly kind: `${WireReview['kind']}`;
 }
-interface CellDto {
-  readonly address: string;
-  readonly formula?: string | null;
-  readonly value?: string | null;
-  readonly valueType: string;
-  readonly valueState: 'input' | 'cached' | 'missingCache' | 'blank';
-  readonly numberFormat?: string;
-  readonly numberFormatId?: number;
-  readonly formattedValue?: string | null;
-  readonly analysis?: FormulaAnalysisDto | null;
-  readonly annotations?: readonly CellAnnotationDto[] | null;
+
+// Preserve the viewer's narrower reference union and read-only collections.
+interface CellDto extends Readonly<Omit<WireCell, 'valueType' | 'valueState' | 'analysis' | 'annotations'>> {
+  readonly valueType: `${WireCell['valueType']}`;
+  readonly valueState: `${WireCell['valueState']}`;
+  readonly analysis?: FormulaAnalysisDto;
+  readonly annotations?: readonly CellAnnotationDto[];
 }
-interface CellAnnotationDto {
-  kind: 'note' | 'comment';
-  author?: string | null;
-  text: string;
-  isReply?: boolean;
+interface CellAnnotationDto extends Readonly<Omit<WireAnnotation, 'kind'>> {
+  readonly kind: `${WireAnnotation['kind']}`;
 }
-interface Bounds {
-  r1: number;
-  r2: number;
-  c1: number;
-  c2: number;
+interface WorkbookTransferHeader extends DeepReadonly<Omit<WireTransferHeader, 'workbook'>> {
+  readonly workbook: WorkbookDto;
 }
+interface InteractiveReportPayload extends Readonly<Omit<WireReport, 'workbook'>> {
+  readonly workbook: WorkbookDto;
+}
+interface FormulaReviewResponse extends Readonly<Omit<WireReviewResponse, 'findings'>> {
+  readonly findings: readonly FormulaReviewDto[];
+}
+
+type Bounds = Pick<WireReference, 'r1' | 'r2' | 'c1' | 'c2'>;
 interface CellPosition {
   r: number;
   c: number;
@@ -53,33 +55,19 @@ interface CellKey {
   addr: string;
 }
 interface SheetRange extends Bounds, CellKey {
-  alias?: string | null;
+  alias?: WireReference['alias'] | null;
   literal?: null;
 }
-interface NamedConstant {
-  alias: string;
-  literal: string;
+interface NamedConstant extends Required<Pick<WireReference, 'alias' | 'literal'>> {
   sheet?: null;
   addr?: null;
 }
 type FormulaReferenceDto = SheetRange | NamedConstant;
-interface FormulaAnalysisDto {
+// The viewer also constructs empty analysis and refines the flat wire reference into a union.
+interface FormulaAnalysisDto extends DeepReadonly<Omit<WireAnalysis, 'refs' | 'hasStaticSumRanges'>> {
   readonly refs: readonly FormulaReferenceDto[];
-  readonly warnings: readonly string[];
-  readonly unresolvedReferences?: readonly string[] | null;
-  readonly operands?: readonly FormulaOperandDto[] | null;
 }
-interface FormulaOperandDto {
-  start: number;
-  length: number;
-  sheet?: string | null;
-  address?: string | null;
-  literal?: string | null;
-  acceptsText?: boolean;
-  linkOnly?: boolean;
-  range?: string | null;
-  indirect?: readonly { text?: string | null; sheet?: string | null; address?: string | null }[] | null;
-}
+type FormulaOperandDto = DeepReadonly<WireOperand>;
 
 interface ViewerSheet extends SheetDto {
   map: Map<string, CellDto>;

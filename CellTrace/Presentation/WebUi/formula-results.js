@@ -69,6 +69,13 @@ class FormulaResultsPanel {
         $('formula-results-panel').hidden = true;
         $('formula-results-open').setAttribute('aria-expanded', 'false');
         $('formula-result-groups').replaceChildren();
+        $('formula-result-help').removeAttribute('open');
+    }
+    toggle(sheets) {
+        if ($('formula-results-panel').hidden)
+            this.open(sheets);
+        else
+            this.close();
     }
     open(sheets) {
         if (!this.findings) {
@@ -85,7 +92,6 @@ class FormulaResultsPanel {
         }
         $('formula-results-panel').hidden = false;
         $('formula-results-open').setAttribute('aria-expanded', 'true');
-        $('check-menu').removeAttribute('open');
         this.render();
         $('formula-results-title').focus();
     }
@@ -103,7 +109,7 @@ class FormulaResultsPanel {
     close() {
         $('formula-results-panel').hidden = true;
         $('formula-results-open').setAttribute('aria-expanded', 'false');
-        $('check-menu').querySelector('summary')?.focus();
+        $('formula-results-open').focus();
     }
     setKind(kind) {
         this.kind = kind;
@@ -155,6 +161,7 @@ class FormulaResultsPanel {
                 ? '前後の数式と比較した候補です。'
                 : '「数式のずれをチェック」をオンにすると調べられます。',
         };
+        $('formula-result-help').hidden = this.kind === 'all';
         $('formula-result-note').textContent = notes[this.kind];
         const matching = this.kind === 'all' ? total : entries[this.kind].filter(e => !this.sheet || e.sheet === this.sheet).length;
         $('formula-result-count').textContent = matching

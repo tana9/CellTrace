@@ -7,14 +7,7 @@ internal enum WorkbookReportScope
     SelectedSheets
 }
 
-internal enum WorkbookReportFormat
-{
-    Static,
-    Interactive
-}
-
 internal sealed record WorkbookReportOptions(
     WorkbookReportScope Scope = WorkbookReportScope.VisibleSheets,
     bool IncludeReview = false,
-    string[]? SheetNames = null,
-    WorkbookReportFormat Format = WorkbookReportFormat.Static);
+    string[]? SheetNames = null);

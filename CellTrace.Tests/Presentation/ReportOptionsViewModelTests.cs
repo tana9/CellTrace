@@ -1,48 +1,45 @@
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Presentation;
-using Xunit;
+using NUnit.Framework;
 
 namespace CellTrace.Tests.Presentation;
 
 public sealed class ReportOptionsViewModelTests
 {
-    [Fact]
+    [Test]
     public void DefaultsToVisibleAndRequiresExplicitSelectionInCustomMode()
     {
         var state = new ReportOptionsViewModel(new WorkbookSnapshot("Book.xlsx",
             [new SheetSnapshot("公開", [], []), new SheetSnapshot("内部", [], [], IsHidden: true)], []));
 
-        Assert.Equal(WorkbookReportScope.VisibleSheets, state.Scope);
-        Assert.Equal("出力するシート：1 / 2", state.SelectionSummary);
-        Assert.True(state.CanContinue);
-        Assert.False(state.BuildOptions().IncludeReview);
-        Assert.Equal(WorkbookReportFormat.Static, state.BuildOptions().Format);
-        state.Format = WorkbookReportFormat.Interactive;
-        Assert.Equal(WorkbookReportFormat.Interactive, state.BuildOptions().Format);
-        Assert.Equal(WorkbookReportScope.VisibleSheets, state.BuildOptions().Scope);
+        Assert.That(state.Scope, Is.EqualTo(WorkbookReportScope.VisibleSheets));
+        Assert.That(state.SelectionSummary, Is.EqualTo("出力するシート：1 / 2"));
+        Assert.That(state.CanContinue, Is.True);
+        Assert.That(state.BuildOptions().IncludeReview, Is.False);
+        Assert.That(state.BuildOptions().Scope, Is.EqualTo(WorkbookReportScope.VisibleSheets));
 
         state.Scope = WorkbookReportScope.SelectedSheets;
-        Assert.False(state.CanContinue);
-        Assert.Contains("非表示", state.Sheets[1].Label);
+        Assert.That(state.CanContinue, Is.False);
+        Assert.That(state.Sheets[1].Label, Does.Contain("非表示"));
         state.Sheets[1].IsSelected = true;
-        Assert.True(state.CanContinue);
-        Assert.Equal("内部", Assert.Single(state.BuildOptions().SheetNames!));
+        Assert.That(state.CanContinue, Is.True);
+        Assert.That(Enumerable.Single(state.BuildOptions().SheetNames!), Is.EqualTo("内部"));
         state.IncludeReview = true;
-        Assert.True(state.BuildOptions().IncludeReview);
+        Assert.That(state.BuildOptions().IncludeReview, Is.True);
 
         state.SelectAllSheets();
-        Assert.Equal(new[] { "公開", "内部" }, state.BuildOptions().SheetNames!);
-        Assert.Equal("出力するシート：2 / 2", state.SelectionSummary);
+        Assert.That(state.BuildOptions().SheetNames!, Is.EqualTo(new[] { "公開", "内部" }));
+        Assert.That(state.SelectionSummary, Is.EqualTo("出力するシート：2 / 2"));
         state.SelectVisibleSheets();
-        Assert.Equal("公開", Assert.Single(state.BuildOptions().SheetNames!));
-        Assert.Equal("出力するシート：1 / 2", state.SelectionSummary);
+        Assert.That(Enumerable.Single(state.BuildOptions().SheetNames!), Is.EqualTo("公開"));
+        Assert.That(state.SelectionSummary, Is.EqualTo("出力するシート：1 / 2"));
         state.ClearSheetSelection();
-        Assert.False(state.CanContinue);
-        Assert.Empty(state.BuildOptions().SheetNames!);
+        Assert.That(state.CanContinue, Is.False);
+        Assert.That(state.BuildOptions().SheetNames!, Is.Empty);
 
         state.Scope = WorkbookReportScope.AllSheets;
-        Assert.Equal("出力するシート：2 / 2", state.SelectionSummary);
-        Assert.Null(state.BuildOptions().SheetNames);
+        Assert.That(state.SelectionSummary, Is.EqualTo("出力するシート：2 / 2"));
+        Assert.That(state.BuildOptions().SheetNames, Is.Null);
     }
 }

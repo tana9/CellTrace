@@ -1,8 +1,6 @@
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Unicode;
+using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 
 namespace CellTrace.Presentation.WebView;
@@ -13,19 +11,22 @@ internal static class WorkbookTransfer
     private const int CellsPerChunk = 4_000;
     private const int HeaderLength = 16_000_000;
 
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    private const int MaximumReviewPayloadLength = 16_000_000;
+
+    internal static string CreateReviewPayload(WorkbookSnapshot source)
     {
-        // Workbook strings are inserted as JSON literals in trusted viewer calls.
-        // Keep non-ASCII text as is (\uXXXX would grow Japanese text sixfold); HTML-sensitive and quote characters stay escaped.
-        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
+        var sheets = source.Sheets
+            .Where(sheet => sheet.ReviewFindings is { Length: > 0 })
+            .Select(sheet => new FormulaReviewResponse(sheet.Name, sheet.ReviewFindings!));
+        var json = JsonSerializer.Serialize(sheets, WorkbookWireJson.Options);
+        return json.Length <= MaximumReviewPayloadLength ? json : "null";
+    }
 
     internal static string CreateHeader(WorkbookSnapshot source)
     {
         var header = source with { Sheets = source.Sheets.Select(sheet => sheet with { Cells = [] }).ToArray() };
         var cellCounts = source.Sheets.Select(sheet => sheet.Cells.Length).ToArray();
-        var json = JsonSerializer.Serialize(new { workbook = header, cellCounts }, Options);
+        var json = JsonSerializer.Serialize(new WorkbookTransferHeader(header, cellCounts), WorkbookWireJson.Options);
         return json.Length <= HeaderLength
             ? json
             : throw new NotSupportedException("シート構成のデータが大きすぎます。");
@@ -40,7 +41,7 @@ internal static class WorkbookTransfer
         var count = 0;
         for (var i = offset; i < end; i++)
         {
-            var cell = JsonSerializer.Serialize(cells[i], Options);
+            var cell = JsonSerializer.Serialize(cells[i], WorkbookWireJson.Options);
             var comma = count > 0 ? 1 : 0;
             if (cell.Length > CellChunkLength - chunk.Length - comma - 1)
             {

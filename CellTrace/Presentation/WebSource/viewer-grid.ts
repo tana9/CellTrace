@@ -28,7 +28,11 @@ let grid: GridView | null = null;
 
 function getGridCapacity() {
   const scroll = $('sheet-scroll');
-  const height = typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(scroll).maxHeight) : NaN;
+  const height = book.reportMode
+    ? document.documentElement.clientHeight - 235
+    : typeof getComputedStyle === 'function'
+      ? parseFloat(getComputedStyle(scroll).maxHeight)
+      : NaN;
   // Keep the usual window at 22 × 10; show more cells when there is space without making the DOM unbounded.
   return {
     rows: Number.isFinite(height) ? Math.min(60, Math.max(22, Math.ceil((height - 28) / 28))) : 22,
@@ -56,15 +60,7 @@ function drawCurrentGrid(sheet: ViewerSheet, point: CellPosition, relationship: 
     grid = buildGrid(sheet, frame);
   const rN = frame.r0 + frame.rows - 1,
     cN = frame.c0 + frame.columns - 1;
-  $('status').textContent =
-    name +
-    ' ｜ 表示 ' +
-    ab(frame.c0) +
-    frame.r0 +
-    '〜' +
-    ab(cN) +
-    rN +
-    ' ｜ 矢印・Ctrl+矢印・Home・PgUp/PgDnで移動・列見出しの境界をドラッグで調整';
+  $('status').textContent = '表示範囲 ' + ab(frame.c0) + frame.r0 + '〜' + ab(cN) + rN;
   const refs = relationship.refs.filter((r): r is SheetRange => r.literal == null && r.sheet === name);
   return decorateGrid(grid, point, addr, refs);
 }

@@ -7,7 +7,7 @@ Excelブックの**保存値・数式・参照関係**を確認する、読み�
 - **セルの参照元と影響先**：同一ブック内の別シートへ移動し、参照ツリーを展開できます。名前付き範囲、一部のテーブル構造化参照にも対応します。
 - **数式と保存値**：元の数式と、参照セルの数値を代入した表示を並べて確認できます。メモ・コメントも表示します。
 - **チェック結果**：保存済みの数式エラー、保存結果の未取得、参照未確定を一覧化します。数式のずれの候補や、指定範囲とSUMの参照との差も調べられます。
-- **HTML出力**：シートを選び、静的な一覧か、セル選択や参照ジャンプができるHTMLに保存できます。出力したHTMLはブラウザでオフライン閲覧できます。
+- **HTML出力**：シートを選び、セル選択や参照ジャンプができるHTMLに保存できます。出力したHTMLはブラウザでオフライン閲覧できます。
 
 ## 使い方
 
@@ -28,12 +28,16 @@ Windows x64、.NET 11 SDK、Microsoft Edge WebView2 Runtime が必要です。
 
 ```powershell
 dotnet run --project CellTrace/CellTrace.csproj
-dotnet test CellTrace.slnx
+dotnet test --solution CellTrace.slnx
 ```
 
 [Go Task](https://taskfile.dev/) を使う場合は、リポジトリ直下で `task release` を実行します。出力は `artifacts/release/CellTrace.exe` です。実行ファイルは1本で、.NETランタイム・Web画面・サンプルを同梱します。WebView2 Runtimeは実行先に別途必要です。
 
 Web画面のスクリプトは `CellTrace/Presentation/WebSource` のTypeScriptを編集します。`WebUi` のJavaScriptは生成物なので直接編集しません。編集後は `npm ci`、`npm run format`、`npm run build:web`、`npm run check:web` の順に実行します。整形はPrettierで、CIでは `npm run check:format` で確認します。C#は `.editorconfig` に従い、`dotnet format CellTrace.slnx` で整形します（CIでは `--verify-no-changes` で確認）。改行コードは `.gitattributes` でLFに統一しています。同梱サンプル `CellTrace/samples/SalesSample.xlsx` は `SalesSample.cs` から生成します。生成コードを変えたら `task sample` で作り直してください（テストが、同梱ファイルと生成結果の内容の一致を確認します）。生成済みJavaScriptはリポジトリに含まれるため、通常のC#ビルドだけならNode.jsは不要です。
+
+ブック、シート、セル、名前付き範囲、テーブル、数式解析・レビューの TypeScript 型は C# の `WorkbookSnapshot` から TypeGen で生成します。転送ヘッダー、HTMLレポート、数式レビュー応答、WebViewのメッセージIDもC#を基準にしています。変更時は `task web:types` で再生成し、`task web:types:check` で確認します。参照先の型を絞り込むロジックは手書きのままです。TypeGen は開発・CI 専用で、アプリのビルドや実行には不要です。
+
+C#のテストはNUnitを使います。
 
 GitHub Actions の **Checks** は、`main` へのpushとプルリクエストで、C#テスト・生成済みJavaScriptの整合性・Web画面のスモークテストを実行します。配布用EXEの公開は行いません。
 

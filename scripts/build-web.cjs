@@ -20,7 +20,32 @@ const check=process.argv.includes('--check');
 
 // Emit into a scratch folder first: a failed compile never touches the committed JavaScript.
 const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'celltrace-web-'));
-try { process.exitCode=build(); } finally { fs.rmSync(scratch,{recursive:true,force:true}); }
+try {
+ process.exitCode=process.argv.includes('--check-contract') ? checkContract() : build();
+} finally { fs.rmSync(scratch,{recursive:true,force:true}); }
+
+function checkContract(){
+ const fixture=JSON.parse(fs.readFileSync(path.join(root,'CellTrace.Tests/bin/Debug/net11.0-windows/workbook-wire-fixture.json'),'utf8'));
+ const declarations=path.join(root,'CellTrace/Presentation/WebSource/generated').split(path.sep).join('/');
+ const sources={
+  header:['workbook-transfer-header','WorkbookTransferHeader'],
+  cells:['cell-snapshot','CellSnapshot'],
+  review:['formula-review-response','FormulaReviewResponse'],
+  report:['interactive-report-payload','InteractiveReportPayload']
+ };
+ const imports=Object.entries(sources).map(([key,[file,name]])=>
+  'import type { '+name+' as '+key+' } from '+JSON.stringify(declarations+'/'+file)+';');
+ const properties=Object.keys(sources).map(key=>key+': '+key+(['cells','review'].includes(key)?'[]':''));
+ const file=path.join(scratch,'wire-contract.ts');
+ const jsonType='type Json<T> = T extends string ? `${T}` : { [K in keyof T]: Json<T[K]> };';
+ fs.writeFileSync(file,[...imports,jsonType,
+  'const payload = '+JSON.stringify(fixture,null,2)+' satisfies Json<{ '+properties.join('; ')+' }>;'].join('\n'));
+ const tsc=spawnSync(process.execPath,[path.join(packageDir,'bin','tsc'),'--ignoreConfig','--strict','--noEmit',file],
+  {cwd:root,stdio:'inherit'});
+ if(tsc.error)throw tsc.error;
+ if(tsc.status===0)console.log('C# JSON fixtures match the generated TypeScript contracts.');
+ return tsc.status??1;
+}
 
 function build(){
  const tsc=spawnSync(process.execPath,[path.join(packageDir,'bin','tsc'),'-p',path.join(root,'tsconfig.json'),'--outDir',scratch,'--pretty'],

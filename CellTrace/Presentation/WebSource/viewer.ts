@@ -1,6 +1,8 @@
 'use strict';
 // Loading a workbook, rendering the selected cell, checks and page wiring. Loaded after the other viewer-*.js files.
 
+const searchNavigation = new SearchNavigation(() => cellSearchNavigation() ?? formulaSearchNavigation());
+
 // ---- Loading a workbook ---------------------------------------------------------------------
 
 function loadWorkbook(data: WorkbookDto, revision = 0, report?: { includeReview: boolean }, keepPosition = false) {
@@ -12,6 +14,7 @@ function loadWorkbook(data: WorkbookDto, revision = 0, report?: { includeReview:
   review.enabled = review.ready = report?.includeReview === true;
   review.pending = false;
   resetSessionUi();
+  resetFormulaList();
   book.sheets = prepareSheets(data.sheets, report?.includeReview === true);
   book.index = indexFormulas(data.sheets);
   book.dependents = null;
@@ -30,11 +33,11 @@ function resetSessionUi() {
   if (reviewOption.parentElement) reviewOption.parentElement.hidden = book.reportMode;
   reviewOption.checked = false;
   $('check-status').textContent = '';
-  $('check-menu').removeAttribute('open');
+  $('formula-preview-help').removeAttribute('open');
   pinnedCells.clear();
   renderPinnedCells();
   formulaResults.reset();
-  closeCellSearch();
+  clearCellSearch();
 }
 function prepareSheets(sheets: readonly SheetDto[], includeReview: boolean): Map<string, ViewerSheet> {
   return new Map(
@@ -77,6 +80,7 @@ function selectStartCell(first: ViewerSheet, previous: CellKey | null) {
     const firstAddress = first.cells.find(c => c.formula)?.address ?? first.cells[0]?.address ?? 'A1';
     nav.current = nav.origin = state(first.name, selectionAddress(firstAddress, first.merges));
   }
+  closeNavigationHistory();
   nav.back = [];
   nav.forward = [];
   nav.lastAddress = new Map();
@@ -89,16 +93,25 @@ function selectStartCell(first: ViewerSheet, previous: CellKey | null) {
 
 // ---- Rendering ------------------------------------------------------------------------------
 
-function render(focusGrid = false, viewport: NavigationSnapshot | null = null) {
-  const { sheet, addr } = here();
-  nav.lastAddress.set(sheet, addr);
+function render(focusGrid = false, viewport: NavigationSnapshot | null = null, announceJump = false) {
+  renderHistoryControls();
+  const target = inspectedCell();
+  $('inspector-body').hidden = !target;
+  $('formula-list-no-detail').hidden = !!target;
+  $('formula-list-open-cell').hidden = !formulaListIsOpen() || !target;
+  if (!target) {
+    sourcePreview.clear();
+    return;
+  }
+  const { sheet, addr } = target;
+  if (!formulaListIsOpen()) nav.lastAddress.set(sheet, addr);
   const point = pt(addr),
     sheetData = book.sheets.get(norm(sheet));
   if (!point || !sheetData) return;
-  const relationship = active();
+  const relationship = book.index.get(id(sheet, addr)) ?? { refs: [], warnings: [] };
   renderSelection(sheet, addr, cell(sheet, addr), relationship.refs);
   renderReviewDetail(sheet, review.enabled ? sheetData.reviewByAddress.get(addr) : undefined, openReviewCell);
-  const selection = drawCurrentGrid(sheetData, point, relationship);
+  const selection = formulaListIsOpen() ? null : drawCurrentGrid(sheetData, point, relationship);
   if (focusGrid && selection) {
     selection.focus({ preventScroll: true });
     if (!viewport) keepCellVisible($('sheet-scroll'), $('grid'), selection);
@@ -108,11 +121,14 @@ function render(focusGrid = false, viewport: NavigationSnapshot | null = null) {
     setScroll($('sheet-scroll'), viewport.grid);
     setScroll(document.scrollingElement, viewport.page);
   }
+  if (announceJump && selection) selection.className += ' jump-target';
 }
 
 function renderPinButton() {
   const pinButton = $('pin-current');
-  const { sheet, addr } = here();
+  const current = inspectedCell();
+  if (!current) return;
+  const { sheet, addr } = current;
   const pinned = pinnedCells.has(id(sheet, addr));
   // An icon button: a filled pin when pinned. The label and tooltip carry the words.
   pinButton.setAttribute('aria-label', pinned ? 'ピン留めを解除' : 'ピン留め');
@@ -143,7 +159,8 @@ function renderPinnedCells() {
   );
 }
 $('pin-current').addEventListener('click', () => {
-  const current = here();
+  const current = inspectedCell();
+  if (!current) return;
   const key = id(current.sheet, current.addr);
   if (!pinnedCells.delete(key)) pinnedCells.set(key, current);
   renderPinnedCells();
@@ -163,19 +180,17 @@ function renderSelection(sheet: string, addr: string, c: CellDto | undefined, re
   $('formula').textContent = c?.formula ?? 'なし';
   renderCopyButtons(c);
   $('formula-preview-panel').hidden = !c?.formula;
-  renderFormulaValueLinks(c);
+  renderFormulaValueLinks(sheet, c);
   renderAnnotations(c?.annotations);
   $('vstatus').textContent =
     !c || c.valueState === 'blank'
       ? '空白セル'
       : c.valueState === 'cached'
-        ? '保存済み計算結果（再計算未確認）'
+        ? '保存済みの結果'
         : c.valueState === 'missingCache'
-          ? '計算結果が未保存または取得不可'
+          ? '保存値を取得できません'
           : '入力値';
   const origin = nav.origin ?? here();
-  $('back').disabled = !nav.back.length;
-  $('forward').disabled = !nav.forward.length;
   $('origin').disabled = id(sheet, addr) === id(origin.sheet, origin.addr);
   $('sources').setAttribute('aria-pressed', String(nav.mode === 'src'));
   $('trace').setAttribute('aria-pressed', String(nav.mode === 'trace'));
@@ -183,6 +198,7 @@ function renderSelection(sheet: string, addr: string, c: CellDto | undefined, re
   setTabCount('sources', '参照元', refs.length);
   const point = pt(addr);
   if (point) updateImpactCount(sheet, point);
+  if (formulaListIsOpen()) return;
   const linkedSheets = new Set(refs.filter(r => r.sheet && r.sheet !== sheet).map(r => r.sheet));
   $('tabs').replaceChildren(
     ...[...book.sheets.values()].map(x => {
@@ -193,10 +209,10 @@ function renderSelection(sheet: string, addr: string, c: CellDto | undefined, re
     }),
   );
 }
-function renderFormulaValueLinks(cellSnapshot: CellDto | undefined) {
+function renderFormulaValueLinks(currentSheet: string, cellSnapshot: CellDto | undefined) {
   const parts = cellSnapshot?.formula
     ? formulaValueParts(cellSnapshot.formula, cellSnapshot.analysis?.operands, cell, {
-        sheet: here().sheet,
+        sheet: currentSheet,
         sheetName: name => book.sheets.get(norm(name))?.name ?? null,
       })
     : [];
@@ -210,7 +226,7 @@ function renderFormulaValueLinks(cellSnapshot: CellDto | undefined) {
       link.className = 'formula-value-link';
       link.title = range ? id(sheet, range.addr) : name;
       link.setAttribute('aria-label', part.text + '：' + link.title + 'へ移動');
-      sourcePreview.bind(link, { sheet, addr: address }, here().sheet);
+      sourcePreview.bind(link, { sheet, addr: address }, currentSheet);
       return link;
     }),
   );
@@ -239,7 +255,7 @@ function openReviewCell(target: CellKey) {
 }
 const formulaResults = new FormulaResultsPanel(target => go(state(target.sheet, target.addr), { focusGrid: true }));
 $('formula-results-open').addEventListener('click', () => {
-  if (nav.current) formulaResults.open(book.sheets.values());
+  if (nav.current) formulaResults.toggle(book.sheets.values());
 });
 $('review-enabled').addEventListener('change', () =>
   setFormulaReview(($('review-enabled') as HTMLInputElement).checked),
@@ -253,16 +269,17 @@ function setFormulaReview(enabled: boolean): void {
       typeof window === 'undefined'
         ? undefined
         : (window as unknown as { chrome?: { webview?: ViewerBridge } }).chrome?.webview;
-    if (bridge) bridge.postMessage('celltrace:formula-review');
+    if (bridge) bridge.postMessage(ViewerCommand.FormulaReview);
     else {
       receiveFormulaReview(book.revision, null);
       return;
     }
   }
   updateCheckStatus();
+  refreshFormulaListReview();
   render();
 }
-function receiveFormulaReview(revision: number, response: FormulaReviewResponse[] | null): void {
+function receiveFormulaReview(revision: number, response: readonly FormulaReviewResponse[] | null): void {
   if (revision !== book.revision || !review.pending) return;
   review.pending = false;
   if (response === null) {
@@ -278,6 +295,7 @@ function receiveFormulaReview(revision: number, response: FormulaReviewResponse[
     review.ready = true;
     updateCheckStatus();
   }
+  refreshFormulaListReview();
   render();
 }
 function updateCheckStatus(): void {
@@ -325,7 +343,10 @@ $('tabs').addEventListener('contextmenu', e => {
   sheetList.show();
 });
 installCellCopy(
-  () => (nav.current ? { ...nav.current, cell: cell(nav.current.sheet, nav.current.addr) } : null),
+  () => {
+    const current = inspectedCell();
+    return current ? { ...current, cell: cell(current.sheet, current.addr) } : null;
+  },
   message => ($('status').textContent = message),
 );
 if (typeof ResizeObserver !== 'undefined') {
@@ -334,7 +355,7 @@ if (typeof ResizeObserver !== 'undefined') {
     if (pendingFrame) return;
     pendingFrame = requestAnimationFrame(() => {
       pendingFrame = 0;
-      resizeCurrentGrid();
+      if (!formulaListIsOpen()) resizeCurrentGrid();
     });
   };
   const gridObserver = new ResizeObserver(scheduleGridResize);
@@ -350,30 +371,33 @@ $('jump').addEventListener('submit', e => {
   const addr = pt(rest.trim().normalize('NFKC'));
   $('address').removeAttribute('aria-invalid');
   if (sheet && addr) {
+    clearCellSearch();
     go(state(sheet, addr.addr), { setOrigin: true, focusGrid: true });
     return;
   }
   if (sh && addr) {
-    closeCellSearch();
+    clearCellSearch();
     $('address').setAttribute('aria-invalid', 'true');
     $('status').textContent = 'シートが見つかりません：' + sh;
     return;
   }
   const result = searchWorkbookCells(query, book.sheets.values(), nav.current.sheet, display);
-  renderCellSearch(query, result, match => go(state(match.sheet, match.addr), { focusGrid: true }));
+  startCellSearch(query, result);
 });
-$('close-search').addEventListener('click', () => {
-  closeCellSearch();
+function dismissSheetSearch() {
+  clearCellSearch();
   $('address').focus();
-});
+}
+$('close-search').addEventListener('click', dismissSheetSearch);
+$('cell-match-clear').addEventListener('click', dismissSheetSearch);
 $('address').addEventListener('input', () => {
-  closeCellSearch();
+  clearCellSearch();
   $('address').removeAttribute('aria-invalid');
 });
 $('address').addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('cell-search').hidden) {
     e.preventDefault();
-    closeCellSearch();
+    clearCellSearch();
   }
 });
 $('sources').addEventListener('click', () => setReferenceMode('src'));

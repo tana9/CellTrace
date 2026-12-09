@@ -1,8 +1,4 @@
 using System.IO;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Unicode;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using Microsoft.Web.WebView2.Core;
@@ -13,14 +9,6 @@ namespace CellTrace.Presentation.WebView;
 internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) : IWorkbookView, IDisposable
 {
     private const string PageUrl = ViewerAssets.PageUrl;
-    private const int MaximumReviewPayloadLength = 16_000_000;
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        // Same policy as WorkbookTransfer: keep non-ASCII text, escape HTML-sensitive and quote characters.
-        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
-
     private WorkbookSnapshot? workbook;
     private int revision;
     private Task<string>? reviewJson;
@@ -155,19 +143,19 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
             return;
         }
 
-        if (args.WebMessageAsJson == "\"celltrace:formula-review\"")
+        if (args.WebMessageAsJson == $"\"{ViewerCommands.FormulaReview}\"")
         {
             await ShowReviewAsync();
             return;
         }
 
-        if (args.WebMessageAsJson == "\"celltrace:invalid-drop\"")
+        if (args.WebMessageAsJson == $"\"{ViewerCommands.InvalidDrop}\"")
         {
             InvalidDrop?.Invoke();
             return;
         }
 
-        if (args.WebMessageAsJson != "\"celltrace:workbook-drop\""
+        if (args.WebMessageAsJson != $"\"{ViewerCommands.WorkbookDrop}\""
             || args.AdditionalObjects is not { Count: 1 } objects
             || objects[0] is not CoreWebView2File file)
         {
@@ -198,14 +186,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
             return;
 
         var requestedRevision = revision;
-        var result = reviewJson ??= Task.Run(() =>
-        {
-            var sheets = review.Execute(source).Sheets
-                .Where(sheet => sheet.ReviewFindings is { Length: > 0 })
-                .Select(sheet => new { sheet.Name, findings = sheet.ReviewFindings });
-            var json = JsonSerializer.Serialize(sheets, JsonOptions);
-            return json.Length <= MaximumReviewPayloadLength ? json : "null";
-        });
+        var result = reviewJson ??= Task.Run(() => WorkbookTransfer.CreateReviewPayload(review.Execute(source)));
         string payload;
         try
         {

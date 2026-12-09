@@ -1,7 +1,7 @@
 'use strict';
 
 interface WorkbookDropBridge extends ViewerBridge {
-  postMessageWithAdditionalObjects(message: string, files: File[]): void;
+  postMessageWithAdditionalObjects(message: ViewerCommand.WorkbookDrop, files: File[]): void;
 }
 
 type WorkbookDropState = 'none' | 'ready' | 'pending';
@@ -68,9 +68,9 @@ function installWorkbookDrop(target: Document, bridge?: WorkbookDropBridge) {
     showCue('none');
     const files = event.dataTransfer?.files;
     if (files?.length === 1 && isWorkbook(files[0])) {
-      bridge.postMessageWithAdditionalObjects('celltrace:workbook-drop', [files[0]]);
+      bridge.postMessageWithAdditionalObjects(ViewerCommand.WorkbookDrop, [files[0]]);
     } else if (files?.length) {
-      bridge.postMessage('celltrace:invalid-drop');
+      bridge.postMessage(ViewerCommand.InvalidDrop);
     }
   });
 }

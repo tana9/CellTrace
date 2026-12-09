@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 
@@ -14,19 +13,8 @@ internal sealed class HtmlWorkbookReportWriter : IWorkbookReportWriter
         try
         {
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
             {
-                switch (options.Format)
-                {
-                    case WorkbookReportFormat.Static:
-                        new HtmlWorkbookReport(writer, workbook).Render();
-                        break;
-                    case WorkbookReportFormat.Interactive:
-                        InteractiveWorkbookReport.Render(writer, workbook, options.IncludeReview);
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException(nameof(options));
-                }
+                InteractiveWorkbookReport.Render(stream, workbook, options.IncludeReview);
             }
 
             File.Move(temp, destination, overwrite: true);

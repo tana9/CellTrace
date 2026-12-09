@@ -65,10 +65,10 @@ function installWorkbookDrop(target, bridge) {
         showCue('none');
         const files = event.dataTransfer?.files;
         if (files?.length === 1 && isWorkbook(files[0])) {
-            bridge.postMessageWithAdditionalObjects('celltrace:workbook-drop', [files[0]]);
+            bridge.postMessageWithAdditionalObjects("celltrace:workbook-drop" /* ViewerCommand.WorkbookDrop */, [files[0]]);
         }
         else if (files?.length) {
-            bridge.postMessage('celltrace:invalid-drop');
+            bridge.postMessage("celltrace:invalid-drop" /* ViewerCommand.InvalidDrop */);
         }
     });
 }

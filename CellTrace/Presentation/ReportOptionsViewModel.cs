@@ -7,7 +7,6 @@ namespace CellTrace.Presentation;
 internal sealed class ReportOptionsViewModel : ObservableObject
 {
     private WorkbookReportScope scope;
-    private WorkbookReportFormat format;
     private bool includeReview;
     private bool updatingSelection;
 
@@ -21,14 +20,6 @@ internal sealed class ReportOptionsViewModel : ObservableObject
                     NotifySelection();
             };
     }
-
-    public ReportFormatChoice[] FormatChoices { get; } =
-    [
-        new(WorkbookReportFormat.Static, "静的レポート"),
-        new(WorkbookReportFormat.Interactive, "操作できるHTML（アプリ画面風）")
-    ];
-
-    public WorkbookReportFormat Format { get => format; set => SetProperty(ref format, value); }
 
     public ReportScopeChoice[] ScopeChoices { get; } =
     [
@@ -57,7 +48,7 @@ internal sealed class ReportOptionsViewModel : ObservableObject
     public string SelectionSummary => $"出力するシート：{IncludedSheets.Count()} / {Sheets.Length}";
 
     public WorkbookReportOptions BuildOptions() => new(Scope, IncludeReview,
-        IsCustomScope ? IncludedSheets.Select(sheet => sheet.Name).ToArray() : null, Format);
+        IsCustomScope ? IncludedSheets.Select(sheet => sheet.Name).ToArray() : null);
 
     public void SelectAllSheets() => UpdateSheetSelection(_ => true);
 
@@ -93,8 +84,6 @@ internal sealed class ReportOptionsViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectionSummary));
     }
 }
-
-internal sealed record ReportFormatChoice(WorkbookReportFormat Value, string Label);
 
 internal sealed record ReportScopeChoice(WorkbookReportScope Value, string Label);
 

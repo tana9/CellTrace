@@ -1,10 +1,5 @@
 'use strict';
 
-interface InteractiveReportPayload {
-  workbook: WorkbookDto;
-  includeReview: boolean;
-}
-
 function startInteractiveReport() {
   const data = $('celltrace-report-data');
   const welcome = $('welcome');

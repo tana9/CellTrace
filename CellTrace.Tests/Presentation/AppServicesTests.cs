@@ -1,32 +1,33 @@
 using System.IO;
+using System.IO.Pipes;
 using CellTrace.Presentation;
-using Xunit;
+using NUnit.Framework;
 
 namespace CellTrace.Tests.Presentation;
 
 public sealed class AppServicesTests
 {
-    [Fact]
+    [Test]
     public void RecentWorkbooksKeepNewestFirstWithoutDuplicatesUpToCapacity()
     {
         var directory = Directory.CreateTempSubdirectory("CellTrace-recent-");
         try
         {
             var recent = new RecentWorkbooks(Path.Combine(directory.FullName, "recent.json"));
-            Assert.Empty(recent.Load());
+            Assert.That(recent.Load(), Is.Empty);
             for (var i = 0; i < RecentWorkbooks.Capacity + 2; i++)
                 recent.Add($@"C:\data\{i}.xlsx");
             recent.Add(@"C:\DATA\3.XLSX"); // same file, different case
             var list = recent.Load();
-            Assert.Equal(RecentWorkbooks.Capacity, list.Count);
-            Assert.Equal(@"C:\DATA\3.XLSX", list[0]);
-            Assert.Single(list, p => p.Equals(@"C:\data\3.xlsx", StringComparison.OrdinalIgnoreCase));
-            Assert.DoesNotContain(@"C:\data\0.xlsx", list);
+            Assert.That(list.Count, Is.EqualTo(RecentWorkbooks.Capacity));
+            Assert.That(list[0], Is.EqualTo(@"C:\DATA\3.XLSX"));
+            Enumerable.Single(list, p => p.Equals(@"C:\data\3.xlsx", StringComparison.OrdinalIgnoreCase));
+            Assert.That(list, Does.Not.Contain(@"C:\data\0.xlsx"));
 
             File.WriteAllText(Path.Combine(directory.FullName, "recent.json"), """["relative.xlsx", "C:\\ok.xlsx", "" ]""");
-            Assert.Equal([@"C:\ok.xlsx"], recent.Load());
+            Assert.That(recent.Load(), Is.EqualTo(new[] { @"C:\ok.xlsx" }));
             File.WriteAllText(Path.Combine(directory.FullName, "recent.json"), "{ damaged");
-            Assert.Empty(recent.Load());
+            Assert.That(recent.Load(), Is.Empty);
         }
         finally
         {
@@ -34,12 +35,29 @@ public sealed class AppServicesTests
         }
     }
 
-    [Fact]
-    public async Task SecondLaunchHandsItsPathToTheFirst()
+    [Test]
+    public void OnlyOneInstanceOwnsTheScopeUntilAllHandlesClose()
     {
         var scope = "test-" + Guid.NewGuid();
+        using (var first = SingleInstance.Start(scope))
+        using (var second = SingleInstance.Start(scope))
+        {
+            Assert.That(first.IsPrimary, Is.True);
+            Assert.That(second.IsPrimary, Is.False);
+            Assert.Throws<InvalidOperationException>(() => second.Listen(_ => { }));
+        }
+
+        using var replacement = SingleInstance.Start(scope);
+        Assert.That(replacement.IsPrimary, Is.True);
+    }
+
+    [Test]
+    public async Task SecondLaunchHandsItsPathToTheFirst()
+    {
+        await RequireSameUserPipeAsync();
+        var scope = "test-" + Guid.NewGuid();
         using var first = SingleInstance.Start(scope);
-        Assert.True(first.IsPrimary);
+        Assert.That(first.IsPrimary, Is.True);
         var received = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         first.Listen(path => received.TrySetResult(path));
 
@@ -48,11 +66,42 @@ public sealed class AppServicesTests
             using var second = SingleInstance.Start(scope);
             return (second.IsPrimary, second.TrySendToPrimary(@"C:\data\売上.xlsx"));
         });
-        Assert.Equal((false, true), sent);
-        Assert.Equal(@"C:\data\売上.xlsx", await received.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.That(sent, Is.EqualTo((false, true)));
+        Assert.That(await received.Task.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(@"C:\data\売上.xlsx"));
     }
 
-    [Fact]
+    // Probe a separate pipe: a failure in CellTrace's own handshake must still fail the test.
+    private static async Task RequireSameUserPipeAsync()
+    {
+        var name = "CellTrace-pipe-probe-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            await using var server = new NamedPipeServerStream(name, PipeDirection.In, 1,
+                PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var accepted = server.WaitForConnectionAsync(timeout.Token);
+            try
+            {
+                using var client = new NamedPipeClientStream(".", name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+                client.Connect(TimeSpan.FromSeconds(5));
+                await accepted;
+            }
+            finally
+            {
+                await timeout.CancelAsync();
+                try { await accepted; }
+                catch (OperationCanceledException) when (timeout.IsCancellationRequested) { }
+            }
+        }
+        catch (UnauthorizedAccessException ex) when (ex.HResult == unchecked((int)0x80070005)
+            && Environment.GetEnvironmentVariable("CELLTRACE_REQUIRE_PIPE_TEST") != "1")
+        {
+            Assert.Ignore("Windows denied access to a separate same-user named pipe (E_ACCESSDENIED). " +
+                "Run outside the restricted environment; CI requires the real handoff test.");
+        }
+    }
+
+    [Test]
     public async Task LaunchWithoutAListeningWindowRunsOnItsOwn()
     {
         var scope = "test-" + Guid.NewGuid();
@@ -61,10 +110,10 @@ public sealed class AppServicesTests
             using var only = SingleInstance.Start(scope);
             return (only.IsPrimary, only.TrySendToPrimary("x", TimeSpan.FromMilliseconds(200)));
         });
-        Assert.Equal((true, false), result);
+        Assert.That(result, Is.EqualTo((true, false)));
     }
 
-    [Fact]
+    [Test]
     public void FileWatcherReportsSavesAndIgnoresOtherFiles()
     {
         var directory = Directory.CreateTempSubdirectory("CellTrace-watch-");
@@ -76,12 +125,12 @@ public sealed class AppServicesTests
             using (WorkbookFileWatcher.Watch(path, changed.Set))
             {
                 File.WriteAllText(Path.Combine(directory.FullName, "other.xlsx"), "b");
-                Assert.False(changed.Wait(300));
+                Assert.That(changed.Wait(300), Is.False);
                 // Excel saves through a temporary file renamed over the original.
                 var temp = Path.Combine(directory.FullName, "ABC123");
                 File.WriteAllText(temp, "c");
                 File.Move(temp, path, overwrite: true);
-                Assert.True(changed.Wait(5000));
+                Assert.That(changed.Wait(5000), Is.True);
             }
 
             // A folder that cannot be watched gives a harmless handle.

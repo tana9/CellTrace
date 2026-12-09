@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using CellTrace.Infrastructure.Excel;
-using Xunit;
+using NUnit.Framework;
 
 namespace CellTrace.Tests.Infrastructure;
 
@@ -11,7 +11,7 @@ namespace CellTrace.Tests.Infrastructure;
 /// </summary>
 public sealed class SalesSampleTests
 {
-    [Fact]
+    [Test]
     public void BundledSampleMatchesItsGenerator()
     {
         var generated = Path.Combine(Path.GetTempPath(), $"CellTrace-sample-{Guid.NewGuid():N}.xlsx");
@@ -23,7 +23,7 @@ public sealed class SalesSampleTests
                 File.Copy(generated, source, overwrite: true);
 
             // Compare what the viewer reads, not the bytes: the package embeds timestamps.
-            Assert.Equal(Contents(generated), Contents(source));
+            Assert.That(Contents(source), Is.EqualTo(Contents(generated)));
         }
         finally
         {

@@ -29,12 +29,18 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check TypeScript formatting
         run: npm run check:format
+      - name: Check the generated TypeScript workbook contract
+        run: dotnet run --project tools/CellTrace.TypeGen -- CellTrace/Presentation/WebSource/generated --check
       - name: Check generated JavaScript
         run: npm run check:web
       - name: Check C# formatting
         run: dotnet format CellTrace.slnx --verify-no-changes
       - name: Build and run C# tests
-        run: dotnet test CellTrace.slnx --configuration Debug
+        env:
+          CELLTRACE_REQUIRE_PIPE_TEST: '1'
+        run: dotnet test --solution CellTrace.slnx --configuration Debug --filter "TestCategory!=UI"
+      - name: Type-check C# wire fixtures
+        run: npm run check:contract
       # The bundled sample reader test writes the snapshot used by the viewer smoke test.
       - name: Smoke-test the viewer
         run: node CellTrace.Tests/viewer-smoke.cjs

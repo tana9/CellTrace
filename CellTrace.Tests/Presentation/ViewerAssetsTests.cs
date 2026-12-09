@@ -1,30 +1,28 @@
 using CellTrace.Presentation.WebView;
-using Xunit;
+using NUnit.Framework;
 
 namespace CellTrace.Tests.Presentation;
 
 public sealed class ViewerAssetsTests
 {
-    [Theory]
-    [InlineData("Viewer.html", "text/html; charset=utf-8")]
-    [InlineData("viewer.css", "text/css; charset=utf-8")]
-    [InlineData("viewer.js", "text/javascript; charset=utf-8")]
+    [TestCase("Viewer.html", "text/html; charset=utf-8")]
+    [TestCase("viewer.css", "text/css; charset=utf-8")]
+    [TestCase("viewer.js", "text/javascript; charset=utf-8")]
     public void ServesKnownViewerFiles(string name, string contentType)
     {
-        Assert.True(ViewerAssets.TryResolve(ViewerAssets.Origin + name, out var resource, out var type));
-        Assert.Equal("CellTrace.Viewer." + name, resource);
-        Assert.Equal(contentType, type);
-        Assert.NotNull(typeof(ViewerAssets).Assembly.GetManifestResourceStream(resource));
+        Assert.That(ViewerAssets.TryResolve(ViewerAssets.Origin + name, out var resource, out var type), Is.True);
+        Assert.That(resource, Is.EqualTo("CellTrace.Viewer." + name));
+        Assert.That(type, Is.EqualTo(contentType));
+        Assert.That(typeof(ViewerAssets).Assembly.GetManifestResourceStream(resource), Is.Not.Null);
     }
 
-    [Theory]
-    [InlineData("https://celltrace.invalid/report-bootstrap.js")] // report-only script
-    [InlineData("https://celltrace.invalid/Other.html")]
-    [InlineData("https://celltrace.invalid/sub/viewer.js")]
-    [InlineData("https://celltrace.invalid/..%2Fviewer.js")]
-    [InlineData("https://celltrace.invalid/viewer.js?x=1")]
-    [InlineData("https://celltrace.invalid/image.png")]
-    [InlineData("https://example.com/viewer.js")]
+    [TestCase("https://celltrace.invalid/report-bootstrap.js")] // report-only script
+    [TestCase("https://celltrace.invalid/Other.html")]
+    [TestCase("https://celltrace.invalid/sub/viewer.js")]
+    [TestCase("https://celltrace.invalid/..%2Fviewer.js")]
+    [TestCase("https://celltrace.invalid/viewer.js?x=1")]
+    [TestCase("https://celltrace.invalid/image.png")]
+    [TestCase("https://example.com/viewer.js")]
     public void RefusesAnythingElse(string uri) =>
-        Assert.False(ViewerAssets.TryResolve(uri, out _, out _));
+        Assert.That(ViewerAssets.TryResolve(uri, out _, out _), Is.False);
 }

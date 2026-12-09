@@ -1,6 +1,6 @@
 using CellTrace.Domain.Workbooks;
 using Mono.Cecil;
-using Xunit;
+using NUnit.Framework;
 
 namespace CellTrace.Tests.Architecture;
 
@@ -9,7 +9,7 @@ public sealed class LayerDependencyTests
     private static readonly string[] Layers = ["Domain", "Application", "Infrastructure", "Presentation"];
     private static readonly string[] OutsideLayers = ["ClosedXML", "DocumentFormat.OpenXml", "System.Windows", "Microsoft.Web.WebView2", "CommunityToolkit", "Microsoft.Win32"];
 
-    [Fact]
+    [Test]
     public void CompiledDependenciesRespectLayerDirection()
     {
         using var assembly = AssemblyDefinition.ReadAssembly(typeof(WorkbookSnapshot).Assembly.Location);
@@ -18,7 +18,7 @@ public sealed class LayerDependencyTests
             .ToArray();
         foreach (var layer in Layers)
         {
-            Assert.Contains(types, type => LayerOf(TypeNamespace(type)) == layer);
+            Assert.That(types.Any(type => LayerOf(TypeNamespace(type)) == layer), Is.True);
         }
 
         var violations = types.SelectMany(type =>
@@ -29,7 +29,7 @@ public sealed class LayerDependencyTests
             .OrderBy(item => item)
             .ToArray();
 
-        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
+        Assert.That(violations.Length == 0, Is.True, string.Join(Environment.NewLine, violations));
     }
 
     private static bool Forbidden(string source, string targetNamespace)

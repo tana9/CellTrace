@@ -4,14 +4,14 @@ using CellTrace.Domain.Workbooks;
 using CellTrace.Infrastructure.Excel;
 using ClosedXML.Excel;
 using DocumentFormat.OpenXml.Packaging;
-using Xunit;
+using NUnit.Framework;
 using Threads = DocumentFormat.OpenXml.Office2019.Excel.ThreadedComments;
 
 namespace CellTrace.Tests.Infrastructure;
 
 public sealed class WorkbookAnnotationsTests
 {
-    [Fact]
+    [Test]
     public void ReadsNotesAndThreadsIncludingCommentOnlyCells()
     {
         var path = Path.Combine(Path.GetTempPath(), $"CellTrace-annotations-{Guid.NewGuid():N}.xlsx");
@@ -48,16 +48,19 @@ public sealed class WorkbookAnnotationsTests
             var before = SHA256.HashData(File.ReadAllBytes(path));
             var snapshot = new ClosedXmlWorkbookReader().Read(path);
             var a1 = snapshot.Sheets[0].Cells.Single(c => c.Address == "A1");
-            var note = Assert.Single(a1.Annotations!);
-            Assert.Equal((AnnotationKind.Note, "Legacy user", "Plain note\nSecond line"), (note.Kind, note.Author, note.Text.Replace("\r\n", "\n")));
+            var note = Enumerable.Single(a1.Annotations!);
+            Assert.That((note.Kind, note.Author, note.Text.Replace("\r\n", "\n")), Is.EqualTo((AnnotationKind.Note, "Legacy user", "Plain note\nSecond line")));
             var blank = snapshot.Sheets[0].Cells.Single(c => c.Address == "C4");
-            Assert.Equal(CellValueState.Blank, blank.ValueState);
-            Assert.Equal("Blank cell", Assert.Single(blank.Annotations!).Text);
+            Assert.That(blank.ValueState, Is.EqualTo(CellValueState.Blank));
+            Assert.That(Enumerable.Single(blank.Annotations!).Text, Is.EqualTo("Blank cell"));
             var thread = snapshot.Sheets[1].Cells.Single(c => c.Address == "B3");
-            Assert.Collection(thread.Annotations!,
-                comment => Assert.Equal((AnnotationKind.Comment, "Review user", "Review <b>text</b>", false), (comment.Kind, comment.Author, comment.Text, comment.IsReply)),
-                comment => Assert.Equal((AnnotationKind.Comment, "Review user", "A reply", true), (comment.Kind, comment.Author, comment.Text, comment.IsReply)));
-            Assert.Equal(before, SHA256.HashData(File.ReadAllBytes(path)));
+            Assert.That(thread.Annotations!.Select(comment => (comment.Kind, comment.Author, comment.Text, comment.IsReply)),
+                Is.EqualTo(new[]
+                {
+                    (AnnotationKind.Comment, "Review user", "Review <b>text</b>", false),
+                    (AnnotationKind.Comment, "Review user", "A reply", true)
+                }));
+            Assert.That(SHA256.HashData(File.ReadAllBytes(path)), Is.EqualTo(before));
         }
         finally
         {

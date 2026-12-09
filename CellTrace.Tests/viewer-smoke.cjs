@@ -4,7 +4,7 @@ const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,do
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));}};
-for (const asset of ['references.js', 'sheet-interactions.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-review.js', 'formula-results.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'viewer-navigation.js', 'viewer-grid.js', 'viewer-references.js', 'sheet-list.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+for (const asset of ['references.js', 'sheet-interactions.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-review.js', 'formula-results.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'viewer-navigation.js', 'viewer-grid.js', 'viewer-references.js', 'sheet-list.js', 'formula-list.js', 'search-navigation.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(elements.links.children[0].children[0].children[0].textContent,/SalesAmounts → 売上明細!E4:E6/);
 elements.links.children[0].children[0].children[0].click();a.equal(elements.selected.textContent,'売上明細!E4');a.equal(elements.links.children.length,2);for(const cell of ['C4','D4','E5','E6'])a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!'+cell+':')).className,/\bref\b/);a.ok(elements.grid.all().some(n=>n.colSpan===5));elements.back.click();a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');
@@ -681,9 +681,177 @@ a.equal(run("excelReference('2024年','A1')"),"'2024年'!A1");
 setTimeout(()=>{
  a.match(elements.status.textContent,/値をコピーしました：（空）/);
  console.log('PASS: copy address, value and formula of the selected cell');
+
+{
+ const source={sheet:'Inputs',addr:'B2',r1:2,r2:2,c1:2,c2:2};
+ const formulas=Array.from({length:205},(_,i)=>({
+  address:'E'+(i+2),formula:i===1?'=SUM(Inputs!B2)':'=Inputs!B2',
+  value:'15',valueType:'Number',valueState:i===2?'missingCache':'cached',
+  analysis:{refs:[source],warnings:[]}
+ }));
+ ctx.listBook={fileName:'Inventory.xlsx',sheets:[
+  {name:'Inputs',mergedRanges:[],cells:[{address:'B2',value:'15',valueState:'input',valueType:'Number'}]},
+  {name:'Orders',mergedRanges:[],cells:[...formulas,{address:'F22',formula:'=3+4',value:'7',valueState:'cached'}],
+   reviewFindings:[{address:'E3',kind:'formulaMismatch',expectedFormula:'=Inputs!B2',above:'E2',below:'E4'}]}
+ ]};
+ run('loadWorkbook(listBook,0,{includeReview:true})');
+ const e=key=>elements['formula-list-'+key];
+ a.equal(e('panel').hidden,true);
+ elements['workbook-view-formulas'].click();
+ a.equal(elements['sheet-view'].hidden,true);
+ a.equal(e('sheet').children.at(0).textContent,'全シート（206件）');
+ a.equal(e('sheet').children.find(x=>x.value==='Orders').textContent,'Orders（206件）');
+ e('sheet').value='Orders';e('sheet').change();
+ a.equal(e('column').children.find(x=>x.value==='5').textContent,'E列（205件・E2:E206）');
+ e('column').value='5';e('column').change();
+ a.equal(e('rows').children.length,100);
+ e('next').click();a.equal(e('count').textContent,'101〜200件 / 205件');
+ e('next').click();a.equal(e('rows').children.length,5);
+ a.equal(e('count').textContent,'201〜205件 / 205件');
+ e('search').value='ＳＵＭ(';e('search').input();
+ a.equal(e('rows').children.length,1);
+ a.equal(elements.selected.textContent,'Orders!E3');
+ a.equal(run('here().sheet+":"+here().addr'),'Inputs:B2','preview must not move the actual sheet');
+ a.match(elements['review-detail'].children[0].textContent,/要確認/);
+ a.match(elements.links.children[0].children[0].children[0].textContent,/Inputs!B2/);
+ e('scroll').scrollTop=35;
+ e('open-cell').click();
+ a.equal(e('panel').hidden,true);
+ a.equal(run('here().sheet+":"+here().addr'),'Orders:E3');
+ elements['workbook-view-formulas'].click();
+ a.equal(e('search').value,'ＳＵＭ(');
+ a.equal(e('scroll').scrollTop,35);
+ e('search').value='';e('search').input();
+ e('warnings').checked=true;e('warnings').change();
+ a.equal(e('rows').children.length,2,'missing result and existing pattern finding');
+ const rowButton=e('rows').children[0].children[1].children[0];
+ rowButton.keydown({key:'ArrowDown',preventDefault(){}});
+ a.equal(elements.selected.textContent,'Orders!E4');
+ a.equal(run('here().addr'),'E3');
+ e('rows').children[1].children[1].children[0].keydown({key:'Enter',preventDefault(){}});
+ a.equal(run('here().addr'),'E4');
+ run("loadWorkbook({fileName:'No formulas',sheets:[listBook.sheets[0]]})");
+ elements['workbook-view-formulas'].click();
+ a.equal(e('empty').hidden,false);
+ a.equal(e('empty').textContent,'このブックに数式はありません。');
+ a.equal(elements['inspector-body'].hidden,true);
+ a.equal(e('search').value,'','a replacement workbook resets filters');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: workbook and column counts, bounded formula list, review/search, keyboard, preserved filters and explicit sheet jump');
+
+{
+ const cells=Array.from({length:101},(_,i)=>({address:'B'+(i+1),formula:'=SUM(A'+(i+1)+')',value:'1',valueType:'Number',valueState:'cached'}));
+ ctx.matchesBook={fileName:'Matches',sheets:[
+  {name:'Start',mergedRanges:[],cells},
+  {name:'Next sheet',mergedRanges:[],cells:[{...cells[0],address:'D4'}]}
+ ]};
+ const click=(id)=>elements[id].click();
+ const f3=(shiftKey=false)=>{
+  let prevented=false;
+  documentEvents.keydown({key:'F3',shiftKey,preventDefault(){prevented=true}});
+  return prevented;
+ };
+ const result=elements['formula-match-position'];
+ run('loadWorkbook(matchesBook)');
+ a.equal(f3(),false,'do not intercept F3 without a formula search');
+ click('workbook-view-formulas');
+ a.equal(elements['formula-match-nav'].hidden,true);
+ elements['formula-list-search'].value='SUM(';
+ elements['formula-list-search'].input();
+ a.equal(result.textContent,'1 / 102件');
+ a.equal(elements['formula-match-prev'].disabled,true);
+ a.equal(f3(true),true);
+ a.equal(result.textContent,'1 / 102件','first result does not wrap');
+ click('formula-match-next');
+ a.equal(result.textContent,'2 / 102件');
+ a.equal(elements.selected.textContent,'Start!B2');
+ a.equal(run('here().addr'),'B1','list navigation does not move the sheet cursor');
+
+ run('chooseFormulaListRow(99)');
+ a.equal(f3(),true);
+ a.equal(result.textContent,'101 / 102件');
+ a.equal(elements.selected.textContent,'Start!B101');
+ a.equal(elements['formula-list-rows'].children.length,2,'cross the 100-item page boundary');
+ click('formula-list-open-cell');
+ a.equal(elements['formula-list-panel'].hidden,true);
+ a.equal(f3(),true);
+ a.equal(run('here().sheet+"!"+here().addr'),'Next sheet!D4','resume on the sheet and cross sheets');
+ a.equal(result.textContent,'102 / 102件');
+ a.equal(elements['formula-match-next'].disabled,true);
+ a.equal(f3(),true);
+ a.equal(result.textContent,'102 / 102件','last result does not wrap');
+ a.equal(f3(true),true);
+ a.equal(run('here().sheet+"!"+here().addr'),'Start!B101');
+ click('workbook-view-formulas');
+ a.equal(elements['formula-list-search'].value,'SUM(');
+ a.equal(elements.selected.textContent,'Start!B101','list restores the result reached from the sheet');
+ elements['formula-list-search'].value='nothing here';
+ elements['formula-list-search'].input();
+ a.equal(result.textContent,'0件');
+ a.equal(elements['formula-match-prev'].disabled,true);
+ a.equal(elements['formula-match-next'].disabled,true);
+ run('loadWorkbook(workbook)');
+ a.equal(elements['formula-match-nav'].hidden,true);
+ a.equal(f3(),false,'new workbook clears the search session');
+}
+console.log('PASS: single match stepping, F3 and Shift+F3, page/sheet boundaries, resuming from sheet and no wrap');
+{
+ const markup=fs.readFileSync('CellTrace/Presentation/WebUi/Viewer.html','utf8');
+ a.match(markup,/<details id="formula-preview-help" class="inline-help"><summary>表示ルール<\/summary>/,'formula explanation is opt-in');
+ a.match(markup,/<footer[^>]+>読み取り専用 · 再計算なし<\/footer>/);
+ const checks=elements['formula-results-open'];
+ checks.click();
+ a.equal(elements['formula-results-panel'].hidden,false,'single click opens check results');
+ a.equal(checks.attrs['aria-expanded'],'true');
+ a.equal(elements['formula-result-help'].hidden,true,'overview does not show explanatory notes');
+ elements['formula-result-unresolved'].click();
+ a.equal(elements['formula-result-help'].hidden,false,'category help is available on demand');
+ checks.click();
+ a.equal(elements['formula-results-panel'].hidden,true,'same control closes check results');
+ a.equal(checks.attrs['aria-expanded'],'false');
+ a.equal(checks.focused,true);
+ a.doesNotMatch(elements.status.textContent,/矢印|ドラッグ/,'sheet status does not repeat instructions');
+}
+console.log('PASS: compact sheet status, one-click check results and on-demand explanations');
+{
+ const html=fs.readFileSync('CellTrace/Presentation/WebUi/Viewer.html','utf8');
+ const css=fs.readFileSync('CellTrace/Presentation/WebUi/viewer.css','utf8');
+ for (const [id,glyph] of [['formula-match-prev','match-prev'],['formula-match-next','match-next'],['back','history-back'],['forward','history-forward'],['formula-results-close','panel-close']]) {
+  const tag=html.match(new RegExp('<button(?=[^>]*id="'+id+'")[^>]*></button>'))?.[0];
+  a.ok(tag,'icon-only control exists: '+id);
+  a.ok(tag.includes('aria-label=') && tag.includes('title='),'icon has readable label and tooltip: '+id);
+  a.ok(css.includes('.icon-button.'+glyph+'{--icon:url('),'icon has a mask: '+id);
+ }
+ const checks=elements['formula-results-open'];
+ checks.click();elements['formula-results-close'].click();
+ a.equal(elements['formula-results-panel'].hidden,true);
+ a.equal(checks.focused,true,'close icon returns focus to its opener');
+}
+console.log('PASS: named search and history icons and reachable close action');
+{
+ const css=fs.readFileSync('CellTrace/Presentation/WebUi/viewer.css','utf8');
+ a.match(css,/\.celltrace-report :is\(#sheet-scroll,#formula-list-scroll[^)]*\)\{max-height:none\}/);
+ ctx.scrollFixture={
+  area:{scrollTop:0,scrollLeft:0,clientHeight:80,clientWidth:100,getBoundingClientRect:()=>({left:0,top:0})},
+  grid:{tHead:{offsetHeight:28}},
+  button:{getBoundingClientRect:()=>({top:850,bottom:875,left:110,right:190,width:80,height:25})}
+ };
+ run('document.scrollingElement = {scrollTop:0}; loadWorkbook(workbook,0,{includeReview:false})');
+ ctx.scrollFixture.area.scrollTop=0;
+ run('keepCellVisible(scrollFixture.area,scrollFixture.grid,scrollFixture.button)');
+ a.equal(ctx.scrollFixture.area.scrollTop,0,'export must not scroll a nested vertical container');
+ a.ok(ctx.scrollFixture.area.scrollLeft>0,'horizontal scrolling still reveals a wide cell');
+ a.ok(run('document.scrollingElement.scrollTop')>0,'document scroll reveals the target below the viewport');
+ run('document.scrollingElement = null; loadWorkbook(workbook)');
+ run('keepCellVisible(scrollFixture.area,scrollFixture.grid,scrollFixture.button)');
+ a.ok(ctx.scrollFixture.area.scrollTop>0,'native viewer retains its internal scroll behavior');
+ delete ctx.scrollFixture;
+}
+console.log('PASS: exported sheet uses page vertical scrolling while the desktop viewer retains its own scroller');
 },0);
 
-// Many matches are listed a page at a time; only the first 2,000 are kept, all are counted.
+// Many matches are listed a page at a time; the list is capped at 2,000, but F3 can reach all results.
 run(`loadWorkbook({fileName:'list.xlsx',sheets:[{name:'list',mergedRanges:[],cells:Array.from({length:2100},(_,i)=>({address:'A'+(i+1),value:'item '+i,valueType:'Text',valueState:'input'}))}]})`);
 elements.address.value='item';elements.jump.submit({preventDefault(){}});
 const resultRows=()=>elements['search-results'].children;
@@ -696,10 +864,68 @@ more.children[0].click();
 a.equal(resultRows().length,161);
 a.equal(resultRows()[80].children[0].children[0].textContent,'list!A81');
 for(let i=0;i<30&&resultRows().at(-1).className==='search-more';i++)resultRows().at(-1).children[0].click();
-a.equal(resultRows().length,2000,'the button goes away once every kept result is shown');
-elements['close-search'].click();
+a.equal(resultRows().length,2000,'the button goes away once the list reaches its display limit');
+resultRows()[1999].children[0].click();
+a.equal(elements.selected.textContent,'list!A2000');
+documentEvents.keydown({key:'F3',preventDefault(){}});
+a.equal(elements.selected.textContent,'list!A2001');
+a.match(elements['formula-match-position'].textContent,/2,001 \/ 2,100/);
+elements['cell-match-clear'].click();
+a.ok(elements['formula-match-nav'].hidden);
 run('loadWorkbook(workbook)');
-console.log('PASS: search results beyond the first page are shown on request');
+console.log('PASS: the sheet search list is paged and F3 reaches matches beyond its display limit');
+
+{
+ run(`loadWorkbook({fileName:'Scan.xlsx',sheets:[
+  {name:'One',mergedRanges:[],cells:[{address:'A1',value:'other'},{address:'B2',value:'needle'}]},
+  {name:'Two',mergedRanges:[],cells:[{address:'C3',value:'needle'},{address:'D4',value:'needle'}]}]})`);
+ const f3=shiftKey=>{
+  let handled=false;
+  documentEvents.keydown({key:'F3',shiftKey,preventDefault(){handled=true}});
+  return handled;
+ };
+ elements.address.value='needle';elements.jump.submit({preventDefault(){}});
+ a.equal(elements['match-label'].textContent,'セル検索');
+ a.match(elements['formula-match-position'].textContent,/– \/ 3/);
+ a.ok(elements['formula-match-prev'].disabled);
+ a.ok(f3(false));
+ a.equal(elements.selected.textContent,'One!B2');
+ a.ok(elements['cell-search'].hidden,'the list collapses without losing the active query');
+ a.ok(f3(false));
+ a.equal(elements.selected.textContent,'Two!C3');
+ elements['formula-match-next'].click();
+ a.equal(elements.selected.textContent,'Two!D4');
+ a.ok(elements['formula-match-next'].disabled);
+ a.ok(f3(false));
+ a.equal(elements.selected.textContent,'Two!D4','no wrap at the end');
+ a.ok(f3(true));
+ a.equal(elements.selected.textContent,'Two!C3');
+ elements['cell-match-clear'].click();
+ a.equal(f3(false),false);
+ elements.address.value='needle';elements.jump.submit({preventDefault(){}});
+ resultRows()[1].children[0].click();
+ a.ok(f3(true),'continue from the row clicked in the list');
+ a.equal(elements.selected.textContent,'Two!C3','the current sheet is searched first');
+ elements['workbook-view-formulas'].click();
+ a.equal(run('activeCellSearch'),null,'switching to the formula list leaves a separate search context');
+ run('loadWorkbook(workbook)');
+ a.equal(f3(false),false);
+}
+console.log('PASS: sheet search steps forward and backward across sheets and can be reset');
+
+// Japanese search uses Unicode case folding after NFKC; preserve width and non-ASCII behavior.
+for(const input of ['ＡＢＣ','ｶﾀｶﾅ','İSTANBUL','ΟΣ','Straẞe','ﬁLE','単価 １００'])
+ a.equal(run('foldSearchText('+JSON.stringify(input)+')'),input.normalize('NFKC').toLocaleLowerCase('ja-JP'));
+run(`loadWorkbook({fileName:'Fold.xlsx',sheets:[{name:'Fold',mergedRanges:[],cells:[
+ {address:'A1',value:'Ｃａｆé ｶﾀｶﾅ',valueType:'Text'},
+ {address:'A2',value:'11240',formattedValue:'11,240',valueType:'Number'},
+ {address:'A3',formula:'=SUM(A2)',value:'0',valueType:'Number'}]}]})`);
+a.deepEqual(searchAddresses('cAFÉ カタカナ'),['Fold!A1']);
+a.deepEqual(searchAddresses('１１２４０'),['Fold!A2']);
+a.deepEqual(searchAddresses('ｓｕｍ'),['Fold!A3']);
+elements['cell-match-clear'].click();
+run('loadWorkbook(workbook)');
+console.log('PASS: optimized search preserves Unicode normalization, formatted values and formula matching');
 
 // Formula preview: text and TRUE/FALSE are shown only where the analyzer marked them (compare, join, IF).
 {
@@ -868,3 +1094,66 @@ console.log('PASS: names and table columns link to their ranges; INDIRECT target
  a.equal(field.focused,false,'plain G is typing, not a shortcut');
 }
 console.log('PASS: Ctrl+G and Ctrl+F focus the address and search box');
+
+// The shared history dropdown jumps multiple steps without discarding the skipped stops.
+{
+ const toggle=elements['history-toggle'],panel=elements['history-panel'];
+ const items=()=>panel.children.map(group=>group.children.map(child=>child.textContent));
+ run(`
+  loadWorkbook({fileName:'History.xlsx',sheets:[
+   {name:'Summary',mergedRanges:[],cells:[{address:'F27',formula:'=1',value:'1'}]},
+   {name:'Detail',mergedRanges:[],cells:[]},
+   {name:'Config',mergedRanges:[],cells:[]}]});
+ `);
+ a.ok(toggle.disabled);
+ run(`
+  nav.mode='trace';
+  go(state('Detail','C12'));
+  nav.mode='src';
+  go(state('Config','B3'));
+ `);
+ toggle.click();
+ a.equal(toggle.attrs['aria-expanded'],'true');
+ a.deepEqual(items(),[['戻る先','Detail!C12','Summary!F27']]);
+ a.ok(panel.children[0].children[1].focused);
+ panel.children[0].children[2].click();
+ a.equal(panel.hidden,true);
+ a.equal(run('here().addr'),'F27');
+ a.equal(run('nav.mode'),'trace','restores the selected snapshot');
+ a.equal(elements.back.disabled,true);
+ toggle.click();
+ a.deepEqual(items(),[['進む先','Detail!C12','Config!B3']]);
+ panel.children[0].children[2].click();
+ a.equal(run('here().addr'),'B3');
+ elements.back.click();
+ a.equal(run('here().addr'),'C12');
+ toggle.click();
+ a.deepEqual(items(),[['戻る先','Summary!F27'],['進む先','Config!B3']]);
+ let prevented=false;
+ documentEvents.keydown({key:'Escape',preventDefault(){prevented=true}});
+ a.ok(panel.hidden&&toggle.focused&&prevented);
+ toggle.click();
+ run("go(state('Detail','C13'),{record:false})");
+ a.ok(panel.hidden&&elements.forward.disabled);
+ toggle.click();
+ a.deepEqual(items(),[['戻る先','Summary!F27']]);
+ run(`loadWorkbook({fileName:'Next.xlsx',sheets:[{name:'New',mergedRanges:[],cells:[]}]})`);
+ a.ok(panel.hidden&&toggle.disabled,'history does not survive a workbook change');
+}
+console.log('PASS: history menu groups both directions, jumps without losing intermediate entries, restores state, and resets');
+
+// Jump cues are separate from ordinary selection, and do not linger on the old cell.
+{
+ const marked=()=>elements.grid.all().filter(n=>n.classList.contains('jump-target')).map(n=>n.title.split(':')[0]);
+ run(`loadWorkbook({fileName:'Jump.xlsx',sheets:[
+  {name:'Summary',mergedRanges:[],cells:[{address:'A1',formula:'=1',value:'1'}]},
+  {name:'Detail',mergedRanges:['C12:D13'],cells:[]}]})`);
+ a.deepEqual(marked(),[]);
+ run("go(state('Detail','D13'),{focusGrid:true})");
+ a.deepEqual(marked(),['Detail!C12'],'the merge anchor receives the cue');
+ run("go(state('Detail','D14'),{focusGrid:true,record:false})");
+ a.deepEqual(marked(),[],'ordinary grid navigation does not trigger or keep the cue');
+ elements.back.click();
+ a.deepEqual(marked(),['Summary!A1'],'history also identifies the landing cell');
+}
+console.log('PASS: cell jumps highlight only their destination, including merged cells and history');

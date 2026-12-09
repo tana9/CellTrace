@@ -7,13 +7,13 @@ using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Infrastructure.Excel;
 using ClosedXML.Excel;
-using Xunit;
+using NUnit.Framework;
 
 namespace CellTrace.Tests.Infrastructure;
 
 public sealed class WorkbookReaderTests
 {
-    [Fact]
+    [Test]
     public void PreservesCachedValuesAndLeavesWorkbookUnchanged()
     {
         var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
@@ -67,17 +67,17 @@ public sealed class WorkbookReaderTests
             Check(outCell.Formula == "=入力!D8*入力!E8" && outCell.Value == "30000000" && outCell.ValueState == CellValueState.Cached, "formula and cache");
             Check(data.Cells.Single(c => c.Address == "C6") is { Value: "0", ValueState: CellValueState.Cached }, "cached zero");
             Check(data.Cells.Single(c => c.Address == "C7") is { Value: null, ValueState: CellValueState.MissingCache }, "missing cache");
-            Assert.Equal("3000000000.0%", outCell.FormattedValue);
-            Assert.Null(data.Cells.Single(c => c.Address == "C7").FormattedValue);
+            Assert.That(outCell.FormattedValue, Is.EqualTo("3000000000.0%"));
+            Assert.That(data.Cells.Single(c => c.Address == "C7").FormattedValue, Is.Null);
             var input = result.Sheets.Single(s => s.Name == "入力");
             Check(input.Cells.Single(c => c.Address == "D8") is { Value: "120", ValueState: CellValueState.Input }, "input");
             Check(input.MergedRanges.Single().Contains("A1:B1"), "merge");
             Check(result.Names.Any(n => n.Name == "Target" && n.SheetScope == null), "workbook scope");
             Check(result.Names.Any(n => n.Name == "Target" && n.SheetScope == "入力"), "sheet scope");
-            var table = Assert.Single(result.Sheets.Single(s => s.Name == "テーブル").Tables!);
-            Assert.Equal("FixtureDetails", table.Name);
-            Assert.Equal(["C4:C5", "D4:D5"], table.Columns.Select(c => c.Address));
-            Assert.Equal(["数量", "金額"], table.Columns.Select(c => c.Name));
+            var table = Enumerable.Single(result.Sheets.Single(s => s.Name == "テーブル").Tables!);
+            Assert.That(table.Name, Is.EqualTo("FixtureDetails"));
+            Assert.That(table.Columns.Select(c => c.Address), Is.EqualTo(new[] { "C4:C5", "D4:D5" }));
+            Assert.That(table.Columns.Select(c => c.Name), Is.EqualTo(new[] { "数量", "金額" }));
             Check(before.SequenceEqual(SHA256.HashData(File.ReadAllBytes(filename))), "source unchanged");
             Console.WriteLine("PASS: formulas, saved cache, zero, missing cache, input, merged range, names, source unchanged.");
         }
@@ -87,46 +87,46 @@ public sealed class WorkbookReaderTests
         }
     }
 
-    [Fact]
+    [Test]
     public void BundledSampleHasExpectedTotalsAndNamedRange()
     {
         var workbook = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"));
-        Assert.Equal(4, workbook.Sheets.Length);
-        Assert.Equal(["作業用"], workbook.Sheets.Where(sheet => sheet.IsHidden).Select(sheet => sheet.Name));
-        Assert.Contains(workbook.Names, n => n.Name == "SalesAmounts" && n.SheetScope is null);
+        Assert.That(workbook.Sheets.Length, Is.EqualTo(4));
+        Assert.That(workbook.Sheets.Where(sheet => sheet.IsHidden).Select(sheet => sheet.Name), Is.EqualTo(new[] { "作業用" }));
+        Assert.That(workbook.Names.Any(n => n.Name == "SalesAmounts" && n.SheetScope is null), Is.True);
         var summary = workbook.Sheets[0];
-        Assert.Contains("INDIRECT", Assert.Single(summary.Cells.Single(c => c.Address == "B16").Analysis!.UnresolvedReferences!));
-        Assert.Null(summary.Cells.Single(c => c.Address == "B17").Analysis!.UnresolvedReferences);
+        Assert.That(Enumerable.Single(summary.Cells.Single(c => c.Address == "B16").Analysis!.UnresolvedReferences!), Does.Contain("INDIRECT"));
+        Assert.That(summary.Cells.Single(c => c.Address == "B17").Analysis!.UnresolvedReferences, Is.Null);
         var sampleError = summary.Cells.Single(c => c.Address == "B15");
-        Assert.Equal((CellValueType.Error, CellValueState.Cached, "#DIV/0!"), (sampleError.ValueType, sampleError.ValueState, sampleError.Value));
+        Assert.That((sampleError.ValueType, sampleError.ValueState, sampleError.Value), Is.EqualTo((CellValueType.Error, CellValueState.Cached, "#DIV/0!")));
         var sampleMissing = workbook.Sheets.Single(s => s.Name == "設定").Cells.Single(c => c.Address == "B6");
-        Assert.Equal("=B3+1", sampleMissing.Formula);
-        Assert.Equal(CellValueState.MissingCache, sampleMissing.ValueState);
-        Assert.Null(sampleMissing.Value);
+        Assert.That(sampleMissing.Formula, Is.EqualTo("=B3+1"));
+        Assert.That(sampleMissing.ValueState, Is.EqualTo(CellValueState.MissingCache));
+        Assert.That(sampleMissing.Value, Is.Null);
         var structured = summary.Cells.Single(c => c.Address == "B10").Analysis!;
-        Assert.True(structured.HasStaticSumRanges);
-        Assert.Equal("E4:E7", Assert.Single(structured.Refs).Addr);
+        Assert.That(structured.HasStaticSumRanges, Is.True);
+        Assert.That(Enumerable.Single(structured.Refs).Addr, Is.EqualTo("E4:E7"));
         foreach (var (cell, expected) in new[] { ("B11", "E8"), ("B12", "E3"), ("B13", "E3:E8") })
-            Assert.Equal(expected, Assert.Single(summary.Cells.Single(c => c.Address == cell).Analysis!.Refs).Addr);
+            Assert.That(Enumerable.Single(summary.Cells.Single(c => c.Address == cell).Analysis!.Refs).Addr, Is.EqualTo(expected));
         var totalCell = workbook.Sheets[1].Cells.Single(c => c.Address == "E8");
-        Assert.Equal("E4:E7", Assert.Single(totalCell.Analysis!.Refs).Addr);
-        Assert.Equal("11240", summary.Cells.Single(c => c.Address == "B3").Value);
+        Assert.That(Enumerable.Single(totalCell.Analysis!.Refs).Addr, Is.EqualTo("E4:E7"));
+        Assert.That(summary.Cells.Single(c => c.Address == "B3").Value, Is.EqualTo("11240"));
         var rowFormula = workbook.Sheets[1].Cells.Single(c => c.Address == "E7");
-        Assert.Equal("600", rowFormula.Value);
-        Assert.Equal(["C7", "D7"], rowFormula.Analysis!.Refs.Select(r => r.Addr!).ToArray());
-        Assert.Equal("12364", summary.Cells.Single(c => c.Address == "B5").Value);
-        Assert.Equal("9600", summary.Cells.Single(c => c.Address == "B9").Value);
-        var table = Assert.Single(workbook.Sheets[1].Tables!);
-        Assert.Equal("SalesDetails", table.Name);
-        Assert.Equal(new TableColumnSnapshot("小計（円）", "E4:E7"), table.Columns[4]);
+        Assert.That(rowFormula.Value, Is.EqualTo("600"));
+        Assert.That(rowFormula.Analysis!.Refs.Select(r => r.Addr!).ToArray(), Is.EqualTo(new[] { "C7", "D7" }));
+        Assert.That(summary.Cells.Single(c => c.Address == "B5").Value, Is.EqualTo("12364"));
+        Assert.That(summary.Cells.Single(c => c.Address == "B9").Value, Is.EqualTo("9600"));
+        var table = Enumerable.Single(workbook.Sheets[1].Tables!);
+        Assert.That(table.Name, Is.EqualTo("SalesDetails"));
+        Assert.That(table.Columns[4], Is.EqualTo(new TableColumnSnapshot("小計（円）", "E4:E7")));
         var sum = summary.Cells.Single(c => c.Address == "B9").Analysis!;
-        Assert.True(sum.HasStaticSumRanges);
-        Assert.Equal(["E4:E5", "E7"], sum.Refs.Select(r => r.Addr));
+        Assert.That(sum.HasStaticSumRanges, Is.True);
+        Assert.That(sum.Refs.Select(r => r.Addr), Is.EqualTo(new[] { "E4:E5", "E7" }));
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "sales-snapshot.json"),
             JsonSerializer.Serialize(workbook, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
     }
 
-    [Fact]
+    [Test]
     public void ReadsWorkbookKeptOpenForWritingByAnotherProgram()
     {
         var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
@@ -138,7 +138,7 @@ public sealed class WorkbookReaderTests
 
             var workbook = new ClosedXmlWorkbookReader().Read(filename);
 
-            Assert.Equal(4, workbook.Sheets.Length);
+            Assert.That(workbook.Sheets.Length, Is.EqualTo(4));
         }
         finally
         {
@@ -146,7 +146,7 @@ public sealed class WorkbookReaderTests
         }
     }
 
-    [Fact]
+    [Test]
     public void ReadsMacroEnabledWorkbookWithoutTouchingItsMacros()
     {
         var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsm");
@@ -164,10 +164,10 @@ public sealed class WorkbookReaderTests
 
             var workbook = new ClosedXmlWorkbookReader().Read(filename);
 
-            Assert.Equal(Path.GetFileName(filename), workbook.FileName);
-            Assert.Equal(4, workbook.Sheets.Length);
-            Assert.Contains(workbook.Sheets[0].Cells, c => c.Formula is not null);
-            Assert.Equal(before, SHA256.HashData(File.ReadAllBytes(filename)));
+            Assert.That(workbook.FileName, Is.EqualTo(Path.GetFileName(filename)));
+            Assert.That(workbook.Sheets.Length, Is.EqualTo(4));
+            Assert.That(workbook.Sheets[0].Cells.Any(c => c.Formula is not null), Is.True);
+            Assert.That(SHA256.HashData(File.ReadAllBytes(filename)), Is.EqualTo(before));
         }
         finally
         {
@@ -175,7 +175,7 @@ public sealed class WorkbookReaderTests
         }
     }
 
-    [Fact]
+    [Test]
     public void RejectsWorkbookOverCellLimitWhileReading()
     {
         using var content = new MemoryStream();
@@ -190,7 +190,7 @@ public sealed class WorkbookReaderTests
             new ClosedXmlWorkbookReader().Read(() => new MemoryStream(bytes), "large.xlsx"));
     }
 
-    [Fact]
+    [Test]
     public void RejectsOversizedFileBeforeOrWhileCopyingIt()
     {
         var reader = new ClosedXmlWorkbookReader();
@@ -201,7 +201,7 @@ public sealed class WorkbookReaderTests
             reader.Read(() => new ZeroStream(WorkbookLimits.MaximumFileBytes + 1, seekable: false), "large.xlsx"));
     }
 
-    [Fact]
+    [Test]
     public void ExplainsPasswordProtectedAndBrokenFilesInJapanese()
     {
         var reader = new ClosedXmlWorkbookReader();
@@ -209,19 +209,19 @@ public sealed class WorkbookReaderTests
         byte[] compound = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0];
         var encrypted = Assert.Throws<WorkbookNotSupportedException>(() =>
             reader.Read(() => new MemoryStream(compound), "protected.xlsx"));
-        Assert.Contains("パスワード", encrypted.Message);
+        Assert.That(encrypted!.Message, Does.Contain("パスワード"));
 
         var broken = Assert.Throws<WorkbookNotSupportedException>(() =>
             reader.Read(() => new MemoryStream("not a workbook"u8.ToArray()), "broken.xlsx"));
-        Assert.Contains("壊れている", broken.Message);
+        Assert.That(broken!.Message, Does.Contain("壊れている"));
     }
 
-    [Fact]
+    [Test]
     public void StopsReadingWhenCancelled()
     {
         using var cancel = new CancellationTokenSource();
         cancel.Cancel();
-        Assert.ThrowsAny<OperationCanceledException>(() => new ClosedXmlWorkbookReader().Read(
+        Assert.Catch<OperationCanceledException>(() => new ClosedXmlWorkbookReader().Read(
             Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"), cancel.Token));
     }
 
@@ -236,7 +236,7 @@ public sealed class WorkbookReaderTests
 
         public override int Read(byte[] buffer, int offset, int count)
         {
-            Assert.False(seekable, "A seekable oversized stream must be refused before reading.");
+            Assert.That(seekable, Is.False, "A seekable oversized stream must be refused before reading.");
             var read = (int)Math.Min(count, length - position);
             Array.Clear(buffer, offset, read);
             position += read;
@@ -249,5 +249,5 @@ public sealed class WorkbookReaderTests
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
-    private static void Check(bool result, string label) => Assert.True(result, label);
+    private static void Check(bool result, string label) => Assert.That(result, Is.True, label);
 }

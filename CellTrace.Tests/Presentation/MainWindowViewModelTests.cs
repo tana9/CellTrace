@@ -2,7 +2,7 @@ using System.IO;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Presentation;
-using Xunit;
+using NUnit.Framework;
 
 namespace CellTrace.Tests.Presentation;
 
@@ -14,123 +14,122 @@ public sealed class MainWindowViewModelTests : IDisposable
 
     public void Dispose() => data.Delete(recursive: true);
 
-    [Fact]
+    [Test]
     public void LoadProgressReportsOnlyKnownProgress()
     {
         WorkbookLoadProgress parsing = new("大きいブック.xlsx");
-        Assert.True(parsing.IsIndeterminate);
-        Assert.Equal("Excelを解析中…", parsing.Title);
-        Assert.Equal("大きいブック.xlsx", parsing.FileName);
+        Assert.That(parsing.IsIndeterminate, Is.True);
+        Assert.That(parsing.Title, Is.EqualTo("Excelを解析中…"));
+        Assert.That(parsing.FileName, Is.EqualTo("大きいブック.xlsx"));
 
         WorkbookLoadProgress showing = new("大きいブック.xlsx", 4_000, 10_000);
-        Assert.False(showing.IsIndeterminate);
-        Assert.Equal(40d, showing.Percent);
-        Assert.Equal("画面を準備中…", showing.Title);
-        Assert.Contains("セル", showing.Detail);
+        Assert.That(showing.IsIndeterminate, Is.False);
+        Assert.That(showing.Percent, Is.EqualTo(40d));
+        Assert.That(showing.Title, Is.EqualTo("画面を準備中…"));
+        Assert.That(showing.Detail, Does.Contain("セル"));
 
         WorkbookLoadProgress empty = new("空.xlsx", 0, 0);
-        Assert.True(empty.IsIndeterminate);
-        Assert.Equal(0d, empty.Percent);
-        Assert.DoesNotContain("0 / 0", empty.Detail);
+        Assert.That(empty.IsIndeterminate, Is.True);
+        Assert.That(empty.Percent, Is.EqualTo(0d));
+        Assert.That(empty.Detail, Does.Not.Contain("0 / 0"));
     }
 
-    [Fact]
+    [Test]
     public void LoadErrorIdentifiesAttemptedAndStillDisplayedWorkbooks()
     {
         WorkbookLoadError error = new("新しい.xlsx", "ファイルが見つかりません。", "前の.xlsx");
-        Assert.Contains("新しい.xlsx", error.Title);
-        Assert.Contains("前の.xlsx", error.CurrentView);
-        Assert.Contains("ファイルが見つかりません。", error.Status);
-        Assert.Contains("まだブックは開いていません", new WorkbookLoadError("新しい.xlsx", "破損", null).CurrentView);
+        Assert.That(error.Title, Does.Contain("新しい.xlsx"));
+        Assert.That(error.CurrentView, Does.Contain("前の.xlsx"));
+        Assert.That(error.Status, Does.Contain("ファイルが見つかりません。"));
+        Assert.That(new WorkbookLoadError("新しい.xlsx", "破損", null).CurrentView, Does.Contain("まだブックは開いていません"));
     }
 
-    [Fact]
+    [Test]
     public void LoadErrorExplainsCommonFailuresWithoutLibraryJargon()
     {
-        Assert.Equal("対応形式は .xlsx のみです。",
-            WorkbookLoadError.Describe(new WorkbookNotSupportedException("対応形式は .xlsx のみです。")));
-        Assert.Contains("見つかりません", WorkbookLoadError.Describe(new FileNotFoundException("Could not find file")));
-        Assert.Contains("権限", WorkbookLoadError.Describe(new UnauthorizedAccessException("Access denied")));
-        Assert.Contains("壊れている", WorkbookLoadError.Describe(new InvalidDataException("End of Central Directory")));
+        Assert.That(WorkbookLoadError.Describe(new WorkbookNotSupportedException("対応形式は .xlsx のみです。")), Is.EqualTo("対応形式は .xlsx のみです。"));
+        Assert.That(WorkbookLoadError.Describe(new FileNotFoundException("Could not find file")), Does.Contain("見つかりません"));
+        Assert.That(WorkbookLoadError.Describe(new UnauthorizedAccessException("Access denied")), Does.Contain("権限"));
+        Assert.That(WorkbookLoadError.Describe(new InvalidDataException("End of Central Directory")), Does.Contain("壊れている"));
         // Unknown failures keep the original text as a detail for troubleshooting.
         var unknown = WorkbookLoadError.Describe(new InvalidOperationException("boom"));
-        Assert.Contains("予期しない", unknown);
-        Assert.Contains("boom", unknown);
-        Assert.True(WorkbookLoadError.IsUnexpected(new InvalidOperationException()));
-        Assert.True(WorkbookLoadError.IsUnexpected(new IOException()));
-        Assert.False(WorkbookLoadError.IsUnexpected(new FileNotFoundException()));
-        Assert.False(WorkbookLoadError.IsUnexpected(WorkbookNotSupportedException.Corrupt()));
+        Assert.That(unknown, Does.Contain("予期しない"));
+        Assert.That(unknown, Does.Contain("boom"));
+        Assert.That(WorkbookLoadError.IsUnexpected(new InvalidOperationException()), Is.True);
+        Assert.That(WorkbookLoadError.IsUnexpected(new IOException()), Is.True);
+        Assert.That(WorkbookLoadError.IsUnexpected(new FileNotFoundException()), Is.False);
+        Assert.That(WorkbookLoadError.IsUnexpected(WorkbookNotSupportedException.Corrupt()), Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task WorkbookActionsFollowReadinessAndBusyState()
     {
         var view = new FakeView();
         var state = CreateState();
-        Assert.False(state.CanOpenWorkbook);
-        Assert.Equal("ここに Excel ブックをドロップ", state.DropCueText);
-        Assert.StartsWith("CellTrace ", state.WindowTitle);
+        Assert.That(state.CanOpenWorkbook, Is.False);
+        Assert.That(state.DropCueText, Is.EqualTo("ここに Excel ブックをドロップ"));
+        Assert.That(state.WindowTitle, Does.StartWith("CellTrace "));
 
         await state.AttachViewAsync(view);
-        Assert.True(state.CanOpenWorkbook);
-        Assert.False(state.CanExportReport);
-        Assert.False(state.CanReload);
+        Assert.That(state.CanOpenWorkbook, Is.True);
+        Assert.That(state.CanExportReport, Is.False);
+        Assert.That(state.CanReload, Is.False);
 
         view.Block = true;
         var opening = state.OpenAsync(Workbook("売上.xlsx"));
-        Assert.True(state.IsBusy);
-        Assert.True(state.IsLoadingWorkbook);
-        Assert.False(state.CanOpenWorkbook);
-        Assert.True(state.CancelLoadingCommand.CanExecute(null));
+        Assert.That(state.IsBusy, Is.True);
+        Assert.That(state.IsLoadingWorkbook, Is.True);
+        Assert.That(state.CanOpenWorkbook, Is.False);
+        Assert.That(state.CancelLoadingCommand.CanExecute(null), Is.True);
         view.Release();
         await opening;
 
-        Assert.False(state.IsLoadingWorkbook);
-        Assert.False(state.CancelLoadingCommand.CanExecute(null));
-        Assert.True(state.CanExportReport);
-        Assert.True(state.CanReload);
-        Assert.Equal("売上.xlsx", state.WorkbookName);
-        Assert.Equal("売上.xlsx - CellTrace " + AppInfo.Version, state.WindowTitle);
-        Assert.Contains("切り替え", state.DropCueText);
+        Assert.That(state.IsLoadingWorkbook, Is.False);
+        Assert.That(state.CancelLoadingCommand.CanExecute(null), Is.False);
+        Assert.That(state.CanExportReport, Is.True);
+        Assert.That(state.CanReload, Is.True);
+        Assert.That(state.WorkbookName, Is.EqualTo("売上.xlsx"));
+        Assert.That(state.WindowTitle, Is.EqualTo("売上.xlsx - CellTrace " + AppInfo.Version));
+        Assert.That(state.DropCueText, Does.Contain("切り替え"));
     }
 
-    [Fact]
+    [Test]
     public async Task OpenBeforeTheViewIsReadyWaitsAndOpensTheLatestRequest()
     {
         var view = new FakeView();
         var state = CreateState();
         await state.OpenAsync(Workbook("古い.xlsx"));
         await state.OpenAsync(Workbook("起動時.xlsx"));
-        Assert.Null(state.Workbook);
+        Assert.That(state.Workbook, Is.Null);
 
         await state.AttachViewAsync(view);
-        Assert.Equal("起動時.xlsx", Assert.Single(view.Shown).FileName);
-        Assert.Equal("読み取り専用", state.Status);
-        Assert.False(state.HasLoadError);
+        Assert.That(Enumerable.Single(view.Shown).FileName, Is.EqualTo("起動時.xlsx"));
+        Assert.That(state.Status, Is.EqualTo("読み取り専用"));
+        Assert.That(state.HasLoadError, Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task OpenWhileLoadingSwitchesToTheNewerWorkbook()
     {
         var view = new FakeView { Block = true };
         var state = CreateState();
         await state.AttachViewAsync(view);
         var first = state.OpenAsync(Workbook("一つ目.xlsx"));
-        Assert.True(state.IsLoadingWorkbook);
+        Assert.That(state.IsLoadingWorkbook, Is.True);
         view.Block = false; // the first load stays blocked until it is cancelled
 
         await state.OpenAsync(Workbook("二つ目.xlsx"));
         await state.OpenAsync(Workbook("三つ目.xlsx")); // the latest request wins
         await first;
 
-        Assert.Equal("三つ目.xlsx", state.Workbook?.FileName);
-        Assert.Equal(["三つ目.xlsx"], view.Shown.Select(w => w.FileName));
-        Assert.False(state.HasLoadError);
-        Assert.False(state.IsBusy);
-        Assert.Equal("読み取り専用", state.Status);
+        Assert.That(state.Workbook?.FileName, Is.EqualTo("三つ目.xlsx"));
+        Assert.That(view.Shown.Select(w => w.FileName), Is.EqualTo(new[] { "三つ目.xlsx" }));
+        Assert.That(state.HasLoadError, Is.False);
+        Assert.That(state.IsBusy, Is.False);
+        Assert.That(state.Status, Is.EqualTo("読み取り専用"));
     }
 
-    [Fact]
+    [Test]
     public async Task FailedLoadKeepsPreviousWorkbookExplainsTheCauseAndLogsOnlyTheUnexpected()
     {
         var reader = new FakeReader();
@@ -141,25 +140,25 @@ public sealed class MainWindowViewModelTests : IDisposable
 
         reader.Failure = new FileNotFoundException("Could not find file");
         await state.OpenAsync(Workbook("ない.xlsx"));
-        Assert.Equal("前.xlsx", state.Workbook?.FileName);
-        Assert.True(state.HasLoadError);
-        Assert.Contains("ない.xlsx", state.LoadError!.Title);
-        Assert.Contains("見つかりません", state.Status);
-        Assert.False(state.LoadError.IsLogged);
-        Assert.False(File.Exists(log.Path));
+        Assert.That(state.Workbook?.FileName, Is.EqualTo("前.xlsx"));
+        Assert.That(state.HasLoadError, Is.True);
+        Assert.That(state.LoadError!.Title, Does.Contain("ない.xlsx"));
+        Assert.That(state.Status, Does.Contain("見つかりません"));
+        Assert.That(state.LoadError.IsLogged, Is.False);
+        Assert.That(File.Exists(log.Path), Is.False);
 
         state.DismissLoadErrorCommand.Execute(null);
-        Assert.False(state.HasLoadError);
-        Assert.Equal("読み取り専用", state.Status);
+        Assert.That(state.HasLoadError, Is.False);
+        Assert.That(state.Status, Is.EqualTo("読み取り専用"));
 
         reader.Failure = new InvalidOperationException("parser bug");
         await state.OpenAsync(Workbook("変.xlsx"));
-        Assert.Contains("parser bug", File.ReadAllText(log.Path));
+        Assert.That(File.ReadAllText(log.Path), Does.Contain("parser bug"));
         // The banner offers the log only when something was written to it.
-        Assert.True(state.LoadError!.IsLogged);
+        Assert.That(state.LoadError!.IsLogged, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task CancelReturnsToPreviousWorkbookWithoutAnError()
     {
         var view = new FakeView();
@@ -169,17 +168,17 @@ public sealed class MainWindowViewModelTests : IDisposable
 
         view.Block = true;
         var opening = state.OpenAsync(Workbook("大きい.xlsx"));
-        Assert.True(state.IsLoadingWorkbook);
+        Assert.That(state.IsLoadingWorkbook, Is.True);
         state.CancelLoadingCommand.Execute(null);
         await opening;
 
-        Assert.Equal("前.xlsx", state.Workbook?.FileName);
-        Assert.False(state.HasLoadError);
-        Assert.Contains("中止", state.Status);
-        Assert.False(state.IsBusy);
+        Assert.That(state.Workbook?.FileName, Is.EqualTo("前.xlsx"));
+        Assert.That(state.HasLoadError, Is.False);
+        Assert.That(state.Status, Does.Contain("中止"));
+        Assert.That(state.IsBusy, Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task RecentWorkbooksListOpenedFilesAndDropMissingOnes()
     {
         var reader = new FakeReader();
@@ -192,19 +191,19 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.OpenAsync(first);
         await state.OpenAsync(second);
         await state.OpenSampleAsync();
-        Assert.Equal([second, first], state.RecentWorkbooks);
-        Assert.Equal([second, first], recent.Load());
+        Assert.That(state.RecentWorkbooks, Is.EqualTo(new[] { second, first }));
+        Assert.That(recent.Load(), Is.EqualTo(new[] { second, first }));
 
         reader.Failure = new FileNotFoundException();
         await state.OpenAsync(first);
-        Assert.Equal([second], state.RecentWorkbooks);
+        Assert.That(state.RecentWorkbooks, Is.EqualTo(new[] { second }));
 
         state.ClearRecentWorkbooks();
-        Assert.Empty(state.RecentWorkbooks);
-        Assert.Empty(recent.Load());
+        Assert.That(state.RecentWorkbooks, Is.Empty);
+        Assert.That(recent.Load(), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task ChangedFileOffersReloadThatReadsTheSameFileAgain()
     {
         var reader = new FakeReader();
@@ -213,31 +212,31 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.AttachViewAsync(view);
         var path = Workbook("売上.xlsx");
         await state.OpenAsync(path);
-        Assert.Equal(path, Assert.Single(watched).Path);
-        Assert.False(state.IsWorkbookOutdated);
+        Assert.That(Enumerable.Single(watched).Path, Is.EqualTo(path));
+        Assert.That(state.IsWorkbookOutdated, Is.False);
 
         watched[0].Changed();
-        Assert.True(state.IsWorkbookOutdated);
-        Assert.True(state.ReloadCommand.CanExecute(null));
+        Assert.That(state.IsWorkbookOutdated, Is.True);
+        Assert.That(state.ReloadCommand.CanExecute(null), Is.True);
         await state.ReloadCommand.ExecuteAsync(null);
 
-        Assert.Equal(2, view.Shown.Count);
-        Assert.Equal([path, path], reader.Paths);
+        Assert.That(view.Shown.Count, Is.EqualTo(2));
+        Assert.That(reader.Paths, Is.EqualTo(new[] { path, path }));
         // Reading the same file again keeps the user's place; a different file starts at its first sheet.
-        Assert.Equal([false, true], view.KeptPosition);
-        Assert.False(state.IsWorkbookOutdated);
-        Assert.Equal(1, watchersDisposed); // the first watcher was replaced
+        Assert.That(view.KeptPosition, Is.EqualTo(new[] { false, true }));
+        Assert.That(state.IsWorkbookOutdated, Is.False);
+        Assert.That(watchersDisposed, Is.EqualTo(1)); // the first watcher was replaced
 
         // The bundled sample has no file to watch or reload.
         await state.OpenSampleAsync();
-        Assert.False(view.KeptPosition[^1]);
-        Assert.Equal(2, watchersDisposed);
-        Assert.False(state.CanReload);
+        Assert.That(view.KeptPosition[^1], Is.False);
+        Assert.That(watchersDisposed, Is.EqualTo(2));
+        Assert.That(state.CanReload, Is.False);
         state.NotifyWorkbookFileChanged();
-        Assert.False(state.IsWorkbookOutdated);
+        Assert.That(state.IsWorkbookOutdated, Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task SaveDuringInitialLoadMarksTheResultOutdated()
     {
         var view = new FakeView { Block = true };
@@ -246,17 +245,17 @@ public sealed class MainWindowViewModelTests : IDisposable
         var path = Workbook("売上.xlsx");
 
         var opening = state.OpenAsync(path);
-        var candidate = Assert.Single(watched);
-        Assert.Equal(path, candidate.Path);
+        var candidate = Enumerable.Single(watched);
+        Assert.That(candidate.Path, Is.EqualTo(path));
         candidate.Changed();
-        Assert.False(state.IsWorkbookOutdated);
+        Assert.That(state.IsWorkbookOutdated, Is.False);
 
         view.Release();
         await opening;
-        Assert.True(state.IsWorkbookOutdated);
+        Assert.That(state.IsWorkbookOutdated, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task CancelKeepsThePreviousWatcherAndIgnoresTheCancelledWatchersCallbacks()
     {
         var view = new FakeView();
@@ -271,14 +270,14 @@ public sealed class MainWindowViewModelTests : IDisposable
         await opening;
 
         abandoned.Changed();
-        Assert.False(state.IsWorkbookOutdated);
-        Assert.Equal(1, watchersDisposed);
+        Assert.That(state.IsWorkbookOutdated, Is.False);
+        Assert.That(watchersDisposed, Is.EqualTo(1));
 
         watched[0].Changed();
-        Assert.True(state.IsWorkbookOutdated);
+        Assert.That(state.IsWorkbookOutdated, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task ReloadTracksSavesDuringTheReadAndIgnoresCallbacksFromReplacedWatchers()
     {
         var view = new FakeView();
@@ -291,34 +290,34 @@ public sealed class MainWindowViewModelTests : IDisposable
         watched[1].Changed();
         view.Release();
         await reloading;
-        Assert.True(state.IsWorkbookOutdated);
+        Assert.That(state.IsWorkbookOutdated, Is.True);
 
         await state.OpenAsync(Workbook("後.xlsx"));
-        Assert.False(state.IsWorkbookOutdated);
+        Assert.That(state.IsWorkbookOutdated, Is.False);
         watched[0].Changed();
         watched[1].Changed();
-        Assert.False(state.IsWorkbookOutdated);
+        Assert.That(state.IsWorkbookOutdated, Is.False);
         watched[2].Changed();
-        Assert.True(state.IsWorkbookOutdated);
+        Assert.That(state.IsWorkbookOutdated, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task SheetSwitchingGoesThroughTheViewAndReportsFailure()
     {
         var view = new FakeView();
         var state = CreateState();
         await state.AttachViewAsync(view);
-        Assert.False(await state.SwitchSheetAsync(1)); // nothing open yet
+        Assert.That(await state.SwitchSheetAsync(1), Is.False); // nothing open yet
         await state.OpenAsync(Workbook("売上.xlsx"));
 
-        Assert.True(await state.SwitchSheetAsync(-1));
-        Assert.Equal([-1], view.Steps);
+        Assert.That(await state.SwitchSheetAsync(-1), Is.True);
+        Assert.That(view.Steps, Is.EqualTo(new[] { -1 }));
         view.SwitchFailure = new InvalidOperationException();
-        Assert.False(await state.SwitchSheetAsync(1));
-        Assert.Equal("シートを切り替えられませんでした。", state.Status);
+        Assert.That(await state.SwitchSheetAsync(1), Is.False);
+        Assert.That(state.Status, Is.EqualTo("シートを切り替えられませんでした。"));
     }
 
-    [Fact]
+    [Test]
     public async Task ExportReportsSuccessAndFailureInStatus()
     {
         var writer = new FakeWriter();
@@ -327,29 +326,29 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.OpenAsync(Workbook("売上.xlsx"));
 
         await state.ExportAsync(@"C:\out\売上-CellTrace.html", new WorkbookReportOptions());
-        Assert.Equal(@"C:\out\売上-CellTrace.html", writer.Path);
-        Assert.Equal("HTMLを保存しました: 売上-CellTrace.html", state.Status);
+        Assert.That(writer.Path, Is.EqualTo(@"C:\out\売上-CellTrace.html"));
+        Assert.That(state.Status, Is.EqualTo("HTMLを保存しました: 売上-CellTrace.html"));
 
         writer.Failure = new InvalidOperationException("disk gone");
         await state.ExportAsync(@"C:\out\again.html", new WorkbookReportOptions());
-        Assert.Equal("HTMLを保存できませんでした: disk gone", state.Status);
-        Assert.False(state.IsBusy);
+        Assert.That(state.Status, Is.EqualTo("HTMLを保存できませんでした: disk gone"));
+        Assert.That(state.IsBusy, Is.False);
     }
 
-    [Fact]
+    [Test]
     public void ErrorLogAppendsEntriesAndKeepsOnePreviousFile()
     {
         var log = new ErrorLog(Path.Combine(data.FullName, "logs", "celltrace.log"));
         log.Write("テスト", new InvalidOperationException("first"));
         var text = File.ReadAllText(log.Path);
-        Assert.Contains("テスト", text);
-        Assert.Contains("first", text);
-        Assert.Contains(AppInfo.FullVersion, text);
+        Assert.That(text, Does.Contain("テスト"));
+        Assert.That(text, Does.Contain("first"));
+        Assert.That(text, Does.Contain(AppInfo.FullVersion));
 
         File.WriteAllText(log.Path, new string('x', (int)ErrorLog.MaximumBytes + 1));
         log.Write("テスト", new InvalidOperationException("second"));
-        Assert.Contains("second", File.ReadAllText(log.Path));
-        Assert.DoesNotContain("second", File.ReadAllText(log.Path + ".old"));
+        Assert.That(File.ReadAllText(log.Path), Does.Contain("second"));
+        Assert.That(File.ReadAllText(log.Path + ".old"), Does.Not.Contain("second"));
     }
 
     private string Workbook(string name) => Path.Combine(data.FullName, name);

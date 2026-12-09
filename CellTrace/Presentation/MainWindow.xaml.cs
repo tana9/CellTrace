@@ -195,8 +195,7 @@ public partial class MainWindow : Window
             DefaultExt = ".html",
             AddExtension = true,
             OverwritePrompt = true,
-            FileName = Path.GetFileNameWithoutExtension(workbook.FileName) +
-                (reportOptions.Format == WorkbookReportFormat.Interactive ? "-CellTrace-Viewer.html" : "-CellTrace.html")
+            FileName = Path.GetFileNameWithoutExtension(workbook.FileName) + "-CellTrace-Viewer.html"
         };
         if (dialog.ShowDialog(this) == true)
             await state.ExportAsync(dialog.FileName, reportOptions);

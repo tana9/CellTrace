@@ -1,9 +1,5 @@
 'use strict';
 
-interface WorkbookTransferHeader {
-  readonly workbook: WorkbookDto;
-  readonly cellCounts: readonly number[];
-}
 interface WorkbookTransferState {
   readonly revision: number;
   readonly header: WorkbookTransferHeader;

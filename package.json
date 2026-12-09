@@ -4,6 +4,7 @@
   "scripts": {
     "build:web": "node scripts/build-web.cjs",
     "check:web": "node scripts/build-web.cjs --check",
+    "check:contract": "node scripts/build-web.cjs --check-contract",
     "format": "prettier --write \"CellTrace/Presentation/WebSource/**/*.ts\"",
     "check:format": "prettier --check \"CellTrace/Presentation/WebSource/**/*.ts\""
   },

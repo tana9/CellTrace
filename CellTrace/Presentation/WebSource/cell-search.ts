@@ -11,13 +11,11 @@ interface SearchResult {
   formulaCount: number;
 }
 
-// Results are listed a page at a time; at most cellSearchLimit are kept, while all matches are counted.
+// Bound the list in the DOM, but allow keyboard navigation through every match in the open workbook.
 const cellSearchPage = 80;
-const cellSearchLimit = 2000;
-const foldSearchText = (text: string) =>
-  String(text ?? '')
-    .normalize('NFKC')
-    .toLocaleLowerCase('ja-JP');
+const cellSearchListLimit = 2000;
+let activeCellSearch: { query: string; result: SearchResult; index: number } | null = null;
+const foldSearchText = (text: string) => text.normalize('NFKC').toLowerCase();
 
 function searchWorkbookCells(
   query: string,
@@ -31,36 +29,41 @@ function searchWorkbookCells(
   const first = order.findIndex(sheet => sheet.name === preferredSheet);
   if (first > 0) order.unshift(...order.splice(first, 1));
   const matches: SearchMatch[] = [];
-  let count = 0,
-    formulaCount = 0;
+  let formulaCount = 0;
   for (const sheet of order)
     for (const cell of sheet.cells) {
       const inValue = valueMatches(cell, needle, showValue);
       // Formulas match their text, so "VLOOKUP" or a sheet or defined name finds the cells that use it.
       const inFormula = !inValue && !!cell.formula && foldSearchText(cell.formula).includes(needle);
       if (!inValue && !inFormula) continue;
-      count++;
       if (inFormula) formulaCount++;
-      if (matches.length < cellSearchLimit)
-        matches.push({
-          sheet: sheet.name,
-          addr: cell.address,
-          text: inFormula ? cell.formula! : showValue(cell),
-          inFormula,
-        });
+      matches.push({
+        sheet: sheet.name,
+        addr: cell.address,
+        text: inFormula ? cell.formula! : showValue(cell),
+        inFormula,
+      });
     }
-  return { matches, count, formulaCount };
+  return { matches, count: matches.length, formulaCount };
 }
 
 function valueMatches(cell: CellDto, needle: string, showValue: (cell: CellDto) => string) {
   if (cell.value == null || cell.valueState === 'missingCache') return false;
-  if (foldSearchText(showValue(cell)).includes(needle)) return true;
+  const shown = showValue(cell);
+  if (foldSearchText(shown).includes(needle)) return true;
   // Numbers and dates also match their saved value ("11240" as well as the shown "11,240").
-  return cell.valueType !== 'Text' && foldSearchText(cell.value).includes(needle);
+  return cell.valueType !== 'Text' && cell.value !== shown && foldSearchText(cell.value).includes(needle);
 }
 
-function renderCellSearch(query: string, result: SearchResult, select: (match: SearchMatch) => void) {
-  const { matches, count, formulaCount } = result;
+function startCellSearch(query: string, result: SearchResult) {
+  activeCellSearch = { query, result, index: -1 };
+  renderCellSearch(query, result);
+  searchNavigation.render();
+}
+
+function renderCellSearch(query: string, result: SearchResult) {
+  const { count, formulaCount } = result;
+  const matches = result.matches.slice(0, cellSearchListLimit);
   const kept = count > matches.length ? '先頭' + matches.length.toLocaleString('ja-JP') + '件まで表示' : '';
   const inFormula = formulaCount ? 'うち数式 ' + formulaCount.toLocaleString('ja-JP') + '件' : '';
   const details = [inFormula, kept].filter(Boolean).join('、');
@@ -79,7 +82,10 @@ function renderCellSearch(query: string, result: SearchResult, select: (match: S
   });
   moreRow.append(moreButton);
   function showPage() {
-    rows.push(...matches.slice(rows.length, rows.length + cellSearchPage).map(match => searchResultRow(match, select)));
+    const start = rows.length;
+    rows.push(
+      ...matches.slice(start, start + cellSearchPage).map((match, offset) => searchResultRow(match, start + offset)),
+    );
     const rest = matches.length - rows.length;
     moreButton.textContent = `さらに表示（残り${rest.toLocaleString('ja-JP')}件）`;
     $('search-results').replaceChildren(...rows, ...(rest > 0 ? [moreRow] : []));
@@ -88,9 +94,9 @@ function renderCellSearch(query: string, result: SearchResult, select: (match: S
   $('cell-search').hidden = false;
 }
 
-function searchResultRow(match: SearchMatch, select: (match: SearchMatch) => void) {
+function searchResultRow(match: SearchMatch, index: number) {
   const row = el('li');
-  const selectButton = button('', () => select(match));
+  const selectButton = button('', () => selectCellSearchMatch(index));
   selectButton.className = 'search-result';
   const snippet = el('span', match.text);
   snippet.title = match.text;
@@ -106,7 +112,36 @@ function searchResultRow(match: SearchMatch, select: (match: SearchMatch) => voi
   return row;
 }
 
+function selectCellSearchMatch(index: number) {
+  const search = activeCellSearch;
+  const match = search?.result.matches[index];
+  if (!search || !match) return false;
+  search.index = index;
+  searchNavigation.render();
+  go(state(match.sheet, match.addr), { focusGrid: true });
+  return true;
+}
+
+function clearCellSearch() {
+  activeCellSearch = null;
+  closeCellSearch();
+  searchNavigation.render();
+}
+
+// Internal grid jumps hide the list, but keep its results and position available for F3.
 function closeCellSearch() {
   $('cell-search').hidden = true;
   $('search-results').replaceChildren();
+}
+
+function cellSearchNavigation(): SearchNavigationState | null {
+  const search = activeCellSearch;
+  if (!search) return null;
+  return {
+    kind: 'cell',
+    query: search.query,
+    index: search.index,
+    total: search.result.count,
+    move: step => selectCellSearchMatch(search.index + step),
+  };
 }

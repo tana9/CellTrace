@@ -8,9 +8,6 @@
  </Window.Resources>
  <StackPanel Margin="22">
   <TextBlock Text="HTMLレポートを保存" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
-  <Label Content="出力形式" Target="{Binding ElementName=FormatSelector}" Padding="0,0,0,5"/>
-  <ComboBox x:Name="FormatSelector" ItemsSource="{Binding FormatChoices}" DisplayMemberPath="Label"
-     SelectedValuePath="Value" SelectedValue="{Binding Format, Mode=TwoWay}" Padding="8,5" Margin="0,0,0,12"/>
   <Label Content="出力するシート" Target="{Binding ElementName=ScopeSelector}" Padding="0,0,0,5"/>
   <ComboBox x:Name="ScopeSelector" ItemsSource="{Binding ScopeChoices}" DisplayMemberPath="Label"
      SelectedValuePath="Value" SelectedValue="{Binding Scope, Mode=TwoWay}" Padding="8,5"/>

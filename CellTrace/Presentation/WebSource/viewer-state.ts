@@ -7,6 +7,7 @@ interface ViewerElements {
   grid: HTMLTableElement;
   back: HTMLButtonElement;
   forward: HTMLButtonElement;
+  'history-toggle': HTMLButtonElement;
   origin: HTMLButtonElement;
 }
 function $<K extends string>(id: K): ViewerElements[K] {
@@ -27,12 +28,8 @@ function button(s: string, f: () => void) {
 }
 
 type IndexedFormula = CellKey & FormulaAnalysisDto & { order: number };
-interface FormulaReviewResponse {
-  name: string;
-  findings: FormulaReviewDto[];
-}
 interface ViewerBridge {
-  postMessage(message: string): void;
+  postMessage(message: ViewerCommand): void;
 }
 
 // The workbook on screen. loadWorkbook replaces all of it at once.

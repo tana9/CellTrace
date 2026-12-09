@@ -112,7 +112,8 @@ function updateImpactCount(sheet: string, p: CellPosition) {
     setTimeout(() => {
       if (pendingImpactCount !== request) return;
       pendingImpactCount = null;
-      if (book.index !== request.index || nav.current?.sheet !== sheet || nav.current.addr !== p.addr) return;
+      const current = inspectedCell();
+      if (book.index !== request.index || current?.sheet !== sheet || current.addr !== p.addr) return;
       setTabCount('impact', '影響先', impactMatch(sheet, p).owners.length);
     }, 0),
   );
@@ -133,7 +134,7 @@ function renderReferences(sheet: string, p: CellPosition, a: FormulaAnalysisDto)
   if (trace) {
     $('trace-tree').replaceChildren(
       createReferenceTree(
-        here(),
+        state(sheet, p.addr),
         {
           lookup: cell,
           refs: (s, a) => book.index.get(id(s, a))?.refs,
@@ -151,15 +152,13 @@ function renderReferences(sheet: string, p: CellPosition, a: FormulaAnalysisDto)
       ),
     );
     setScroll($('trace-tree'), nav.traceView.scroll);
-    $('notice').textContent =
-      '数式の参照と、保存値から特定できた参照を表示します。未確定の参照や実際に使われた分岐は保証しません。';
+    $('notice').textContent = a.warnings.join(' ／ ');
     return;
   }
   $('trace-tree').replaceChildren();
   if (nav.mode === 'impact') {
     renderImpactPage(impactResults(sheet, p));
-    $('notice').textContent =
-      '直接の影響先のみ。保存値から特定できた参照を含みます。未確定の参照や実際に使われた分岐は保証しません。';
+    $('notice').textContent = '';
   } else {
     renderReferenceRows(a.refs, a.warnings.length ? '確定できた参照元なし' : '検出した参照元なし', sheet);
     $('notice').textContent = a.warnings.join(' ／ ');

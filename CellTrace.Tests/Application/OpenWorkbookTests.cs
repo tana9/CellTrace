@@ -1,55 +1,54 @@
 using System.IO;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
-using Xunit;
+using NUnit.Framework;
 
 namespace CellTrace.Tests.Application;
 
 public sealed class OpenWorkbookTests
 {
-    [Fact]
+    [Test]
     public async Task UnsupportedFileDoesNotReachReader()
     {
         var reader = new StubReader();
-        await Assert.ThrowsAsync<WorkbookNotSupportedException>(() =>
-            new OpenWorkbook(reader).ExecuteAsync("example.csv", TestContext.Current.CancellationToken));
-        Assert.False(reader.WasCalled);
+        await Assert.ThatAsync(() =>
+            new OpenWorkbook(reader).ExecuteAsync("example.csv", TestContext.CurrentContext.CancellationToken), Throws.TypeOf<WorkbookNotSupportedException>());
+        Assert.That(reader.WasCalled, Is.False);
     }
 
-    [Theory]
-    [InlineData("book.xlsx", true)]
-    [InlineData("BOOK.XLSM", true)]
-    [InlineData("old.xls", false)]
-    [InlineData("binary.xlsb", false)]
-    [InlineData("template.xltx", false)]
-    [InlineData("noextension", false)]
+    [TestCase("book.xlsx", true)]
+    [TestCase("BOOK.XLSM", true)]
+    [TestCase("old.xls", false)]
+    [TestCase("binary.xlsb", false)]
+    [TestCase("template.xltx", false)]
+    [TestCase("noextension", false)]
     public async Task AcceptsOnlyOpenXmlWorkbooks(string name, bool accepted)
     {
         var reader = new StubReader();
-        var open = new OpenWorkbook(reader).ExecuteAsync(name, TestContext.Current.CancellationToken);
+        var open = new OpenWorkbook(reader).ExecuteAsync(name, TestContext.CurrentContext.CancellationToken);
         var error = await Assert.ThrowsAsync<WorkbookNotSupportedException>(() => open);
         // An accepted name reaches the reader (and then fails only because the stub has no sheets).
-        Assert.Equal(accepted, reader.WasCalled);
+        Assert.That(reader.WasCalled, Is.EqualTo(accepted));
         if (!accepted)
-            Assert.Equal("対応形式は .xlsx / .xlsm です。", error.Message);
+            Assert.That(error!.Message, Is.EqualTo("対応形式は .xlsx / .xlsm です。"));
     }
 
-    [Fact]
+    [Test]
     public async Task RejectsWorkbookWithoutSheets()
     {
         var reader = new StubReader();
-        await Assert.ThrowsAsync<WorkbookNotSupportedException>(() =>
-            new OpenWorkbook(reader).ExecuteAsync("example.xlsx", TestContext.Current.CancellationToken));
-        Assert.True(reader.WasCalled);
+        await Assert.ThatAsync(() =>
+            new OpenWorkbook(reader).ExecuteAsync("example.xlsx", TestContext.CurrentContext.CancellationToken), Throws.TypeOf<WorkbookNotSupportedException>());
+        Assert.That(reader.WasCalled, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task PassesCancellationToReader()
     {
         using var cancel = new CancellationTokenSource();
         var reader = new StubReader { OnRead = token => { cancel.Cancel(); token.ThrowIfCancellationRequested(); } };
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new OpenWorkbook(reader).ExecuteAsync("example.xlsx", cancel.Token));
+        await Assert.ThatAsync(() =>
+            new OpenWorkbook(reader).ExecuteAsync("example.xlsx", cancel.Token), Throws.InstanceOf<OperationCanceledException>());
     }
 
     private sealed class StubReader : IWorkbookReader

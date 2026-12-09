@@ -1,11 +1,9 @@
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using System.Text.Unicode;
+using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 
 namespace CellTrace.Infrastructure.Reports;
@@ -13,19 +11,11 @@ namespace CellTrace.Infrastructure.Reports;
 internal static partial class InteractiveWorkbookReport
 {
     private const string DataId = "celltrace-report-data";
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        // Workbook text must never end the data element: this encoder still escapes < > & ' ".
-        // Only non-ASCII text is kept as is, so Japanese does not grow sixfold as \uXXXX.
-        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
-
     // PublicationOnly does not cache an exception, so one failed build cannot block every later export.
-    private static readonly Lazy<(string Head, string Tail)> Template =
+    private static readonly Lazy<(byte[] Head, byte[] Tail)> Template =
         new(BuildTemplate, LazyThreadSafetyMode.PublicationOnly);
 
-    public static void Render(TextWriter writer, WorkbookSnapshot workbook, bool includeReview)
+    public static void Render(Stream stream, WorkbookSnapshot workbook, bool includeReview)
     {
         var sheets = workbook.Sheets.Select(sheet => sheet with
         {
@@ -37,16 +27,17 @@ internal static partial class InteractiveWorkbookReport
         var snapshot = workbook with { FileName = Path.GetFileName(workbook.FileName), Sheets = sheets, Names = [] };
 
         var (head, tail) = Template.Value;
-        writer.Write(head);
-        writer.Write(JsonSerializer.Serialize(new { workbook = snapshot, includeReview }, JsonOptions));
-        writer.Write(tail);
+        stream.Write(head);
+        JsonSerializer.Serialize(stream, new InteractiveReportPayload(snapshot, includeReview), WorkbookWireJson.Options);
+        stream.Write(tail);
     }
 
-    private static (string Head, string Tail) BuildTemplate()
+    private static (byte[] Head, byte[] Tail) BuildTemplate()
     {
         var hashes = new List<string>();
         var styleHashes = new List<string>();
-        var body = AssetTags().Replace(ReadAsset("Viewer.html"), match =>
+        var shell = ReadAsset("Viewer.html").Replace("<html lang=\"ja\">", "<html lang=\"ja\" class=\"celltrace-report\">", StringComparison.Ordinal);
+        var body = AssetTags().Replace(shell, match =>
         {
             if (match.Groups["css"].Success)
                 return InlineAsset(match.Groups["css"].Value, "style", styleHashes);
@@ -65,8 +56,8 @@ internal static partial class InteractiveWorkbookReport
         if (closing < 0 || !body.Contains(csp, StringComparison.Ordinal))
             throw new IOException("操作できるHTMLのテンプレートが見つかりません。");
 
-        return (body[..closing] + $"<script type=\"application/json\" id=\"{DataId}\">",
-            "</script>" + bootstrap + body[closing..]);
+        return (Encoding.UTF8.GetBytes(body[..closing] + $"<script type=\"application/json\" id=\"{DataId}\">"),
+            Encoding.UTF8.GetBytes("</script>" + bootstrap + body[closing..]));
     }
 
     private static string InlineAsset(string name, string tag, List<string> hashes)

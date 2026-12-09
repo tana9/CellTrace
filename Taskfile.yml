@@ -1,6 +1,15 @@
 version: '3'
 
 tasks:
+  web:types:
+    desc: Generate the TypeScript workbook contract from C#
+    cmds:
+      - dotnet run --project tools/CellTrace.TypeGen -- CellTrace/Presentation/WebSource/generated
+
+  web:types:check:
+    desc: Check that the TypeScript workbook contract is up to date
+    cmds:
+      - dotnet run --project tools/CellTrace.TypeGen -- CellTrace/Presentation/WebSource/generated --check
   release:
     desc: Build the self-contained Windows x64 release as one executable
     # WPF's DirectWrite bridge needs disk extraction when published as a bundle.
@@ -27,4 +36,4 @@ tasks:
     env:
       CELLTRACE_UPDATE_SAMPLE: '1'
     cmds:
-      - dotnet test CellTrace.slnx -- --filter-class "*SalesSampleTests"
+      - dotnet test --solution CellTrace.slnx --filter "FullyQualifiedName~SalesSampleTests"

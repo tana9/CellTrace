@@ -114,8 +114,10 @@ function keepCellVisible(scroller: HTMLElement, grid: HTMLTableElement, button: 
   const bottom = area.top + scroller.clientHeight;
   if (target.left < left || target.width > right - left) scroller.scrollLeft += target.left - left;
   else if (target.right > right) scroller.scrollLeft += target.right - right;
-  if (target.top < top || target.height > bottom - top) scroller.scrollTop += target.top - top;
-  else if (target.bottom > bottom) scroller.scrollTop += target.bottom - bottom;
+  if (!book.reportMode) {
+    if (target.top < top || target.height > bottom - top) scroller.scrollTop += target.top - top;
+    else if (target.bottom > bottom) scroller.scrollTop += target.bottom - bottom;
+  }
 
   // Opening the check list or using a short window can push the sheet below the browser viewport.
   // Re-read the cell bounds after moving the sheet so the outer page also reveals the actual destination.
