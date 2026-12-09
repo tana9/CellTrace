@@ -550,6 +550,31 @@ for(const loadImpact of ['loadWorkbook(impactWorkbook)','loadWorkbook(impactWork
 run('loadWorkbook(workbook)');
 a.equal(impactElements.pager.hidden,true);
 console.log('PASS: impact pagination in app and exported viewer; distinct matching cells, bounded rendering, exact counts, jump/back, and reset');
+{
+ const frames=[], timers=[];
+ ctx.requestAnimationFrame=fn=>frames.push(fn);
+ ctx.setTimeout=fn=>timers.push(fn);
+ const range={sheet:impactSheet,addr:'C1:BN2',r1:1,r2:2,c1:3,c2:66};
+ ctx.largeImpactWorkbook={fileName:'Large impact.xlsx',sheets:[{name:impactSheet,mergedRanges:[],
+  cells:Array.from({length:5000},(_,i)=>({address:'B'+(i+1),formula:'=SUM(C1:BN2)',
+   analysis:{refs:[range,range],warnings:[]}}))}]};
+ run('loadWorkbook(largeImpactWorkbook)');
+ impactJump('C1');
+ a.equal(elements['impact-count'].textContent,'…');
+ a.equal(run('book.dependents'),null,'do not build the large index before the workbook can paint');
+ frames.splice(0).forEach(f=>f());
+ timers.splice(0).forEach(f=>f());
+ a.equal(elements['impact-count'].textContent,'5,000');
+ a.equal(run('nav.impactCache.results'),null,'the badge does not sort a result list');
+ a.equal(run(`(function count(n){return n ? (n.entries?.length ?? 0)+count(n.left)+count(n.right) : 0})(book.dependents.get('Impact'))`),1);
+ elements.impact.click();
+ a.equal(impactRows().length,50);
+ a.equal(impactRows().at(-1),'Impact!B50');
+ delete ctx.requestAnimationFrame;
+ delete ctx.setTimeout;
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: large workbook badge defers counting, stores one shared range and leaves sorting to the impact tab');
 
 vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/workbook-transfer.js','utf8'),ctx);
 ctx.transferHeader={
@@ -793,7 +818,7 @@ console.log('PASS: the formula preview follows INDIRECT through saved values and
 {
  run('loadWorkbook(workbook)');
  run(`go(state('集計','B3'))`);
- const impact=run(`findDependents('集計',pt('B3')).map(k=>k.addr).join(',')`);
+ const impact=run(`impactResults('集計',pt('B3')).map(k=>k.addr).join(',')`);
  a.equal(impact,'B4,B5,B16,B17,B22','B16 reaches B3 through INDIRECT("B3")');
  a.equal(elements['sources-count'].textContent,'1');
  a.equal(elements['impact-count'].textContent,'5');
@@ -822,7 +847,7 @@ console.log('PASS: the 参照元 and 影響先 tabs show their counts, 0 dimmed'
  run(`go(state('集計','B21'))`);
  a.match(elements.links.children.map(r=>r.children[0].children[0].textContent).join('|'),/INDIRECT（保存値から） → 売上明細!E5/);
  a.equal(elements['sources-count'].textContent,'2','設定!B7 and the INDIRECT target');
- a.ok(run(`findDependents('売上明細',pt('E5')).map(k=>k.sheet+'!'+k.addr)`).includes('集計!B21'),'E5 lists B21 among its dependents');
+ a.ok(run(`impactResults('売上明細',pt('E5')).map(k=>k.sheet+'!'+k.addr)`).includes('集計!B21'),'E5 lists B21 among its dependents');
  a.ok(run(`book.index.get(id('集計','B21')).refs.some(r=>r.alias==='INDIRECT（保存値から）')`));
  elements.trace.click();
  a.ok(elements['trace-tree'].all().some(n=>/売上明細!E5/.test(n.textContent??'')),'the tree lists the INDIRECT target');

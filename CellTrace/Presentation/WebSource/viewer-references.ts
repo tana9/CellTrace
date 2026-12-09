@@ -3,47 +3,121 @@
 
 // ---- References panel -----------------------------------------------------------------------
 
-// Reverse references, bucketed by column so a lookup only checks ranges that can contain the cell.
+// Store each distinct rectangle once, no matter how many columns it spans. The row tree puts a rectangle
+// at the first midpoint it crosses, so a point query only visits one branch. Equal rectangles share owners.
 interface DependentEntry {
   range: Bounds;
-  owner: IndexedFormula;
+  owners: IndexedFormula[];
 }
-interface DependentIndex {
-  byColumn: Map<string, DependentEntry[]>;
-  wide: Map<string, DependentEntry[]>;
+interface DependentRowNode {
+  left?: DependentRowNode;
+  right?: DependentRowNode;
+  entries?: DependentEntry[];
 }
-const narrowRangeColumns = 64;
+type DependentIndex = Map<string, DependentRowNode>;
+const lastExcelRow = 1_048_576;
+
+function addDependent(node: DependentRowNode, entry: DependentEntry, low = 1, high = lastExcelRow): void {
+  const middle = (low + high) >>> 1;
+  if (entry.range.r2 < middle) addDependent((node.left ??= {}), entry, low, middle - 1);
+  else if (entry.range.r1 > middle) addDependent((node.right ??= {}), entry, middle + 1, high);
+  else (node.entries ??= []).push(entry);
+}
+
 function dependentIndex(): DependentIndex {
   if (book.dependents) return book.dependents;
-  const index: DependentIndex = { byColumn: new Map(), wide: new Map() };
-  const add = (map: Map<string, DependentEntry[]>, key: string, entry: DependentEntry) => {
-    const list = map.get(key);
-    if (list) list.push(entry);
-    else map.set(key, [entry]);
-  };
+  const sheets = new Map<string, Map<string, DependentEntry>>();
   for (const owner of book.index.values())
     for (const ref of owner.refs) {
-      if (ref.literal != null) continue;
-      const entry = { range: ref, owner };
-      if (ref.c2 - ref.c1 < narrowRangeColumns)
-        for (let column = ref.c1; column <= ref.c2; column++) add(index.byColumn, ref.sheet + '\u0000' + column, entry);
-      else add(index.wide, ref.sheet, entry);
+      if (ref.literal != null || ref.r1 < 1 || ref.r2 > lastExcelRow || ref.r1 > ref.r2) continue;
+      let entries = sheets.get(ref.sheet);
+      if (!entries) sheets.set(ref.sheet, (entries = new Map()));
+      const geometry = ref.r1 + ':' + ref.r2 + ':' + ref.c1 + ':' + ref.c2;
+      const entry = entries.get(geometry);
+      if (!entry) entries.set(geometry, { range: ref, owners: [owner] });
+      else if (entry.owners.at(-1) !== owner) entry.owners.push(owner);
     }
+
+  const index: DependentIndex = new Map();
+  for (const [sheet, entries] of sheets) {
+    const root: DependentRowNode = {};
+    for (const entry of entries.values()) addDependent(root, entry);
+    index.set(sheet, root);
+  }
   return (book.dependents = index);
 }
-function findDependents(sheet: string, p: CellPosition): CellKey[] {
-  const index = dependentIndex();
-  const owners = new Set<IndexedFormula>();
-  for (const list of [index.byColumn.get(sheet + '\u0000' + p.c), index.wide.get(sheet)])
-    for (const { range, owner } of list ?? []) if (includes(range, p)) owners.add(owner);
-  return [...owners].sort((a, b) => a.order - b.order);
+
+function matchingOwners(sheet: string, p: CellPosition): readonly IndexedFormula[] {
+  let node = dependentIndex().get(sheet);
+  let first: readonly IndexedFormula[] = [];
+  let unique: Set<IndexedFormula> | undefined;
+  for (let low = 1, high = lastExcelRow; node;) {
+    const middle = (low + high) >>> 1;
+    for (const { range, owners } of node.entries ?? []) {
+      if (!includes(range, p)) continue;
+      if (!first.length) first = owners;
+      else {
+        unique ??= new Set(first);
+        for (const owner of owners) unique.add(owner);
+      }
+    }
+    if (p.r === middle) break;
+    if (p.r < middle) {
+      high = middle - 1;
+      node = node.left;
+    } else {
+      low = middle + 1;
+      node = node.right;
+    }
+  }
+  return unique ? [...unique] : first;
 }
-/** The cells whose formulas refer to this one, cached for the selected cell (the tab count and the list share it). */
-function impactResults(sheet: string, p: CellPosition): readonly CellKey[] {
+
+function impactMatch(sheet: string, p: CellPosition) {
   const key = id(sheet, p.addr);
-  if (nav.impactCache?.key !== key) nav.impactCache = { key, results: findDependents(sheet, p) };
-  return nav.impactCache.results;
+  if (nav.impactCache?.key !== key) nav.impactCache = { key, owners: matchingOwners(sheet, p), results: null };
+  return nav.impactCache;
 }
+
+/** Only the open impact panel needs a sorted list; the badge only needs the count. */
+function impactResults(sheet: string, p: CellPosition): readonly CellKey[] {
+  const match = impactMatch(sheet, p);
+  return (match.results ??= [...match.owners].sort((a, b) => a.order - b.order));
+}
+
+let pendingImpactCount: { index: typeof book.index; key: string } | null = null;
+
+function updateImpactCount(sheet: string, p: CellPosition) {
+  const key = id(sheet, p.addr);
+  if (
+    nav.mode === 'impact' ||
+    nav.impactCache?.key === key ||
+    book.index.size < 5_000 ||
+    typeof requestAnimationFrame !== 'function'
+  ) {
+    setTabCount('impact', '影響先', impactMatch(sheet, p).owners.length);
+    return;
+  }
+
+  const badge = $('impact-count');
+  badge.textContent = '…';
+  badge.className = 'tab-count';
+  $('impact').setAttribute('aria-label', '影響先（集計中）');
+  if (pendingImpactCount?.index === book.index && pendingImpactCount.key === key) return;
+
+  const request = { index: book.index, key };
+  pendingImpactCount = request;
+  // Let the workbook or newly selected cell paint before doing the count. A later selection or workbook wins.
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      if (pendingImpactCount !== request) return;
+      pendingImpactCount = null;
+      if (book.index !== request.index || nav.current?.sheet !== sheet || nav.current.addr !== p.addr) return;
+      setTabCount('impact', '影響先', impactMatch(sheet, p).owners.length);
+    }, 0),
+  );
+}
+
 /** A tab's count: shown even when 0 (dimmed), since knowing nothing refers here is useful too. */
 function setTabCount(tab: string, label: string, count: number) {
   const badge = $(tab + '-count');
@@ -77,13 +151,15 @@ function renderReferences(sheet: string, p: CellPosition, a: FormulaAnalysisDto)
       ),
     );
     setScroll($('trace-tree'), nav.traceView.scroll);
-    $('notice').textContent = '静的に特定できた参照を表示します。動的な参照先や実際に使われた分岐は確定しません。';
+    $('notice').textContent =
+      '数式の参照と、保存値から特定できた参照を表示します。未確定の参照や実際に使われた分岐は保証しません。';
     return;
   }
   $('trace-tree').replaceChildren();
   if (nav.mode === 'impact') {
     renderImpactPage(impactResults(sheet, p));
-    $('notice').textContent = '数式に書かれた直接の参照関係のみ。動的参照や条件分岐の実行結果は保証しません。';
+    $('notice').textContent =
+      '直接の影響先のみ。保存値から特定できた参照を含みます。未確定の参照や実際に使われた分岐は保証しません。';
   } else {
     renderReferenceRows(a.refs, a.warnings.length ? '確定できた参照元なし' : '検出した参照元なし', sheet);
     $('notice').textContent = a.warnings.join(' ／ ');
@@ -138,9 +214,10 @@ function renderImpactPage(results: readonly CellKey[]) {
   ($('impact-next') as HTMLButtonElement).disabled = nav.impactPage === lastPage;
 }
 function moveImpactPage(step: number, trigger: HTMLButtonElement) {
-  if (nav.mode !== 'impact' || !nav.impactCache || trigger.disabled) return;
+  const results = nav.impactCache?.results;
+  if (nav.mode !== 'impact' || !results || trigger.disabled) return;
   nav.impactPage += step;
-  renderImpactPage(nav.impactCache.results);
+  renderImpactPage(results);
   if (trigger.disabled) $('impact-page-status').focus({ preventScroll: true });
 }
 for (const [id, step] of [

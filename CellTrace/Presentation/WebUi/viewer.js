@@ -178,7 +178,8 @@ function renderSelection(sheet, addr, c, refs) {
     $('impact').setAttribute('aria-pressed', String(nav.mode === 'impact'));
     setTabCount('sources', '参照元', refs.length);
     const point = pt(addr);
-    setTabCount('impact', '影響先', point ? impactResults(sheet, point).length : 0);
+    if (point)
+        updateImpactCount(sheet, point);
     const linkedSheets = new Set(refs.filter(r => r.sheet && r.sheet !== sheet).map(r => r.sheet));
     $('tabs').replaceChildren(...[...book.sheets.values()].map(x => {
         const b = button(x.name, () => openSheet(x));
