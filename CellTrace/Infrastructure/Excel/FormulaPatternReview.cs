@@ -15,13 +15,7 @@ internal sealed class FormulaPatternReview : IFormulaReview
 
     internal static FormulaReviewFinding[] Find(string sheet, IEnumerable<CellSnapshot> cells)
     {
-        var positions = new Dictionary<(int Row, int Column), CellSnapshot>();
-        foreach (var cell in cells)
-        {
-            if (ReferenceParser.TryParseA1(cell.Address, out var area))
-                positions[(area.First.RowValue, area.First.ColumnValue)] = cell;
-        }
-
+        var positions = ByPosition(cells);
         var normalized = new Dictionary<(int Row, int Column), string?>();
         var findings = new List<FormulaReviewFinding>();
         foreach (var (location, candidate) in positions)
@@ -56,6 +50,18 @@ internal sealed class FormulaPatternReview : IFormulaReview
             if (normalized.TryGetValue(point, out var saved)) return saved;
             return normalized[point] = NormalizeFormula(sheet, point.Row, point.Column, cell);
         }
+    }
+
+    /// <summary>The cells by row and column, so a cell's neighbours above and below can be looked up.</summary>
+    private static Dictionary<(int Row, int Column), CellSnapshot> ByPosition(IEnumerable<CellSnapshot> cells)
+    {
+        var positions = new Dictionary<(int Row, int Column), CellSnapshot>();
+        foreach (var cell in cells)
+        {
+            if (ReferenceParser.TryParseA1(cell.Address, out var area))
+                positions[(area.First.RowValue, area.First.ColumnValue)] = cell;
+        }
+        return positions;
     }
 
     private static string? NormalizeFormula(string sheet, int row, int column, CellSnapshot cell)

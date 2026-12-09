@@ -11,7 +11,7 @@ namespace CellTrace.Presentation.ViewModels;
 /// The main window's state and workflows: opening, reloading, cancelling and exporting a workbook.
 /// The window binds to it and forwards user input here; dialogs go through <see cref="IWorkbookDialogs"/>.
 /// </summary>
-internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropTarget
+internal sealed partial class MainWindowViewModel : ObservableObject
 {
     private const string ReadOnlyStatus = "読み取り専用";
 
@@ -37,6 +37,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         _openWorkbook = openWorkbook;
         _exportReport = exportReport;
         Recent = new RecentWorkbooksViewModel(recent);
+        Drop = new WorkbookDropViewModel(() => CanOpenWorkbook, path => OpenAsync(path), SetStatus);
         _log = log;
         _explorer = explorer;
         _sample = sample;
@@ -46,7 +47,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WorkbookName), nameof(WindowTitle), nameof(DropCueText), nameof(CanExportReport))]
+    [NotifyPropertyChangedFor(nameof(WorkbookName), nameof(WindowTitle), nameof(CanExportReport))]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     public partial WorkbookSnapshot? Workbook { get; private set; }
 
@@ -60,7 +61,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     public string WindowTitle => Workbook is null
         ? $"CellTrace {AppInfo.Version} | Excel 参照ビュー"
         : $"{Workbook.FileName} - CellTrace {AppInfo.Version}";
-    public string DropCueText => Workbook is null ? "ここに Excel ブックをドロップ" : "ここに Excel ブックをドロップして切り替え";
 
     [ObservableProperty]
     public partial string Status { get; private set; }
@@ -71,9 +71,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
 
     public RecentWorkbooksViewModel Recent { get; }
 
-    /// <summary>True while files that can be opened are dragged over the window.</summary>
-    [ObservableProperty]
-    public partial bool IsDropCueVisible { get; private set; }
+    /// <summary>Files dragged onto the window.</summary>
+    public WorkbookDropViewModel Drop { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLoadingWorkbook))]
@@ -120,30 +119,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         SetStatus($"画面を初期化できません: {error.Message}");
     }
 
-    public void ReportInvalidDrop() => SetStatus($"Excel ブック（{WorkbookFormats.Names}）を1つ選んでください。");
-
-    /// <summary>Files are dragged over the window: shows the drop cue and returns whether they can be dropped.</summary>
-    /// <param name="paths">The dragged files, or null when the drag carries none.</param>
-    public bool PreviewDrop(IReadOnlyList<string>? paths) =>
-        IsDropCueVisible = CanOpenWorkbook && DroppedWorkbook(paths) is not null;
-
-    public void CancelDrop() => IsDropCueVisible = false;
-
-    /// <summary>Opens a dropped workbook, or explains that only one supported workbook can be dropped.</summary>
-    public Task DropAsync(IReadOnlyList<string>? paths)
-    {
-        IsDropCueVisible = false;
-        if (!CanOpenWorkbook)
-            return Task.CompletedTask;
-        if (DroppedWorkbook(paths) is { } path)
-            return OpenAsync(path);
-        ReportInvalidDrop();
-        return Task.CompletedTask;
-    }
-
-    private static string? DroppedWorkbook(IReadOnlyList<string>? paths) =>
-        paths is [var path] && WorkbookFormats.IsSupported(path) ? path : null;
-
     /// <summary>Opens a workbook file. Before the view is ready, the latest request waits and opens once it is.</summary>
     public Task OpenAsync(string path)
     {
@@ -158,7 +133,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         {
             // A newer request wins: stop the current load and open this one as soon as it has stopped.
             _queuedPath = path;
-            _loading.Cancel();
+            // Cancel() would finish the current load right here and start this request before a request made just
+            // after it is seen; CancelAsync lets the load finish later on the UI thread, so the newest request wins.
+            _ = _loading.CancelAsync();
             return Task.CompletedTask;
         }
         if (IsBusy)
@@ -292,13 +269,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
                 sameFile, cancel.Token);
             if (_closed)
                 return;
-            Workbook = next;
-            WorkbookPath = path;
-            IsWorkbookOutdated = _changes.Show(nextWatch);
+            CompleteLoad(next, path, nextWatch);
             nextWatch = null;
-            if (path is not null)
-                Recent.Add(path);
-            SetStatus(ReadOnlyStatus);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -323,6 +295,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
             _queuedPath = null;
             await OpenAsync(requested);
         }
+    }
+
+    /// <summary>The workbook is on screen: makes it the shown one, with its file's watch and a place in the recent list.</summary>
+    private void CompleteLoad(WorkbookSnapshot workbook, string? path, WorkbookChangeTracker.Candidate? watch)
+    {
+        Workbook = workbook;
+        WorkbookPath = path;
+        IsWorkbookOutdated = _changes.Show(watch);
+        if (path is not null)
+            Recent.Add(path);
+        SetStatus(ReadOnlyStatus);
     }
 
     /// <summary>Explains a failed load; the shown workbook stays. Only unexpected failures are logged.</summary>
@@ -366,6 +349,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         if (!_closed)
             Status = message;
     }
+
+    partial void OnWorkbookChanged(WorkbookSnapshot? value) => Drop.HasWorkbook = value is not null;
 
     partial void OnIsReadyChanged(bool value) => NotifyWorkbookActions();
 

@@ -69,7 +69,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         var view = new FakeView();
         var state = CreateState();
         Assert.That(state.CanOpenWorkbook, Is.False);
-        Assert.That(state.DropCueText, Is.EqualTo("ここに Excel ブックをドロップ"));
+        Assert.That(state.Drop.CueText, Is.EqualTo("ここに Excel ブックをドロップ"));
         Assert.That(state.WindowTitle, Does.StartWith("CellTrace "));
 
         await state.AttachViewAsync(view);
@@ -92,7 +92,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         Assert.That(state.CanReload, Is.True);
         Assert.That(state.WorkbookName, Is.EqualTo("売上.xlsx"));
         Assert.That(state.WindowTitle, Is.EqualTo("売上.xlsx - CellTrace " + AppInfo.Version));
-        Assert.That(state.DropCueText, Does.Contain("切り替え"));
+        Assert.That(state.Drop.CueText, Does.Contain("切り替え"));
     }
 
     [Test]
@@ -413,24 +413,24 @@ public sealed class MainWindowViewModelTests : IDisposable
     {
         var state = CreateState();
         var path = Workbook("売上.xlsx");
-        Assert.That(state.PreviewDrop([path]), Is.False); // the view is not ready yet
+        Assert.That(state.Drop.PreviewDrop([path]), Is.False); // the view is not ready yet
         await state.AttachViewAsync(new FakeView());
 
-        Assert.That(state.PreviewDrop([path]), Is.True);
-        Assert.That(state.IsDropCueVisible, Is.True);
-        state.CancelDrop();
-        Assert.That(state.IsDropCueVisible, Is.False);
-        Assert.That(state.PreviewDrop([path, Workbook("二.xlsx")]), Is.False);
-        Assert.That(state.PreviewDrop([Workbook("メモ.txt")]), Is.False);
-        Assert.That(state.PreviewDrop(null), Is.False);
+        Assert.That(state.Drop.PreviewDrop([path]), Is.True);
+        Assert.That(state.Drop.IsCueVisible, Is.True);
+        state.Drop.CancelDrop();
+        Assert.That(state.Drop.IsCueVisible, Is.False);
+        Assert.That(state.Drop.PreviewDrop([path, Workbook("二.xlsx")]), Is.False);
+        Assert.That(state.Drop.PreviewDrop([Workbook("メモ.txt")]), Is.False);
+        Assert.That(state.Drop.PreviewDrop(null), Is.False);
 
-        await state.DropAsync([Workbook("メモ.txt")]);
+        await state.Drop.DropAsync([Workbook("メモ.txt")]);
         Assert.That(state.Status, Does.Contain("1つ選んでください"));
         Assert.That(state.Workbook, Is.Null);
 
-        state.PreviewDrop([path]);
-        await state.DropAsync([path]);
-        Assert.That(state.IsDropCueVisible, Is.False);
+        state.Drop.PreviewDrop([path]);
+        await state.Drop.DropAsync([path]);
+        Assert.That(state.Drop.IsCueVisible, Is.False);
         Assert.That(state.Workbook?.FileName, Is.EqualTo("売上.xlsx"));
     }
 

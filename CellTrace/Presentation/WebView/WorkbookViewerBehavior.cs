@@ -55,7 +55,7 @@ internal sealed class WorkbookViewerBehavior : Behavior<WebView2>
         var started = new WorkbookWebView(AssociatedObject, new FormulaReviewCache(review));
         _viewer = started;
         started.Messages.WorkbookDropped += path => _ = host.OpenAsync(path);
-        started.Messages.InvalidDrop += host.ReportInvalidDrop;
+        started.Messages.InvalidDrop += host.Drop.ReportInvalid;
         try
         {
             await started.InitializeAsync();

@@ -11,7 +11,7 @@
  <!-- The app puts WindowPlacementStore and FormulaReview in its resources before this window is created. -->
  <b:Interaction.Behaviors>
   <behaviors:WindowPlacementBehavior Store="{StaticResource WindowPlacementStore}"/>
-  <behaviors:FileDropBehavior Target="{Binding}"/>
+  <behaviors:FileDropBehavior Target="{Binding Drop}"/>
  </b:Interaction.Behaviors>
  <b:Interaction.Triggers>
   <b:EventTrigger EventName="Closed">
@@ -51,7 +51,7 @@
         <Setter Property="Stroke" Value="#58957C"/>
         <Setter Property="StrokeThickness" Value="1.2"/>
         <Style.Triggers>
-         <DataTrigger Binding="{Binding IsDropCueVisible}" Value="True">
+         <DataTrigger Binding="{Binding Drop.IsCueVisible}" Value="True">
           <Setter Property="Stroke" Value="DodgerBlue"/>
           <Setter Property="StrokeThickness" Value="2"/>
          </DataTrigger>
@@ -213,12 +213,12 @@
    </Border>
   </Grid>
  </DockPanel>
- <Border x:Name="DropCue" Visibility="{Binding IsDropCueVisible, Converter={StaticResource BooleanVisibility}}"
+ <Border x:Name="DropCue" Visibility="{Binding Drop.IsCueVisible, Converter={StaticResource BooleanVisibility}}"
          IsHitTestVisible="False" Margin="8"
          CornerRadius="10" BorderBrush="#2789CD" BorderThickness="2" Background="#182789CD">
   <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,65,12,0" Padding="15,8"
           CornerRadius="7" Background="#145A89">
-   <TextBlock x:Name="DropCueText" Text="{Binding DropCueText}" Foreground="White" FontWeight="SemiBold"/>
+   <TextBlock x:Name="DropCueText" Text="{Binding Drop.CueText}" Foreground="White" FontWeight="SemiBold"/>
   </Border>
  </Border>
  </Grid>

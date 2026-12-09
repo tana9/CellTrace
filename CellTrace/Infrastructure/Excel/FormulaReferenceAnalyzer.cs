@@ -32,96 +32,124 @@ internal sealed class FormulaReferenceAnalyzer
             return new([], [ParseWarning], UnresolvedReferences: [ParseWarning]);
         }
 
-        var references = new List<FormulaReference>();
-        var warnings = new HashSet<string>(StringComparer.Ordinal);
-        var conditional = false;
-        var operands = new List<FormulaOperand>();
+        var source = new Source(formula, offset, sheet, formulaAddress);
+        var found = new Findings();
         var stack = new Stack<(FormulaNode Node, bool CanSubstitute, bool AcceptsText)>();
         // "=A1" on its own shows A1's value whatever its type.
         stack.Push((root, true, true));
         while (stack.TryPop(out var entry))
         {
             var (node, canSubstitute, acceptsText) = entry;
-            var oldCount = references.Count;
-            switch (node.Kind)
-            {
-                case FormulaNodeKind.Reference:
-                    _areas.Add(node.Sheet ?? sheet, node.Area, null, references, warnings);
-                    break;
-                case FormulaNodeKind.Name:
-                    _names.Add(node.Text!, node.Sheet ?? sheet, references, warnings);
-                    break;
-                case FormulaNodeKind.StructuredColumn:
-                    node = StructuredTableReferenceResolver.NormalizeThisRowShorthand(formula, offset, node);
-                    if (_tableResolver.Resolve(node, sheet, formulaAddress, out var tableSheet, out var tableArea) is not { } issue)
-                    {
-                        var start = offset + node.Span.Start;
-                        var end = start + node.Span.Length;
-                        var label = start >= 0 && end > start && end <= formula.Length
-                            ? formula[start..end]
-                            : $"{node.Text}[{node.FirstColumn}]";
-                        _areas.Add(tableSheet, tableArea, label, references, warnings);
-                    }
-                    else
-                        warnings.Add(issue);
-
-                    // Only same-row single-cell references can be shown as scalar values.
-                    canSubstitute &= node.StructuredArea == StructuredReferenceArea.ThisRow;
-                    break;
-                case FormulaNodeKind.Function:
-                    if (FormulaOperands.Indirect(formula, offset, node, sheet, acceptsText, _areas) is { } indirect)
-                        operands.Add(indirect with { LinkOnly = !canSubstitute });
-                    conditional |= CheckFunction(node.Text!, warnings);
-                    canSubstitute &= ExcelFunctions.UsesOnlyValues(ExcelFunctions.ShortName(node.Text!));
-                    break;
-                case FormulaNodeKind.Unsupported:
-                    warnings.Add(node.Text!);
-                    canSubstitute = false;
-                    break;
-            }
-            if (references.Count == oldCount + 1)
-            {
-                // Where a value can stand in, show it; anywhere else (a range, VLOOKUP's table, ROW's argument)
-                // keep the reference as written but still link it to its cell.
-                if (canSubstitute && FormulaOperands.Substitute(formula, offset, node.Span, references[^1], acceptsText) is { } operand)
-                    operands.Add(operand);
-                else if (node.Kind == FormulaNodeKind.Reference
-                    && FormulaOperands.ReferenceLink(formula, offset, node.Span, references[^1]) is { } link)
-                    operands.Add(link);
-                else if (node.Kind is FormulaNodeKind.Name or FormulaNodeKind.StructuredColumn
-                    && FormulaOperands.NamedLink(formula, offset, node.Span, references[^1]) is { } named)
-                    operands.Add(named);
-            }
+            var oldCount = found.References.Count;
+            node = Resolve(source, node, ref canSubstitute, acceptsText, found);
+            if (found.References.Count == oldCount + 1)
+                AddOperand(source, node, canSubstitute, acceptsText, found);
             if (node.Children is { } children)
             {
-                // Text is meaningful only directly under a comparison, a join or a conditional function;
-                // inside SUM or arithmetic a text value would change what the formula means.
-                var childrenAcceptText = node.Kind == FormulaNodeKind.ComparisonOrJoin
-                    || (node.Kind == FormulaNodeKind.Function
-                        && ExcelFunctions.ShortName(node.Text!) is var name
-                        && (ExcelFunctions.IsConditional(name) || ExcelFunctions.ReadsArgumentsAsText(name)));
+                var childrenAcceptText = ChildrenAcceptText(node);
                 for (var i = children.Count - 1; i >= 0; i--)
                     stack.Push((children[i], canSubstitute, childrenAcceptText));
             }
         }
 
-        var isStaticSum = IsStaticSum(formula, offset, root, references, warnings);
+        var references = found.References;
+        var warnings = found.Warnings;
+        var isStaticSum = IsStaticSum(source, root, references, warnings);
         var unresolved = warnings.Count == 0 ? null : warnings.ToArray();
-        if (conditional)
+        if (found.Conditional)
             warnings.Add(ConditionalAdvisory);
-        return new([.. references.Distinct()], [.. warnings], operands.Count == 0 ? null : [.. operands],
+        return new([.. references.Distinct()], [.. warnings], found.Operands.Count == 0 ? null : [.. found.Operands],
             isStaticSum, unresolved);
     }
 
+    /// <summary>
+    /// Adds what one node refers to, and narrows <paramref name="canSubstitute"/> for the node and its children.
+    /// Returns the node as resolved: a table's [@Column] shorthand is read from the formula text.
+    /// </summary>
+    private FormulaNode Resolve(Source source, FormulaNode node, ref bool canSubstitute, bool acceptsText, Findings found)
+    {
+        switch (node.Kind)
+        {
+            case FormulaNodeKind.Reference:
+                _areas.Add(node.Sheet ?? source.Sheet, node.Area, null, found.References, found.Warnings);
+                break;
+            case FormulaNodeKind.Name:
+                _names.Add(node.Text!, node.Sheet ?? source.Sheet, found.References, found.Warnings);
+                break;
+            case FormulaNodeKind.StructuredColumn:
+                node = StructuredTableReferenceResolver.NormalizeThisRowShorthand(source.Formula, source.Offset, node);
+                if (_tableResolver.Resolve(node, source.Sheet, source.Address, out var tableSheet, out var tableArea) is not { } issue)
+                    _areas.Add(tableSheet, tableArea, TableLabel(source, node), found.References, found.Warnings);
+                else
+                    found.Warnings.Add(issue);
+
+                // Only same-row single-cell references can be shown as scalar values.
+                canSubstitute &= node.StructuredArea == StructuredReferenceArea.ThisRow;
+                break;
+            case FormulaNodeKind.Function:
+                if (FormulaOperands.Indirect(source.Formula, source.Offset, node, source.Sheet, acceptsText, _areas) is { } indirect)
+                    found.Operands.Add(indirect with { LinkOnly = !canSubstitute });
+                found.Conditional |= CheckFunction(node.Text!, found.Warnings);
+                canSubstitute &= ExcelFunctions.UsesOnlyValues(ExcelFunctions.ShortName(node.Text!));
+                break;
+            case FormulaNodeKind.Unsupported:
+                found.Warnings.Add(node.Text!);
+                canSubstitute = false;
+                break;
+        }
+        return node;
+    }
+
+    /// <summary>The table reference as written, such as SalesDetails[小計], to label the range it resolved to.</summary>
+    private static string TableLabel(Source source, FormulaNode node)
+    {
+        var start = source.Offset + node.Span.Start;
+        var end = start + node.Span.Length;
+        return start >= 0 && end > start && end <= source.Formula.Length
+            ? source.Formula[start..end]
+            : $"{node.Text}[{node.FirstColumn}]";
+    }
+
+    /// <summary>
+    /// For the reference just resolved: where a value can stand in, show it; anywhere else (a range, VLOOKUP's
+    /// table, ROW's argument) keep the reference as written but still link it to its cell.
+    /// </summary>
+    private static void AddOperand(Source source, FormulaNode node, bool canSubstitute, bool acceptsText, Findings found)
+    {
+        var reference = found.References[^1];
+        var operand = canSubstitute
+            ? FormulaOperands.Substitute(source.Formula, source.Offset, node.Span, reference, acceptsText)
+            : null;
+        operand ??= node.Kind switch
+        {
+            FormulaNodeKind.Reference => FormulaOperands.ReferenceLink(source.Formula, source.Offset, node.Span, reference),
+            FormulaNodeKind.Name or FormulaNodeKind.StructuredColumn =>
+                FormulaOperands.NamedLink(source.Formula, source.Offset, node.Span, reference),
+            _ => null
+        };
+        if (operand is not null)
+            found.Operands.Add(operand);
+    }
+
+    /// <summary>
+    /// Text is meaningful only directly under a comparison, a join or a conditional function;
+    /// inside SUM or arithmetic a text value would change what the formula means.
+    /// </summary>
+    private static bool ChildrenAcceptText(FormulaNode node) =>
+        node.Kind == FormulaNodeKind.ComparisonOrJoin
+        || (node.Kind == FormulaNodeKind.Function
+            && ExcelFunctions.ShortName(node.Text!) is var name
+            && (ExcelFunctions.IsConditional(name) || ExcelFunctions.ReadsArgumentsAsText(name)));
+
     /// <summary>A SUM of fixed, fully resolved cells, ranges, names or whole table columns and nothing else.</summary>
-    private static bool IsStaticSum(string formula, int offset, FormulaNode root, List<FormulaReference> references,
+    private static bool IsStaticSum(Source source, FormulaNode root, List<FormulaReference> references,
         HashSet<string> warnings) =>
         root.Kind == FormulaNodeKind.Function
         && string.Equals(root.Text, "SUM", StringComparison.OrdinalIgnoreCase)
         && root.Children is { Count: > 0 } arguments
         && arguments.All(arg => arg.Kind is FormulaNodeKind.Reference or FormulaNodeKind.Name
             || (arg.Kind == FormulaNodeKind.StructuredColumn
-                && StructuredTableReferenceResolver.NormalizeThisRowShorthand(formula, offset, arg).StructuredArea
+                && StructuredTableReferenceResolver.NormalizeThisRowShorthand(source.Formula, source.Offset, arg).StructuredArea
                     is StructuredReferenceArea.None or StructuredReferenceArea.Data))
         && warnings.Count == 0
         && references.Count == arguments.Count
@@ -134,5 +162,17 @@ internal sealed class FormulaReferenceAnalyzer
         if (ExcelFunctions.IsDynamic(shortName))
             warnings.Add($"{shortName.ToUpperInvariant()}: 動的に決まる参照は未確定");
         return ExcelFunctions.IsConditional(shortName);
+    }
+
+    /// <summary>The formula being analyzed: its text, where the parsed part starts, and the cell it is in.</summary>
+    private readonly record struct Source(string Formula, int Offset, string Sheet, string? Address);
+
+    /// <summary>What the walk has collected so far.</summary>
+    private sealed class Findings
+    {
+        public List<FormulaReference> References { get; } = [];
+        public HashSet<string> Warnings { get; } = [with(StringComparer.Ordinal)];
+        public List<FormulaOperand> Operands { get; } = [];
+        public bool Conditional { get; set; }
     }
 }

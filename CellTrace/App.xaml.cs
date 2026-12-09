@@ -84,12 +84,7 @@ public partial class App : System.Windows.Application
         if (!window.IsVisible)
             return;
 
-        if (window.WindowState == WindowState.Minimized)
-            window.WindowState = WindowState.Normal;
-        window.Activate();
-        // Windows may refuse to move a background app to the front; a brief Topmost makes it visible anyway.
-        window.Topmost = true;
-        window.Topmost = false;
+        window.BringToFront();
         if (path.Length > 0)
             _ = state.OpenAsync(path);
     }
