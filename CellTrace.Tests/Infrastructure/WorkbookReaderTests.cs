@@ -91,7 +91,8 @@ public sealed class WorkbookReaderTests
     public void BundledSampleHasExpectedTotalsAndNamedRange()
     {
         var workbook = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"));
-        Assert.Equal(3, workbook.Sheets.Length);
+        Assert.Equal(4, workbook.Sheets.Length);
+        Assert.Equal(["作業用"], workbook.Sheets.Where(sheet => sheet.IsHidden).Select(sheet => sheet.Name));
         Assert.Contains(workbook.Names, n => n.Name == "SalesAmounts" && n.SheetScope is null);
         var summary = workbook.Sheets[0];
         Assert.Contains("INDIRECT", Assert.Single(summary.Cells.Single(c => c.Address == "B16").Analysis!.UnresolvedReferences!));
@@ -137,7 +138,7 @@ public sealed class WorkbookReaderTests
 
             var workbook = new ClosedXmlWorkbookReader().Read(filename);
 
-            Assert.Equal(3, workbook.Sheets.Length);
+            Assert.Equal(4, workbook.Sheets.Length);
         }
         finally
         {
@@ -164,7 +165,7 @@ public sealed class WorkbookReaderTests
             var workbook = new ClosedXmlWorkbookReader().Read(filename);
 
             Assert.Equal(Path.GetFileName(filename), workbook.FileName);
-            Assert.Equal(3, workbook.Sheets.Length);
+            Assert.Equal(4, workbook.Sheets.Length);
             Assert.Contains(workbook.Sheets[0].Cells, c => c.Formula is not null);
             Assert.Equal(before, SHA256.HashData(File.ReadAllBytes(filename)));
         }

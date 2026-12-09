@@ -3,9 +3,25 @@
 
 interface SheetListEntry {
   name: string;
-  label: string;
   current: boolean;
   referenced: boolean;
+  hidden: boolean;
+}
+
+/**
+ * Marks a sheet tab or list item: hidden in Excel (an icon and muted text) and/or referenced by the selected
+ * cell (a dot). The label spells both out for screen readers.
+ */
+function markSheetButton(button: HTMLElement, sheet: { name: string; hidden: boolean; referenced: boolean }) {
+  const marks = [sheet.hidden ? 'hidden-sheet' : '', sheet.referenced ? 'has-reference' : ''].filter(Boolean);
+  if (marks.length) button.className = [button.className, ...marks].filter(Boolean).join(' ');
+  const notes = [sheet.hidden ? '非表示シート' : '', sheet.referenced ? '参照元あり' : ''].filter(Boolean);
+  if (notes.length) button.setAttribute('aria-label', sheet.name + '（' + notes.join('・') + '）');
+  const titles = [
+    sheet.hidden ? 'Excel では非表示のシートです。' : '',
+    sheet.referenced ? '選択セルがこのシートを参照しています。右の参照元から該当範囲へ移動できます。' : '',
+  ].filter(Boolean);
+  if (titles.length) button.title = titles.join('\n');
 }
 
 /** The sheets whose name contains the filter (case and width ignored), in workbook order. */
@@ -30,11 +46,11 @@ function installSheetList(
     list.replaceChildren(
       ...(shown.length
         ? shown.map(entry => {
-            const item = button(entry.label, () => choose(entry.name));
-            item.className = 'sheet-list-item' + (entry.referenced ? ' has-reference' : '');
+            const item = button(entry.name, () => choose(entry.name));
+            item.className = 'sheet-list-item';
             item.setAttribute('role', 'option');
             item.setAttribute('aria-selected', String(entry.current));
-            if (entry.referenced) item.setAttribute('aria-label', entry.label + '（参照元あり）');
+            markSheetButton(item, entry);
             return item;
           })
         : [el('p', '一致するシートはありません。')]),

@@ -187,19 +187,12 @@ function renderSelection(sheet: string, addr: string, c: CellDto | undefined, re
   const linkedSheets = new Set(refs.filter(r => r.sheet && r.sheet !== sheet).map(r => r.sheet));
   $('tabs').replaceChildren(
     ...[...book.sheets.values()].map(x => {
-      const b = button(sheetLabel(x), () => openSheet(x));
+      const b = button(x.name, () => openSheet(x));
       b.setAttribute('aria-current', String(x.name === sheet));
-      if (linkedSheets.has(x.name)) {
-        b.className = 'has-reference';
-        b.title = '選択セルがこのシートを参照しています。右の参照元から該当範囲へ移動できます。';
-        b.setAttribute('aria-label', x.name + '（参照元あり）');
-      }
+      markSheetButton(b, { name: x.name, hidden: x.isHidden === true, referenced: linkedSheets.has(x.name) });
       return b;
     }),
   );
-}
-function sheetLabel(sheet: SheetDto) {
-  return sheet.name + (book.reportMode && sheet.isHidden ? '（非表示）' : '');
 }
 function renderFormulaValueLinks(cellSnapshot: CellDto | undefined) {
   const parts = cellSnapshot?.formula
@@ -325,9 +318,9 @@ const sheetList = installSheetList(
     );
     return [...book.sheets.values()].map(sheet => ({
       name: sheet.name,
-      label: sheetLabel(sheet),
       current: sheet.name === current,
       referenced: referenced.has(sheet.name),
+      hidden: sheet.isHidden === true,
     }));
   },
   name => {

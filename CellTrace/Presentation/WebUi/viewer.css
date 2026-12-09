@@ -145,3 +145,8 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .sheet-list-item[aria-selected=true]{background:var(--accent-bg);color:#055c44;font-weight:700}
 .sheet-list-item.has-reference::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:6px;border-radius:50%;background:var(--link);vertical-align:middle}
 .sheet-list-items p{margin:4px 6px;color:var(--sub);font-size:12px}
+/* A sheet hidden in Excel: an eye with a stroke through it, and muted italic text. */
+.hidden-sheet{font-style:italic;color:#6b7f76}
+.hidden-sheet::before{content:"";display:inline-block;width:13px;height:13px;margin-inline-end:4px;vertical-align:-2px;background:currentColor;-webkit-mask:var(--hidden-sheet-icon) center/contain no-repeat;mask:var(--hidden-sheet-icon) center/contain no-repeat}
+:root{--hidden-sheet-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4'%3E%3Cpath d='M1.5 8S3.9 3.5 8 3.5 14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z'/%3E%3Ccircle cx='8' cy='8' r='2'/%3E%3Cpath d='M2.5 2.5l11 11' stroke-width='1.6'/%3E%3C/svg%3E")}
+@media(forced-colors:active){.hidden-sheet::before{forced-color-adjust:none;background:CanvasText}}

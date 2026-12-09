@@ -44,7 +44,7 @@ elements.address.value='集計!J22';elements.jump.submit({preventDefault(){}});
 key('ArrowRight');key('ArrowDown');a.equal(elements.selected.textContent,'集計!K23');
 console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and viewport shift');
 
-// Excel-style jumps on 集計: B3:B5 filled, B6 blank, B7 filled, B8 blank, B9:B13 filled; used range A1:D21.
+// Excel-style jumps on 集計: B3:B5 filled, B6 blank, B7 filled, B8 blank, B9:B13 filled; used range A1:D22.
 {
  const at=address=>{elements.address.value='集計!'+address;elements.jump.submit({preventDefault(){}});};
  const selected=()=>elements.selected.textContent;
@@ -52,10 +52,10 @@ console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and v
  key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B7','over blanks to the next filled cell');
  key('ArrowDown',{ctrlKey:true});key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B13');
  key('ArrowUp',{ctrlKey:true});a.equal(selected(),'集計!B9');
- at('B21');key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B1048576','past the used range: the sheet edge');
+ at('B22');key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B1048576','past the used range: the sheet edge');
  at('C3');key('ArrowRight',{ctrlKey:true});a.equal(selected(),'集計!D3','nothing filled ahead: the used range edge');
  at('B9');a.equal(key('Home'),true);a.equal(selected(),'集計!A9');
- a.equal(key('End',{ctrlKey:true}),true);a.equal(selected(),'集計!D21');
+ a.equal(key('End',{ctrlKey:true}),true);a.equal(selected(),'集計!D22');
  a.equal(key('Home',{ctrlKey:true}),true);a.equal(selected(),'集計!A1');
  at('B3');a.equal(key('PageDown'),true);a.equal(selected(),'集計!B25');
  a.equal(key('PageUp'),true);a.equal(selected(),'集計!B3');
@@ -132,7 +132,9 @@ a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^売�
 a.ok(elements.grid.all().find(x=>x.tabIndex===0).focused);
 const sheetCell=elements.selected.textContent;
 a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^設定!/);
-a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^設定!/);
+a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^作業用!/,'hidden sheets are switched to as well');
+a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^作業用!/);
+a.equal(sheetKey('PageUp'),true);a.match(elements.selected.textContent,/^設定!/);
 a.equal(sheetKey('PageUp'),true);a.equal(elements.selected.textContent,sheetCell);
 a.equal(sheetKey('PageUp'),true);a.equal(elements.selected.textContent,'集計!B4');
 a.doesNotMatch(fs.readFileSync('CellTrace/Presentation/WebUi/Viewer.html','utf8'),/<header\b/i);
@@ -785,7 +787,13 @@ console.log('PASS: formula preview shows text and TRUE/FALSE where they are comp
  const keydown=(key,target)=>panel.keydown({key,target,preventDefault(){}});
  toggle.click();
  a.equal(panel.hidden,false);a.equal(toggle.attrs['aria-expanded'],'true');a.ok(filter.focused);
- a.deepEqual(items().map(x=>x.textContent),['集計','売上明細','設定']);
+ a.deepEqual(items().map(x=>x.textContent),['集計','売上明細','設定','作業用']);
+ a.match(items()[3].className,/hidden-sheet/,'a hidden sheet is marked in the list');
+ a.equal(items()[3].attrs['aria-label'],'作業用（非表示シート）');
+ a.doesNotMatch(items()[2].className,/hidden-sheet/);
+ const hiddenTab=elements.tabs.children.find(x=>x.textContent==='作業用');
+ a.match(hiddenTab.className,/hidden-sheet/,'and in the tabs');
+ a.equal(hiddenTab.title,'Excel では非表示のシートです。');
  a.equal(items()[0].attrs['aria-selected'],'true','the current sheet is marked');
  a.match(items()[1].className,/has-reference/,'a sheet the selected cell refers to is marked');
  filter.value='設';filter.input();

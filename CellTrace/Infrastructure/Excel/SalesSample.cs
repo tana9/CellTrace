@@ -12,9 +12,15 @@ internal static class SalesSample
         var summary = book.AddWorksheet("集計");
         var sales = book.AddWorksheet("売上明細");
         var settings = book.AddWorksheet("設定");
+        // A sheet hidden in Excel, shown with its own mark in the tabs and the sheet list.
+        var work = book.AddWorksheet("作業用");
+        work.Visibility = XLWorksheetVisibility.Hidden;
         Title(summary, "架空の売上集計", "A1:D1");
         Title(sales, "売上明細（すべて架空）", "A1:E1");
         Title(settings, "集計の設定", "A1:B1");
+        Title(work, "作業用（Excelでは非表示のシート）", "A1:C1");
+        work.Cell("A3").Value = "目標売上";
+        work.Cell("B3").Value = 12000;
         foreach (var (col, label) in new[] { (1, "日付"), (2, "商品"), (3, "数量"), (4, "単価（円）"), (5, "小計（円）") })
             sales.Cell(3, col).Value = label;
         var items = new[] { ("ノート", 12, 450), ("ペン", 20, 180), ("ファイル", 7, 320), ("付箋", 5, 120) };
@@ -85,6 +91,8 @@ internal static class SalesSample
         // INDIRECT whose address is joined from a cell's text: the preview follows the saved values.
         summary.Cell("A21").Value = "セルの文字で参照先を決める例";
         summary.Cell("B21").FormulaA1 = "INDIRECT(\"'\"&設定!B7&\"'!E5\")";
+        summary.Cell("A22").Value = "非表示シートを参照する例";
+        summary.Cell("B22").FormulaA1 = "B3-作業用!B3";
         settings.Cell("A6").Value = "保存結果がない数式の例";
         settings.Cell("B6").FormulaA1 = "B3+1";
         summary.Range("B3:B13").Style.NumberFormat.Format = "#,##0";
