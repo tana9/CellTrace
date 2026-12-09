@@ -77,6 +77,9 @@ internal static class SalesSample
         summary.Cell("B18").FormulaA1 = "IF(設定!B4=\"締め済\",B5,\"集計中\")";
         summary.Cell("A19").Value = "TRUE/FALSEで分岐する例";
         summary.Cell("B19").FormulaA1 = "IF(設定!B5,\"税込\",\"税抜\")";
+        // A formula that uses an error value: the preview shows #DIV/0! and links back to B15.
+        summary.Cell("A20").Value = "エラーを参照する例";
+        summary.Cell("B20").FormulaA1 = "IFERROR(B15*2,0)";
         settings.Cell("A6").Value = "保存結果がない数式の例";
         settings.Cell("B6").FormulaA1 = "B3+1";
         summary.Range("B3:B13").Style.NumberFormat.Format = "#,##0";

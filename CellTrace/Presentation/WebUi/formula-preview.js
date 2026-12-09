@@ -12,16 +12,19 @@ function formulaValueParts(formula, operands, lookup) {
         const original = formula.slice(operand.start, end);
         const source = operand.sheet && operand.address ? lookup(operand.sheet, operand.address) : null;
         const raw = operand.literal != null ? numberLiteral(operand.literal) : previewLiteral(source, operand.acceptsText === true);
+        // Every cell operand links to its cell, also when its value is not shown (blank, unsaved, text in SUM),
+        // so the cause of an error or a missing result can be followed from here.
+        const link = operand.sheet && operand.address ? { sheet: operand.sheet, address: operand.address } : {};
         parts.push({ text: formula.slice(cursor, operand.start) });
         if (source?.valueState === 'missingCache')
-            parts.push({ text: '〔未取得〕' });
+            parts.push({ text: '〔未取得〕', ...link });
         else if (raw === null)
-            parts.push({ text: original });
+            parts.push({ text: original, ...link });
         else {
             const signed = /^[+-]/.test(raw);
             if (signed)
                 parts.push({ text: '(' });
-            parts.push({ text: raw, sheet: source ? operand.sheet : null, address: source ? operand.address : null });
+            parts.push({ text: raw, ...link });
             if (signed)
                 parts.push({ text: ')' });
         }
@@ -35,7 +38,7 @@ function numberLiteral(text) {
     return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text) ? text : null;
 }
 /**
- * The saved value written as an Excel literal: numbers anywhere, text ("済") and TRUE/FALSE only where the
+ * The saved value written as an Excel literal: numbers and errors anywhere, text ("済") and TRUE/FALSE only where the
  * analyzer marked the operand as compared, joined or chosen by IF. Long text is shortened for display.
  */
 function previewLiteral(source, acceptsText) {
@@ -43,6 +46,9 @@ function previewLiteral(source, acceptsText) {
         return null;
     if (source.valueType === 'Number')
         return numberLiteral(source.value);
+    // An error passes through any calculation, so it is shown wherever it is used: #DIV/0!, #N/A, ...
+    if (source.valueType === 'Error')
+        return /^#[A-Z0-9/!?_]+$/i.test(source.value) ? source.value : null;
     if (!acceptsText)
         return null;
     if (source.valueType === 'Boolean')
