@@ -18,3 +18,11 @@ tasks:
         -p:DebugType=none
         -p:DebugSymbols=false
         -p:PublishDocumentationFiles=false
+
+  sample:
+    desc: Regenerate CellTrace/samples/SalesSample.xlsx from SalesSample.cs
+    # The test compares the bundled sample with the generator; this variable makes it rewrite the file first.
+    env:
+      CELLTRACE_UPDATE_SAMPLE: '1'
+    cmds:
+      - dotnet test CellTrace.slnx -- --filter-class "*SalesSampleTests"

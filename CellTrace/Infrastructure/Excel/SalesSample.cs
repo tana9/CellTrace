@@ -44,6 +44,10 @@ internal static class SalesSample
         settings.Cell("B3").Value = 0.10;
         settings.Cell("B3").Style.NumberFormat.Format = "0%";
         settings.Range("B3").AddToNamed("SampleRate");
+        settings.Cell("A4").Value = "締め状況";
+        settings.Cell("B4").Value = "締め済";
+        settings.Cell("A5").Value = "税込で表示";
+        settings.Cell("B5").Value = true;
         summary.Cell("A3").Value = "売上合計";
         summary.Cell("B3").FormulaA1 = "SUM(SalesAmounts)";
         summary.Cell("A4").Value = "加算額";
@@ -68,9 +72,15 @@ internal static class SalesSample
         summary.Cell("B16").FormulaA1 = "INDIRECT(\"B3\")";
         summary.Cell("A17").Value = "参照先は固定の条件分岐";
         summary.Cell("B17").FormulaA1 = "IF(B3>0,B3,B4)";
+        // The formula preview shows text and TRUE/FALSE where they are compared or chosen by IF.
+        summary.Cell("A18").Value = "文字で分岐する例";
+        summary.Cell("B18").FormulaA1 = "IF(設定!B4=\"締め済\",B5,\"集計中\")";
+        summary.Cell("A19").Value = "TRUE/FALSEで分岐する例";
+        summary.Cell("B19").FormulaA1 = "IF(設定!B5,\"税込\",\"税抜\")";
         settings.Cell("A6").Value = "保存結果がない数式の例";
         settings.Cell("B6").FormulaA1 = "B3+1";
         summary.Range("B3:B13").Style.NumberFormat.Format = "#,##0";
+        summary.Cell("B18").Style.NumberFormat.Format = "#,##0";
         foreach (var ws in book.Worksheets) ws.Columns(1, 5).Width = 19;
         sales.Range("A3:E3").Style.Font.Bold = true;
         summary.Range("A5:B5").Style.Font.Bold = true;

@@ -729,4 +729,11 @@ console.log('PASS: search results beyond the first page are shown on request');
  const linked=run(`formulaValueParts('=A1',[{start:1,length:2,sheet:'S',address:'A1',acceptsText:true}],(s,a)=>previewCells[a])`);
  a.equal(linked[1].address,'A1','a substituted text value links back to its cell');
 }
+// The bundled sample shows both cases in the real panel.
+run('loadWorkbook(workbook)');
+const previewOf=address=>{run(`go(state('集計','${address}'))`);return elements['formula-preview'].children.map(part=>part.textContent).join('');};
+a.equal(previewOf('B18'),'=IF("締め済"="締め済",12364,"集計中")');
+a.equal(previewOf('B19'),'=IF(TRUE,"税込","税抜")');
+const trueLink=elements['formula-preview'].children.find(part=>part.textContent==='TRUE');
+trueLink.click();a.equal(elements.selected.textContent,'設定!B5','TRUE links back to the cell it came from');
 console.log('PASS: formula preview shows text and TRUE/FALSE where they are compared, joined or chosen');
