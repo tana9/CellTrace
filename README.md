@@ -33,7 +33,9 @@ dotnet test CellTrace.slnx
 
 [Go Task](https://taskfile.dev/) を使う場合は、リポジトリ直下で `task release` を実行します。出力は `artifacts/release/CellTrace.exe` です。実行ファイルは1本で、.NETランタイム・Web画面・サンプルを同梱します。WebView2 Runtimeは実行先に別途必要です。
 
-Web画面を編集した場合は `npm install`、`npm run build:web`、`npm run check:web` の順に実行します。生成済みJavaScriptはリポジトリに含まれるため、通常のC#ビルドだけならNode.jsは不要です。
+Web画面のスクリプトは `CellTrace/Presentation/WebSource` のTypeScriptを編集します。`WebUi` のJavaScriptは生成物なので直接編集しません。編集後は `npm ci`、`npm run build:web`、`npm run check:web` の順に実行します。生成済みJavaScriptはリポジトリに含まれるため、通常のC#ビルドだけならNode.jsは不要です。
+
+GitHub Actions の **Checks** は、`main` へのpushとプルリクエストで、C#テスト・生成済みJavaScriptの整合性・Web画面のスモークテストを実行します。配布用EXEの公開は行いません。
 
 [開発計画](docs/PLAN.md) · [公開前チェック](docs/PUBLISHING.md)
 

@@ -6,6 +6,9 @@
  Title="CellTrace | Excel 参照ビュー" Width="1280" Height="840" MinWidth="750" MinHeight="560"
  FontFamily="Segoe UI, Yu Gothic UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
  AllowDrop="True" PreviewDragOver="Drop_DragOver" PreviewDragLeave="Drop_DragLeave" PreviewDrop="Drop_File">
+ <Window.Resources>
+  <BooleanToVisibilityConverter x:Key="BooleanVisibility"/>
+ </Window.Resources>
  <Grid Background="Transparent">
  <DockPanel Background="Transparent">
   <Border DockPanel.Dock="Top" Background="Transparent" Padding="18,9">
@@ -41,7 +44,65 @@
     </StackPanel>
    </DockPanel>
   </Border>
-  <wv:WebView2 x:Name="Preview" Visibility="Collapsed"/>
+  <Border x:Name="WorkbookLoadErrorBanner" DockPanel.Dock="Top" Margin="18,0,18,8" Padding="14,10"
+          Visibility="{Binding HasLoadError, Converter={StaticResource BooleanVisibility}}"
+          Background="#FFF4E8" BorderBrush="#E5AB70" BorderThickness="1" CornerRadius="8"
+          AutomationProperties.Name="{Binding LoadError.Title}">
+   <DockPanel LastChildFill="True">
+    <Button x:Name="DismissLoadErrorButton" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0"
+            Content="閉じる" AutomationProperties.Name="読み込みエラーを閉じる"
+            Padding="10,4" Click="DismissLoadError_Click"/>
+    <StackPanel>
+     <TextBlock x:Name="WorkbookLoadErrorTitle" FontWeight="SemiBold" FontSize="15" Foreground="#713D15"
+                Text="{Binding LoadError.Title}" ToolTip="{Binding LoadError.Title}"
+                TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Assertive"/>
+     <TextBlock x:Name="WorkbookLoadErrorCurrentView" Margin="0,3,0,0" FontWeight="SemiBold" Foreground="#553821"
+                Text="{Binding LoadError.CurrentView}" ToolTip="{Binding LoadError.CurrentView}" TextTrimming="CharacterEllipsis"/>
+     <TextBlock Margin="0,3,0,0" Foreground="#553821" MaxHeight="52" TextWrapping="Wrap"
+                Text="{Binding LoadError.Detail}" ToolTip="{Binding LoadError.Detail}"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Grid>
+   <wv:WebView2 x:Name="Preview">
+    <wv:WebView2.Style>
+     <!-- WebView2 is a separate native surface. Hide it while the WPF loading card is shown. -->
+     <Style TargetType="{x:Type wv:WebView2}">
+      <Setter Property="Visibility" Value="Hidden"/>
+      <Style.Triggers>
+       <MultiDataTrigger>
+        <MultiDataTrigger.Conditions>
+         <Condition Binding="{Binding IsReady}" Value="True"/>
+         <Condition Binding="{Binding IsLoadingWorkbook}" Value="False"/>
+        </MultiDataTrigger.Conditions>
+        <Setter Property="Visibility" Value="Visible"/>
+       </MultiDataTrigger>
+      </Style.Triggers>
+     </Style>
+    </wv:WebView2.Style>
+   </wv:WebView2>
+   <Border x:Name="WorkbookLoadingPanel" AutomationProperties.AutomationId="WorkbookLoadingPanel"
+           Visibility="{Binding IsLoadingWorkbook, Converter={StaticResource BooleanVisibility}}"
+           Background="#F3F8F5" AutomationProperties.Name="Excelの読み込み状況">
+    <Border Width="448" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+            Padding="28,24" Background="White" BorderBrush="#C8DAD0" BorderThickness="1" CornerRadius="12">
+     <StackPanel>
+      <TextBlock x:Name="WorkbookLoadingTitle" Text="{Binding LoadingWorkbook.Title, TargetNullValue=''}"
+                 FontSize="23" FontWeight="SemiBold" Foreground="#16362A" AutomationProperties.LiveSetting="Polite"/>
+      <TextBlock Text="{Binding LoadingWorkbook.FileName, TargetNullValue=''}"
+                 Margin="0,7,0,0" Foreground="#305748" TextTrimming="CharacterEllipsis"
+                 ToolTip="{Binding LoadingWorkbook.FileName}"/>
+      <ProgressBar x:Name="WorkbookLoadProgressBar" Margin="0,18,0,12" Height="8"
+                   Minimum="0" Maximum="100" Value="{Binding LoadingWorkbook.Percent, Mode=OneWay, FallbackValue=0}"
+                   IsIndeterminate="{Binding LoadingWorkbook.IsIndeterminate, Mode=OneWay, FallbackValue=True}"
+                   Foreground="#19815B" AutomationProperties.Name="Excelの読み込み進捗"
+                   AutomationProperties.ItemStatus="{Binding LoadingWorkbook.Detail}"/>
+      <TextBlock x:Name="WorkbookLoadingDetail" Text="{Binding LoadingWorkbook.Detail, TargetNullValue=''}"
+                 TextWrapping="Wrap" Foreground="#3A5750" FontSize="13"/>
+     </StackPanel>
+    </Border>
+   </Border>
+  </Grid>
  </DockPanel>
  <Border x:Name="DropCue" Visibility="Collapsed" IsHitTestVisible="False" Margin="8"
          CornerRadius="10" BorderBrush="#2789CD" BorderThickness="2" Background="#182789CD">

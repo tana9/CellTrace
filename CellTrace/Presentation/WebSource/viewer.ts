@@ -25,6 +25,9 @@ interface ViewerBridge {postMessage(message:string):void}
 const sumChecks=new Map<string,string>();
 let backHistory:NavigationSnapshot[], forwardHistory:NavigationSnapshot[], lastAddress:Map<string,string>;
 const historyLimit = 60;
+const impactPageSize = 50;
+let impactPage=0;
+let impactCache:{key:string; results:CellKey[]}|null=null;
 const sheetKey = (s:string) => findSheetName(s, sheets);
 function button(s:string,f:()=>void){const b=el('button',s);b.type='button';b.addEventListener('click',f);return b}
 function cell(s:string,a:string){return sheets.get(norm(s))?.map.get(a)}
@@ -37,27 +40,29 @@ function setScroll(element:Element|null,pos:ScrollPosition){if(element){element.
 function saveTraceScroll(){if(mode==='trace')traceView.scroll=readScroll($('trace-tree'))}
 function snapshot():NavigationSnapshot{
  saveTraceScroll();
- return {current,navigationOrigin,mode,emphasis,traceView,grid:readScroll($('sheet-scroll')),page:readScroll(document.scrollingElement)};
+ return {current,navigationOrigin,mode,emphasis,traceView,impactPage,grid:readScroll($('sheet-scroll')),page:readScroll(document.scrollingElement)};
 }
 function pushHistory(stack:NavigationSnapshot[],entry:NavigationSnapshot){stack.push(entry);if(stack.length>historyLimit)stack.shift()}
 function go(next:CellKey,{range=null,setOrigin=false,focusGrid=false,record=true}:GoOptions={}){
  const name=sheetKey(next.sheet);
  if(!name)return;
- next={...next,sheet:name};
+ const sheet=sheets.get(norm(name))!;
+ next=state(name,selectionAddress(next.addr,sheet.merges));
  const changed=id(next.sheet,next.addr)!==id(current.sheet,current.addr);
  const rangeChanged=(range?.addr??null)!==(emphasis?.addr??null);
- if(record&&(changed||rangeChanged)){
-  pushHistory(backHistory,snapshot());
-  forwardHistory=[];
- }else saveTraceScroll();
+ const addHistory=record&&(changed||rangeChanged);
+ if(addHistory)pushHistory(backHistory,snapshot());
+ else saveTraceScroll();
+ // Grid clicks and arrow moves don't add entries, but can still fork the journey.
+ if(changed||addHistory)forwardHistory=[];
  if(setOrigin)navigationOrigin=next;
- if(changed)traceView=newTraceView();
+ if(changed){traceView=newTraceView();impactPage=0;impactCache=null}
  current=next;emphasis=range;closeCellSearch();render(focusGrid);
 }
 function navigateHistory(from:NavigationSnapshot[],to:NavigationSnapshot[]){
  const target=from.pop();if(!target)return;
  pushHistory(to,snapshot());
- ({current,navigationOrigin,mode,emphasis,traceView}=target);
+ ({current,navigationOrigin,mode,emphasis,traceView,impactPage}=target);
  closeCellSearch();render(true,target);
 }
 function setReferenceMode(next:ReferenceMode){
@@ -82,12 +87,18 @@ function loadWorkbook(data:WorkbookDto, revision=0, report?:{includeReview:boole
  $('check-status').textContent='';
  $('check-menu').removeAttribute('open');
  sumChecks.clear();
+ impactPage=0;
+ impactCache=null;
+ pinnedCells.clear();
+ renderPinnedCells();
  formulaResults.reset();
  $('sum-check').removeAttribute('open');
  closeCellSearch();sheets=new Map(wb.sheets.map(s=>[norm(s.name),{...s,map:new Map(s.cells.map(c=>[c.address,c])),merges:s.mergedRanges.map(r=>rect(split(r)[1])).filter((range): range is NonNullable<typeof range>=>range!==null), widths:new Map<number,number>(), reviewByAddress:new Map<string,FormulaReviewDto>((report?.includeReview?s.reviewFindings??[]:[]).map(finding=>[finding.address,finding]))}]));
  if(!sheets.size)throw Error('表示できるワークシートがありません。');
  index=new Map();for(const s of wb.sheets)for(const c of s.cells)if(c.analysis)index.set(id(s.name,c.address),{sheet:s.name,addr:c.address,...c.analysis});
- const first=wb.sheets[0];current=navigationOrigin=state(first.name,first.cells.find(c=>c.formula)?.address??first.cells[0]?.address??'A1');backHistory=[];forwardHistory=[];lastAddress=new Map();traceView=newTraceView();mode='src';emphasis=null;$('welcome').hidden=true;$('workspace').hidden=false;$('drop-cue-text').textContent='ここに .xlsx をドロップして切り替え';if(reviewReady)updateCheckStatus();render();return true;
+ const first=sheets.values().next().value!;
+ const firstAddress=first.cells.find(c=>c.formula)?.address??first.cells[0]?.address??'A1';
+ current=navigationOrigin=state(first.name,selectionAddress(firstAddress,first.merges));backHistory=[];forwardHistory=[];lastAddress=new Map();traceView=newTraceView();mode='src';emphasis=null;$('welcome').hidden=true;$('workspace').hidden=false;$('drop-cue-text').textContent='ここに .xlsx をドロップして切り替え';if(reviewReady)updateCheckStatus();render();return true;
 }
 function render(focusGrid=false,viewport:NavigationSnapshot|null=null){
  const {sheet,addr}=current;
@@ -127,9 +138,45 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();
  switchSheet(e.key==='PageUp'?-1:1);
 },true);
+const pinnedCells=new Map<string,CellKey>();
+
+function renderPinButton(){
+ const pinButton=$('pin-current');
+ const pinned=pinnedCells.has(id(current.sheet,current.addr));
+ pinButton.textContent=pinned?'ピン留めを解除':'ピン留め';
+ pinButton.setAttribute('aria-pressed',String(pinned));
+}
+
+function renderPinnedCells(){
+ $('pinned-panel').hidden=pinnedCells.size===0;
+ $('pinned-count').textContent=`ピン留めしたセル（${pinnedCells.size}件）`;
+ $('pinned-list').replaceChildren(...Array.from(pinnedCells,([key,target])=>{
+  const row=el('li');
+  const jump=button(key,()=>go(target,{focusGrid:true}));
+  jump.className='pin-jump';
+  jump.title=key;
+  const remove=button('解除',()=>{
+   pinnedCells.delete(key);
+   renderPinnedCells();
+   renderPinButton();
+   $('pin-current').focus({preventScroll:true});
+  });
+  remove.setAttribute('aria-label',`${key}のピン留めを解除`);
+  row.append(jump,remove);
+  return row;
+ }));
+}
+
+$('pin-current').addEventListener('click',()=>{
+ const key=id(current.sheet,current.addr);
+ if(!pinnedCells.delete(key))pinnedCells.set(key,current);
+ renderPinnedCells();
+ renderPinButton();
+});
 const sourcePreview=new SourcePreview(cell,display);
 function renderSelection(sheet:string,addr:string,c:CellDto|undefined,refs:readonly FormulaReferenceDto[]){
  sourcePreview.clear();
+ renderPinButton();
  $('sheet-title').textContent=sheet;$('summary').setAttribute('data-state',c?.valueState??'blank');$('address').value=id(sheet,addr);$('address').removeAttribute('aria-invalid');$('selected').textContent=id(sheet,addr);$('value').textContent=display(c);$('formula').textContent=c?.formula??'なし';
  $('formula-preview-panel').hidden=!c?.formula;
  renderFormulaValueLinks(c);
@@ -292,6 +339,7 @@ function renderReferences(sheet:string,p:CellPosition,a:FormulaAnalysisDto){
  const trace=mode==='trace';
  $('trace-panel').hidden=!trace;
  $('links-table').hidden=trace;
+ if(mode!=='impact')$('impact-pager').hidden=true;
  if(trace){
   $('trace-tree').replaceChildren(createReferenceTree(current,{
    lookup:cell, display,
@@ -305,9 +353,22 @@ function renderReferences(sheet:string,p:CellPosition,a:FormulaAnalysisDto){
   return;
  }
  $('trace-tree').replaceChildren();
- const links:readonly FormulaReferenceDto[]=mode==='src'?a.refs:[...index.values()]
-  .filter(x=>x.refs.some(r=>r.literal==null&&r.sheet===sheet&&includes(r,p)))
-  .flatMap(x=>{const bounds=rect(x.addr);return bounds?[{sheet:x.sheet,...bounds}]:[]});
+ if(mode==='impact'){
+  const key=id(sheet,p.addr);
+  if(impactCache?.key!==key){
+   const results:CellKey[]=[];
+   for(const candidate of index.values())
+    if(candidate.refs.some(r=>r.literal==null&&r.sheet===sheet&&includes(r,p)))results.push(candidate);
+   impactCache={key,results};
+  }
+  renderImpactPage(impactCache.results);
+  $('notice').textContent='数式に書かれた直接の参照関係のみ。動的参照や条件分岐の実行結果は保証しません。';
+ }else{
+  renderReferenceRows(a.refs,a.warnings.length?'確定できた参照元なし':'検出した参照元なし',sheet);
+  $('notice').textContent=a.warnings.join(' ／ ');
+ }
+}
+function renderReferenceRows(links:readonly FormulaReferenceDto[],emptyText:string,previewFrom?:string){
  $('links').replaceChildren(...links.map(r=>{const tr=el('tr'),td=el('td');if(r.literal!=null){td.textContent=r.alias+'（名前付き定数）';tr.append(td,el('td',r.literal));return tr}
   const label=(r.alias?r.alias+' → ':'')+id(r.sheet,r.addr);
   if(reportMode&&!sheetKey(r.sheet)){
@@ -315,11 +376,37 @@ function renderReferences(sheet:string,p:CellPosition,a:FormulaAnalysisDto){
    return tr;
   }
   const link=button(label,()=>go(state(r.sheet,ab(r.c1)+r.r1),{range:r,focusGrid:true}));
-  if(mode==='src')sourcePreview.bind(link,r,sheet);
+  if(previewFrom!==undefined)sourcePreview.bind(link,r,previewFrom);
   td.append(link);
   tr.append(td,el('td',r.r1===r.r2&&r.c1===r.c2?display(cell(r.sheet,ab(r.c1)+r.r1)):'範囲'));return tr}));
- if(!links.length){const tr=el('tr'),td=el('td',mode==='src'?(a.warnings.length?'確定できた参照元なし':'検出した参照元なし'):'静的に特定できた影響先なし');td.colSpan=2;tr.append(td);$('links').append(tr)}
- $('notice').textContent=mode==='src'?a.warnings.join(' ／ '):'数式に書かれた直接の参照関係のみ。動的参照や条件分岐の実行結果は保証しません。';
+ if(!links.length){const tr=el('tr'),td=el('td',emptyText);td.colSpan=2;tr.append(td);$('links').append(tr)}
+}
+function renderImpactPage(results:readonly CellKey[]){
+ const total=results.length;
+ const lastPage=Math.max(0,Math.ceil(total/impactPageSize)-1);
+ impactPage=Math.max(0,Math.min(impactPage,lastPage));
+ const start=impactPage*impactPageSize,end=Math.min(total,start+impactPageSize);
+ const range=results.slice(start,end).flatMap(x=>{
+  const bounds=rect(x.addr);
+  return bounds?[{sheet:x.sheet,...bounds}]:[];
+ });
+ renderReferenceRows(range,'静的に特定できた影響先なし');
+ const number=(value:number)=>value.toLocaleString('ja-JP');
+ $('impact-pager').hidden=total===0;
+ $('impact-page-status').textContent=total?`${number(start+1)}〜${number(end)}件 / 全${number(total)}件`:'';
+ $('impact-page-controls').hidden=lastPage===0;
+ ($('impact-prev') as HTMLButtonElement).disabled=impactPage===0;
+ ($('impact-next') as HTMLButtonElement).disabled=impactPage===lastPage;
+}
+function moveImpactPage(step:number,trigger:HTMLButtonElement){
+ if(mode!=='impact'||!impactCache||trigger.disabled)return;
+ impactPage+=step;
+ renderImpactPage(impactCache.results);
+ if(trigger.disabled)$('impact-page-status').focus({preventScroll:true});
+}
+for(const [id,step] of [['impact-prev',-1],['impact-next',1]] as const){
+ const pageButton=$(id) as HTMLButtonElement;
+ pageButton.addEventListener('click',()=>moveImpactPage(step,pageButton));
 }
 function openReviewCell(target:CellKey){go(target,{focusGrid:true})}
 const formulaResults=new FormulaResultsPanel(target=>go(state(target.sheet,target.addr),{focusGrid:true,range:target.range}));

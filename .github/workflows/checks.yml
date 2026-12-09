@@ -1,0 +1,36 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows tests and web checks
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '11.0.x'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: Install web tooling
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check generated JavaScript
+        run: npm run check:web
+      - name: Build and run C# tests
+        run: dotnet test CellTrace.slnx --configuration Debug
+      # The bundled sample reader test writes the snapshot used by the viewer smoke test.
+      - name: Smoke-test the viewer
+        run: node CellTrace.Tests/viewer-smoke.cjs

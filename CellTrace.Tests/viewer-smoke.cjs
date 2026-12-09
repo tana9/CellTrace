@@ -39,6 +39,31 @@ elements.address.value='集計!J22';elements.jump.submit({preventDefault(){}});
 key('ArrowRight');key('ArrowDown');a.equal(elements.selected.textContent,'集計!K23');
 console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and viewport shift');
 
+elements.address.value='売上明細!C1';elements.jump.submit({preventDefault(){}});
+a.equal(elements.selected.textContent,'売上明細!A1');
+a.equal(elements.address.value,'売上明細!A1');
+const mergedSelection=elements.grid.all().find(x=>x.tabIndex===0);
+a.equal(mergedSelection.textContent,'売上明細（すべて架空）');
+a.equal(elements.value.textContent,mergedSelection.textContent);
+a.equal(mergedSelection.focused,true);
+a.equal(elements.origin.disabled,true);
+key('ArrowRight');a.equal(elements.selected.textContent,'売上明細!F1');
+const mergedReferenceWorkbook=JSON.parse(JSON.stringify(ctx.workbook));
+mergedReferenceWorkbook.sheets.find(s=>s.name==='売上明細').cells.push({
+ address:'H99', formula:'=C1', value:'0', valueType:'Number', valueState:'cached',
+ analysis:{refs:[{sheet:'売上明細',addr:'C1',r1:1,r2:1,c1:3,c2:3}],warnings:[]}
+});
+ctx.mergedReferenceWorkbook=mergedReferenceWorkbook;
+run('loadWorkbook(mergedReferenceWorkbook)');
+elements.address.value='売上明細!H99';elements.jump.submit({preventDefault(){}});
+const mergedLink=elements.links.children[0].children[0].children[0];
+a.equal(mergedLink.textContent,'売上明細!C1');
+mergedLink.click();
+a.equal(elements.selected.textContent,'売上明細!A1');
+a.equal(elements.value.textContent,'売上明細（すべて架空）');
+run('loadWorkbook(workbook)');
+console.log('PASS: entering a merged interior address selects its anchor and shows the same value in grid and detail');
+
 elements.address.value='集計!A1';elements.jump.submit({preventDefault(){}});
 const resizeHandle = () => elements.grid.all().find(x=>x.title?.startsWith('A列の幅を調整'));
 const colWidth = () => elements.grid.children[0].children[1].style.width;
@@ -208,6 +233,27 @@ elements.back.click();a.equal(elements.selected.textContent,'Test!A1');
 run('loadWorkbook(workbook)');
 a.equal(elements.back.disabled,true);a.equal(elements.forward.disabled,true);
 console.log('PASS: back and forward restore tree branches, pagination and scroll; new navigation forks history');
+
+for(const move of [
+ () => key('ArrowRight'),
+ () => elements.grid.all().find(x=>x.title==='集計!C99').click()
+]){
+ elements.address.value='集計!A99';elements.jump.submit({preventDefault(){}});
+ elements.address.value='集計!B5';elements.jump.submit({preventDefault(){}});
+ elements.back.click();
+ a.equal(elements.selected.textContent,'集計!A99');
+ a.equal(elements.forward.disabled,false);
+ key('ArrowLeft'); // A boundary no-op must not erase a valid forward entry.
+ elements.grid.all().find(x=>x.tabIndex===0).click(); // Nor should clicking the current cell.
+ a.equal(elements.forward.disabled,false);
+ const before=run('backHistory.length');
+ move();
+ a.match(elements.selected.textContent,/^集計![BC]99$/);
+ a.equal(run('backHistory.length'),before);
+ a.equal(elements.forward.disabled,true);
+}
+run('loadWorkbook(workbook)');
+console.log('PASS: arrow moves and grid clicks clear stale forward history without adding back entries');
 
 elements.address.value='単価';elements.jump.submit({preventDefault(){}});
 a.equal(elements['cell-search'].hidden,false);
@@ -415,3 +461,133 @@ a.equal(elements.grid.children[1].children[0].children.length,11);
 a.equal(elements.grid.children[2].children.length,22);
 a.equal(elements.selected.textContent,'集計!XFD1048576');
 console.log('PASS: larger viewport shows more rows and columns; resize keeps selection at Excel boundary');
+
+const impactSheet='Impact';
+const impactRefs=[
+ {sheet:impactSheet,addr:'C1',r1:1,r2:1,c1:3,c2:3},
+ {sheet:impactSheet,addr:'C1:C2',r1:1,r2:2,c1:3,c2:3}
+];
+ctx.impactWorkbook={fileName:'Impact.xlsx',sheets:[{
+ name:impactSheet,mergedRanges:[],
+ cells:Array.from({length:123},(_,i)=>({
+  address:'B'+(i+1),formula:'=C1+SUM(C1:C2)',value:'0',valueType:'Number',valueState:'cached',
+  analysis:{refs:i===0?[...impactRefs,{sheet:impactSheet,addr:'C3',r1:3,r2:3,c1:3,c2:3}]:impactRefs,warnings:[]}
+ }))
+}]};
+const impactJump=address=>{
+ elements.address.value=impactSheet+'!'+address;
+ elements.jump.submit({preventDefault(){}});
+};
+const impactRows=()=>elements.links.children.map(row=>row.children[0].children[0]?.textContent).filter(Boolean);
+const impactElements={
+ pager:elements['impact-pager'],status:elements['impact-page-status'],
+ controls:elements['impact-page-controls'],prev:elements['impact-prev'],next:elements['impact-next']
+};
+for(const loadImpact of ['loadWorkbook(impactWorkbook)','loadWorkbook(impactWorkbook,0,{includeReview:false})']){
+ run(loadImpact);
+ a.equal(impactElements.pager.hidden,true);
+ impactJump('C1');elements.impact.click();
+ a.equal(impactElements.pager.hidden,false);
+ a.equal(impactElements.status.textContent,'1〜50件 / 全123件');
+ a.equal(impactRows().length,50);
+ a.equal(impactRows()[0],'Impact!B1');
+ a.equal(impactRows().at(-1),'Impact!B50');
+ a.equal(impactElements.prev.disabled,true);
+ a.equal(impactElements.next.disabled,false);
+ impactElements.next.click();
+ a.equal(impactElements.status.textContent,'51〜100件 / 全123件');
+ a.equal(impactRows()[0],'Impact!B51');
+ impactElements.next.click();
+ a.equal(impactElements.status.textContent,'101〜123件 / 全123件');
+ a.equal(impactRows().length,23);
+ a.equal(impactRows().at(-1),'Impact!B123');
+ a.equal(impactElements.next.disabled,true);
+ elements.links.children.at(-1).children[0].children[0].click();
+ a.equal(elements.selected.textContent,'Impact!B123');
+ a.equal(impactElements.pager.hidden,true);
+ elements.back.click();
+ a.equal(elements.selected.textContent,'Impact!C1');
+ a.equal(impactElements.status.textContent,'101〜123件 / 全123件');
+ impactElements.prev.click();
+ a.equal(impactRows()[0],'Impact!B51');
+ impactJump('C2');
+ a.equal(impactElements.status.textContent,'1〜50件 / 全123件');
+ impactJump('C3');
+ a.equal(impactElements.status.textContent,'1〜1件 / 全1件');
+ a.equal(impactElements.controls.hidden,true);
+ impactJump('C4');
+ a.equal(impactElements.pager.hidden,true);
+ a.match(elements.links.children[0].children[0].textContent,/影響先なし/);
+ elements.sources.click();
+ a.equal(impactElements.pager.hidden,true);
+}
+run('loadWorkbook(workbook)');
+a.equal(impactElements.pager.hidden,true);
+console.log('PASS: impact pagination in app and exported viewer; distinct matching cells, bounded rendering, exact counts, jump/back, and reset');
+
+vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/workbook-transfer.js','utf8'),ctx);
+ctx.transferHeader={
+ workbook:{fileName:'Large.xlsx',sheets:[
+  {name:'Front',mergedRanges:[],cells:[]},
+  {name:'Empty',mergedRanges:[],cells:[]},
+  {name:'Back',mergedRanges:[],cells:[]}
+ ]},
+ cellCounts:[2,0,1]
+};
+ctx.frontCells=[
+ {address:'B1',formula:'=Back!A1',value:'42',valueType:'Number',valueState:'cached',
+  analysis:{refs:[{sheet:'Back',addr:'A1',r1:1,r2:1,c1:1,c2:1}],warnings:[]}},
+ {address:'B2',value:'備考',valueType:'Text',valueState:'input'}
+];
+ctx.backCells=[{address:'A1',value:'42',valueType:'Number',valueState:'input'}];
+a.equal(run('beginWorkbookTransfer(transferHeader,80)'),true);
+a.equal(run('appendWorkbookCells(79,0,0,[frontCells[0]])'),false);
+a.equal(run('appendWorkbookCells(80,0,1,[frontCells[1]])'),false);
+a.equal(run('appendWorkbookCells(80,1,0,backCells)'),false);
+a.equal(run('appendWorkbookCells(80,0,0,[frontCells[0]])'),true);
+a.equal(run('finishWorkbookTransfer(80)'),false);
+a.equal(elements.selected.textContent,'集計!B3');
+run('cancelWorkbookTransfer(80)');
+a.equal(run('appendWorkbookCells(80,0,1,[frontCells[1]])'),false);
+a.equal(run('beginWorkbookTransfer(transferHeader,81)'),true);
+a.equal(run('appendWorkbookCells(81,0,0,[frontCells[0]])'),true);
+a.equal(run('appendWorkbookCells(81,0,1,[frontCells[1]])'),true);
+a.equal(run('appendWorkbookCells(81,2,0,backCells)'),true);
+a.equal(elements.selected.textContent,'集計!B3');
+a.equal(run('finishWorkbookTransfer(81)'),true);
+a.equal(elements.selected.textContent,'Front!B1');
+a.equal(elements.value.textContent,'42');
+a.equal(elements.tabs.children.length,3);
+a.equal(run('beginWorkbookTransfer(transferHeader,80)'),false);
+elements.links.children[0].children[0].children[0].click();
+a.equal(elements.selected.textContent,'Back!A1');
+a.equal(elements.value.textContent,'42');
+console.log('PASS: streamed workbook keeps previous view until complete; rejects stale, invalid and partial batches; preserves cross-sheet references');
+
+// Pins use the workbook's sheet and address; navigation does not discard them.
+run('loadWorkbook(workbook)');
+const originalPinnedAddress=elements.selected.textContent;
+a.equal(elements['pinned-panel'].hidden,true);
+elements['pin-current'].click();
+a.equal(elements['pin-current'].attrs['aria-pressed'],'true');
+a.equal(elements['pinned-panel'].hidden,false);
+a.equal(elements['pinned-list'].children[0].children[0].textContent,originalPinnedAddress);
+elements.links.children[0].children[0].children[0].click();
+const secondPinnedAddress=elements.selected.textContent;
+a.notEqual(secondPinnedAddress,originalPinnedAddress);
+a.equal(elements['pin-current'].attrs['aria-pressed'],'false');
+elements['pin-current'].click();
+a.equal(elements['pinned-list'].children.length,2);
+elements['pinned-list'].children[0].children[0].click();
+a.equal(elements.selected.textContent,originalPinnedAddress);
+a.equal(elements['pin-current'].attrs['aria-pressed'],'true');
+elements['pinned-list'].children[1].children[1].click();
+a.equal(elements['pinned-list'].children.length,1);
+elements['pin-current'].click();
+a.equal(elements['pinned-panel'].hidden,true);
+elements['pin-current'].click();
+run('loadWorkbook(workbook)');
+a.equal(elements['pinned-panel'].hidden,true);
+a.equal(elements['pinned-list'].children.length,0);
+a.equal(elements['pin-current'].attrs['aria-pressed'],'false');
+console.log('PASS: session pins across sheets, jump, remove, toggle and workbook reset');

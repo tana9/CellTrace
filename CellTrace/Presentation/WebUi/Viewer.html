@@ -33,7 +33,12 @@
 <section id="cell-search" class="cell-search" aria-label="セル検索結果" hidden><div class="search-header"><strong id="search-summary" role="status"></strong><button type="button" id="close-search" aria-label="検索結果を閉じる">×</button></div><ul id="search-results"></ul></section></div>
 <div id="sheet-scroll" class="scroll"><table id="grid" class="grid" aria-labelledby="sheet-title"></table></div><div class="sheet-foot"><div id="tabs" class="tabs" aria-label="シート一覧" title="Ctrl＋Page Up：前のシート ／ Ctrl＋Page Down：次のシート"></div><div id="status" class="status" role="status"></div></div></section>
 <div id="panel-splitter" class="panel-splitter" role="separator" aria-label="詳細パネルの幅" aria-controls="detail-panel" aria-orientation="vertical" aria-valuemin="260" aria-valuemax="720" aria-valuenow="330" tabindex="0" title="ドラッグで幅を変更・ダブルクリックでリセット"></div>
-<aside class="panel" id="detail-panel"><div class="panel-head"><h2>セルの詳細</h2><span class="sheet-kicker">保存時の情報</span></div><div class="inspector-body"><div class="summary" id="summary"><div class="summary-label">選択中のセル</div><strong id="selected"></strong><div class="amount" id="value"></div><small class="value-status" id="vstatus"></small></div>
+<aside class="panel" id="detail-panel"><div class="panel-head"><h2>セルの詳細</h2><span class="sheet-kicker">保存時の情報</span></div><div class="inspector-body"><div class="summary" id="summary"><div class="summary-label">選択中のセル</div><strong id="selected"></strong><div class="amount" id="value"></div><small class="value-status" id="vstatus"></small>
+<button id="pin-current" class="pin-current" type="button" aria-pressed="false" aria-controls="pinned-panel">ピン留め</button>
+</div>
+<section id="pinned-panel" class="pinned-panel" aria-labelledby="pinned-count" hidden>
+<h3 id="pinned-count">ピン留めしたセル</h3><ul id="pinned-list"></ul>
+</section>
 <strong class="section-label">セルの数式</strong><div class="formula"><code id="formula"></code></div>
 <div id="formula-preview-panel" hidden>
 <strong class="section-label">参照値を入れた式</strong>
@@ -61,6 +66,10 @@
 </section>
 <div class="segment" role="group" aria-label="参照関係"><button id="sources">参照元</button><button id="trace">参照ツリー</button><button id="impact">影響先</button></div>
 <section id="trace-panel" aria-label="参照ツリー" hidden><p class="trace-help">＋で参照を展開。セル番地を押すと該当セルに移動します。</p><div id="trace-tree"></div></section>
+<div id="impact-pager" class="impact-pager" role="group" aria-label="影響先のページ" hidden>
+<span id="impact-page-status" role="status" tabindex="-1"></span>
+<span id="impact-page-controls" hidden><button id="impact-prev" type="button" aria-controls="links-table">前の50件</button><button id="impact-next" type="button" aria-controls="links-table">次の50件</button></span>
+</div>
 <table id="links-table" class="links"><thead><tr><th>セル・範囲</th><th>保存値</th></tr></thead><tbody id="links"></tbody></table><div class="notice" id="notice"></div></div></aside></div>
 <span id="source-preview-instructions" class="source-preview-a11y">フォーカスすると参照元を表示します。Enterで移動、Escapeでプレビューを閉じます。</span>
 <span id="source-preview-announcement" class="source-preview-a11y" role="status"></span>
@@ -68,4 +77,4 @@
 <h3>別シートの参照元 · 保存時の値</h3><strong id="source-preview-target"></strong><p id="source-preview-value"></p><table id="source-preview-grid" aria-label="参照元周辺のセル"></table>
 </section>
 <footer>保存済みの値を表示します。Excelの起動・再計算・外部参照の更新は行いません。</footer></main>
-<script src="references.js"></script><script src="sheet-interactions.js"></script><script src="formula-preview.js"></script><script src="reference-tree.js"></script><script src="cell-search.js"></script><script src="panel-splitter.js"></script><script src="formula-review.js"></script><script src="sum-range-check.js"></script><script src="formula-results.js"></script><script src="source-preview.js"></script><script src="viewer.js"></script><script src="workbook-drop.js"></script></html>
+<script src="references.js"></script><script src="sheet-interactions.js"></script><script src="formula-preview.js"></script><script src="reference-tree.js"></script><script src="cell-search.js"></script><script src="panel-splitter.js"></script><script src="formula-review.js"></script><script src="sum-range-check.js"></script><script src="formula-results.js"></script><script src="source-preview.js"></script><script src="viewer.js"></script><script src="workbook-transfer.js"></script><script src="workbook-drop.js"></script></html>

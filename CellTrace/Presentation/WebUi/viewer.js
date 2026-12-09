@@ -20,6 +20,9 @@ let reviewEnabled = false, reviewPending = false, reviewReady = false, workbookR
 const sumChecks = new Map();
 let backHistory, forwardHistory, lastAddress;
 const historyLimit = 60;
+const impactPageSize = 50;
+let impactPage = 0;
+let impactCache = null;
 const sheetKey = (s) => findSheetName(s, sheets);
 function button(s, f) { const b = el('button', s); b.type = 'button'; b.addEventListener('click', f); return b; }
 function cell(s, a) { return sheets.get(norm(s))?.map.get(a); }
@@ -38,7 +41,7 @@ function saveTraceScroll() { if (mode === 'trace')
     traceView.scroll = readScroll($('trace-tree')); }
 function snapshot() {
     saveTraceScroll();
-    return { current, navigationOrigin, mode, emphasis, traceView, grid: readScroll($('sheet-scroll')), page: readScroll(document.scrollingElement) };
+    return { current, navigationOrigin, mode, emphasis, traceView, impactPage, grid: readScroll($('sheet-scroll')), page: readScroll(document.scrollingElement) };
 }
 function pushHistory(stack, entry) { stack.push(entry); if (stack.length > historyLimit)
     stack.shift(); }
@@ -46,19 +49,25 @@ function go(next, { range = null, setOrigin = false, focusGrid = false, record =
     const name = sheetKey(next.sheet);
     if (!name)
         return;
-    next = { ...next, sheet: name };
+    const sheet = sheets.get(norm(name));
+    next = state(name, selectionAddress(next.addr, sheet.merges));
     const changed = id(next.sheet, next.addr) !== id(current.sheet, current.addr);
     const rangeChanged = (range?.addr ?? null) !== (emphasis?.addr ?? null);
-    if (record && (changed || rangeChanged)) {
+    const addHistory = record && (changed || rangeChanged);
+    if (addHistory)
         pushHistory(backHistory, snapshot());
-        forwardHistory = [];
-    }
     else
         saveTraceScroll();
+    // Grid clicks and arrow moves don't add entries, but can still fork the journey.
+    if (changed || addHistory)
+        forwardHistory = [];
     if (setOrigin)
         navigationOrigin = next;
-    if (changed)
+    if (changed) {
         traceView = newTraceView();
+        impactPage = 0;
+        impactCache = null;
+    }
     current = next;
     emphasis = range;
     closeCellSearch();
@@ -69,7 +78,7 @@ function navigateHistory(from, to) {
     if (!target)
         return;
     pushHistory(to, snapshot());
-    ({ current, navigationOrigin, mode, emphasis, traceView } = target);
+    ({ current, navigationOrigin, mode, emphasis, traceView, impactPage } = target);
     closeCellSearch();
     render(true, target);
 }
@@ -98,6 +107,10 @@ function loadWorkbook(data, revision = 0, report) {
     $('check-status').textContent = '';
     $('check-menu').removeAttribute('open');
     sumChecks.clear();
+    impactPage = 0;
+    impactCache = null;
+    pinnedCells.clear();
+    renderPinnedCells();
     formulaResults.reset();
     $('sum-check').removeAttribute('open');
     closeCellSearch();
@@ -109,8 +122,9 @@ function loadWorkbook(data, revision = 0, report) {
         for (const c of s.cells)
             if (c.analysis)
                 index.set(id(s.name, c.address), { sheet: s.name, addr: c.address, ...c.analysis });
-    const first = wb.sheets[0];
-    current = navigationOrigin = state(first.name, first.cells.find(c => c.formula)?.address ?? first.cells[0]?.address ?? 'A1');
+    const first = sheets.values().next().value;
+    const firstAddress = first.cells.find(c => c.formula)?.address ?? first.cells[0]?.address ?? 'A1';
+    current = navigationOrigin = state(first.name, selectionAddress(firstAddress, first.merges));
     backHistory = [];
     forwardHistory = [];
     lastAddress = new Map();
@@ -171,9 +185,43 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     switchSheet(e.key === 'PageUp' ? -1 : 1);
 }, true);
+const pinnedCells = new Map();
+function renderPinButton() {
+    const pinButton = $('pin-current');
+    const pinned = pinnedCells.has(id(current.sheet, current.addr));
+    pinButton.textContent = pinned ? 'ピン留めを解除' : 'ピン留め';
+    pinButton.setAttribute('aria-pressed', String(pinned));
+}
+function renderPinnedCells() {
+    $('pinned-panel').hidden = pinnedCells.size === 0;
+    $('pinned-count').textContent = `ピン留めしたセル（${pinnedCells.size}件）`;
+    $('pinned-list').replaceChildren(...Array.from(pinnedCells, ([key, target]) => {
+        const row = el('li');
+        const jump = button(key, () => go(target, { focusGrid: true }));
+        jump.className = 'pin-jump';
+        jump.title = key;
+        const remove = button('解除', () => {
+            pinnedCells.delete(key);
+            renderPinnedCells();
+            renderPinButton();
+            $('pin-current').focus({ preventScroll: true });
+        });
+        remove.setAttribute('aria-label', `${key}のピン留めを解除`);
+        row.append(jump, remove);
+        return row;
+    }));
+}
+$('pin-current').addEventListener('click', () => {
+    const key = id(current.sheet, current.addr);
+    if (!pinnedCells.delete(key))
+        pinnedCells.set(key, current);
+    renderPinnedCells();
+    renderPinButton();
+});
 const sourcePreview = new SourcePreview(cell, display);
 function renderSelection(sheet, addr, c, refs) {
     sourcePreview.clear();
+    renderPinButton();
     $('sheet-title').textContent = sheet;
     $('summary').setAttribute('data-state', c?.valueState ?? 'blank');
     $('address').value = id(sheet, addr);
@@ -386,6 +434,8 @@ function renderReferences(sheet, p, a) {
     const trace = mode === 'trace';
     $('trace-panel').hidden = !trace;
     $('links-table').hidden = trace;
+    if (mode !== 'impact')
+        $('impact-pager').hidden = true;
     if (trace) {
         $('trace-tree').replaceChildren(createReferenceTree(current, {
             lookup: cell, display,
@@ -399,9 +449,24 @@ function renderReferences(sheet, p, a) {
         return;
     }
     $('trace-tree').replaceChildren();
-    const links = mode === 'src' ? a.refs : [...index.values()]
-        .filter(x => x.refs.some(r => r.literal == null && r.sheet === sheet && includes(r, p)))
-        .flatMap(x => { const bounds = rect(x.addr); return bounds ? [{ sheet: x.sheet, ...bounds }] : []; });
+    if (mode === 'impact') {
+        const key = id(sheet, p.addr);
+        if (impactCache?.key !== key) {
+            const results = [];
+            for (const candidate of index.values())
+                if (candidate.refs.some(r => r.literal == null && r.sheet === sheet && includes(r, p)))
+                    results.push(candidate);
+            impactCache = { key, results };
+        }
+        renderImpactPage(impactCache.results);
+        $('notice').textContent = '数式に書かれた直接の参照関係のみ。動的参照や条件分岐の実行結果は保証しません。';
+    }
+    else {
+        renderReferenceRows(a.refs, a.warnings.length ? '確定できた参照元なし' : '検出した参照元なし', sheet);
+        $('notice').textContent = a.warnings.join(' ／ ');
+    }
+}
+function renderReferenceRows(links, emptyText, previewFrom) {
     $('links').replaceChildren(...links.map(r => {
         const tr = el('tr'), td = el('td');
         if (r.literal != null) {
@@ -415,19 +480,47 @@ function renderReferences(sheet, p, a) {
             return tr;
         }
         const link = button(label, () => go(state(r.sheet, ab(r.c1) + r.r1), { range: r, focusGrid: true }));
-        if (mode === 'src')
-            sourcePreview.bind(link, r, sheet);
+        if (previewFrom !== undefined)
+            sourcePreview.bind(link, r, previewFrom);
         td.append(link);
         tr.append(td, el('td', r.r1 === r.r2 && r.c1 === r.c2 ? display(cell(r.sheet, ab(r.c1) + r.r1)) : '範囲'));
         return tr;
     }));
     if (!links.length) {
-        const tr = el('tr'), td = el('td', mode === 'src' ? (a.warnings.length ? '確定できた参照元なし' : '検出した参照元なし') : '静的に特定できた影響先なし');
+        const tr = el('tr'), td = el('td', emptyText);
         td.colSpan = 2;
         tr.append(td);
         $('links').append(tr);
     }
-    $('notice').textContent = mode === 'src' ? a.warnings.join(' ／ ') : '数式に書かれた直接の参照関係のみ。動的参照や条件分岐の実行結果は保証しません。';
+}
+function renderImpactPage(results) {
+    const total = results.length;
+    const lastPage = Math.max(0, Math.ceil(total / impactPageSize) - 1);
+    impactPage = Math.max(0, Math.min(impactPage, lastPage));
+    const start = impactPage * impactPageSize, end = Math.min(total, start + impactPageSize);
+    const range = results.slice(start, end).flatMap(x => {
+        const bounds = rect(x.addr);
+        return bounds ? [{ sheet: x.sheet, ...bounds }] : [];
+    });
+    renderReferenceRows(range, '静的に特定できた影響先なし');
+    const number = (value) => value.toLocaleString('ja-JP');
+    $('impact-pager').hidden = total === 0;
+    $('impact-page-status').textContent = total ? `${number(start + 1)}〜${number(end)}件 / 全${number(total)}件` : '';
+    $('impact-page-controls').hidden = lastPage === 0;
+    $('impact-prev').disabled = impactPage === 0;
+    $('impact-next').disabled = impactPage === lastPage;
+}
+function moveImpactPage(step, trigger) {
+    if (mode !== 'impact' || !impactCache || trigger.disabled)
+        return;
+    impactPage += step;
+    renderImpactPage(impactCache.results);
+    if (trigger.disabled)
+        $('impact-page-status').focus({ preventScroll: true });
+}
+for (const [id, step] of [['impact-prev', -1], ['impact-next', 1]]) {
+    const pageButton = $(id);
+    pageButton.addEventListener('click', () => moveImpactPage(step, pageButton));
 }
 function openReviewCell(target) { go(target, { focusGrid: true }); }
 const formulaResults = new FormulaResultsPanel(target => go(state(target.sheet, target.addr), { focusGrid: true, range: target.range }));

@@ -54,7 +54,7 @@ interface ScrollPosition {top:number; left:number}
 interface TraceView {branches:Map<string,boolean>; pages:Map<string,number>; scroll:ScrollPosition}
 interface NavigationSnapshot {
  current:CellKey; navigationOrigin:CellKey; mode:ReferenceMode; emphasis:EmphasisRange|null;
- traceView:TraceView; grid:ScrollPosition; page:ScrollPosition;
+ traceView:TraceView; impactPage:number; grid:ScrollPosition; page:ScrollPosition;
 }
 interface GoOptions {range?:EmphasisRange|null; setOrigin?:boolean; focusGrid?:boolean; record?:boolean}
 interface TraceUi {

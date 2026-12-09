@@ -12,7 +12,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
 {
     private const string Origin = "https://celltrace.invalid/";
     private const string PageUrl = Origin + "Viewer.html";
-    private const int MaximumPayloadLength = 16_000_000;
+    private const int MaximumReviewPayloadLength = 16_000_000;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
@@ -32,24 +32,69 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
         var view = control.CoreWebView2;
         ConfigureLocalViewer(view);
         await NavigateAsync(view);
-        if (await view.ExecuteScriptAsync("typeof window.loadWorkbook") != "\"function\"")
+        if (await view.ExecuteScriptAsync("typeof window.beginWorkbookTransfer") != "\"function\"")
         {
             throw new InvalidOperationException("参照ビューを初期化できません。");
         }
     }
 
-    public async Task ShowWorkbookAsync(WorkbookSnapshot workbook)
+    public async Task ShowWorkbookAsync(WorkbookSnapshot workbook, Action<int, int>? progress = null)
     {
-        var json = await Task.Run(() => Serialize(workbook));
         var nextRevision = revision + 1;
-        var result = await control.CoreWebView2.ExecuteScriptAsync($"window.loadWorkbook({json},{nextRevision})");
-        if (result != "true")
+        var header = await Task.Run(() => WorkbookTransfer.CreateHeader(workbook));
+        var total = workbook.Sheets.Sum(sheet => sheet.Cells.Length);
+        var sent = 0;
+
+        try
         {
-            throw new InvalidOperationException("シートの表示に失敗しました。");
+            await ExecuteTransferStepAsync($"window.beginWorkbookTransfer({header},{nextRevision})");
+            progress?.Invoke(0, total);
+            for (var sheet = 0; sheet < workbook.Sheets.Length; sheet++)
+            {
+                var cells = workbook.Sheets[sheet].Cells;
+                for (var offset = 0; offset < cells.Length;)
+                {
+                    var start = offset;
+                    var chunk = await Task.Run(() => WorkbookTransfer.CreateChunk(cells, start));
+                    await ExecuteTransferStepAsync($"window.appendWorkbookCells({nextRevision},{sheet},{start},{chunk.Json})");
+                    offset += chunk.Count;
+                    sent += chunk.Count;
+                    progress?.Invoke(sent, total);
+                }
+            }
+
+            await ExecuteTransferStepAsync($"window.finishWorkbookTransfer({nextRevision})");
+            this.workbook = workbook;
+            revision = nextRevision;
+            reviewJson = null;
         }
-        this.workbook = workbook;
-        revision = nextRevision;
-        reviewJson = null;
+        catch
+        {
+            await CancelTransferAsync(nextRevision);
+            throw;
+        }
+    }
+
+    private async Task ExecuteTransferStepAsync(string script)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (await control.CoreWebView2.ExecuteScriptAsync(script) != "true")
+            throw new InvalidOperationException("シートの表示に失敗しました。");
+    }
+
+    private async Task CancelTransferAsync(int nextRevision)
+    {
+        if (disposed)
+            return;
+
+        try
+        {
+            await control.CoreWebView2.ExecuteScriptAsync($"window.cancelWorkbookTransfer({nextRevision})");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // Keep the original failure if WebView2 closed during a transfer.
+        }
     }
 
     public async Task<bool> SwitchSheetAsync(int step)
@@ -149,7 +194,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
                 .Where(sheet => sheet.ReviewFindings is { Length: > 0 })
                 .Select(sheet => new { sheet.Name, findings = sheet.ReviewFindings });
             var json = JsonSerializer.Serialize(sheets, JsonOptions);
-            return json.Length <= MaximumPayloadLength ? json : "null";
+            return json.Length <= MaximumReviewPayloadLength ? json : "null";
         });
         string payload;
         try
@@ -205,14 +250,4 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
         }
     }
 
-    private static string Serialize(WorkbookSnapshot workbook)
-    {
-        var json = JsonSerializer.Serialize(workbook, JsonOptions);
-        if (json.Length > MaximumPayloadLength)
-        {
-            throw new NotSupportedException("シートのデータが大きすぎます。");
-        }
-
-        return json;
-    }
 }

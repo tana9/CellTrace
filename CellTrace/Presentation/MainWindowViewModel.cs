@@ -11,6 +11,8 @@ internal sealed class MainWindowViewModel : ObservableObject
     private bool isReady;
     private bool isBusy;
     private WorkbookSnapshot? workbook;
+    private WorkbookLoadProgress? loadingWorkbook;
+    private WorkbookLoadError? loadError;
 
 
     public string WorkbookName { get => workbookName; private set => SetProperty(ref workbookName, value); }
@@ -27,6 +29,31 @@ internal sealed class MainWindowViewModel : ObservableObject
         }
     }
     public string Status { get => status; set => SetProperty(ref status, value); }
+
+    public WorkbookLoadProgress? LoadingWorkbook
+    {
+        get => loadingWorkbook;
+        set
+        {
+            var wasLoading = IsLoadingWorkbook;
+            if (SetProperty(ref loadingWorkbook, value) && wasLoading != IsLoadingWorkbook)
+                OnPropertyChanged(nameof(IsLoadingWorkbook));
+        }
+    }
+
+    public bool IsLoadingWorkbook => LoadingWorkbook is not null;
+
+    public WorkbookLoadError? LoadError
+    {
+        get => loadError;
+        set
+        {
+            if (SetProperty(ref loadError, value))
+                OnPropertyChanged(nameof(HasLoadError));
+        }
+    }
+
+    public bool HasLoadError => LoadError is not null;
     public bool IsReady
     {
         get => isReady;

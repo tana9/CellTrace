@@ -44,6 +44,7 @@ public sealed class InteractiveWorkbookReportTests
             Assert.DoesNotContain("OLD-REVIEW", html);
             Assert.DoesNotContain("private-location", html);
             Assert.DoesNotContain("celltrace:workbook-drop", html);
+            Assert.DoesNotContain("beginWorkbookTransfer", html);
             Assert.DoesNotContain("<script src=", html);
             Assert.DoesNotContain("<link rel=\"stylesheet\"", html);
             var csp = Regex.Match(html, """http-equiv="Content-Security-Policy" content="([^"]+)">""").Groups[1].Value;

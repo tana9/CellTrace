@@ -46,7 +46,7 @@ internal static partial class InteractiveWorkbookReport
                 return InlineAsset(match.Groups["css"].Value, "style", styleHashes);
 
             var script = match.Groups["js"].Value;
-            return script == "workbook-drop.js" ? "" : InlineAsset(script, "script", hashes);
+            return script is "workbook-drop.js" or "workbook-transfer.js" ? "" : InlineAsset(script, "script", hashes);
         });
 
         var bootstrap = InlineAsset("report-bootstrap.js", "script", hashes);

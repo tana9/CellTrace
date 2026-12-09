@@ -12,6 +12,7 @@ namespace CellTrace.Presentation;
 
 public partial class MainWindow : Window
 {
+    private const string SampleFileName = "SalesSample.xlsx";
     private static readonly SolidColorBrush NormalDropOutline = CreateNormalDropOutline();
     private readonly OpenWorkbook openWorkbook;
     private readonly ExportWorkbookReport exportReport;
@@ -50,7 +51,6 @@ public partial class MainWindow : Window
                 return;
             }
 
-            Preview.Visibility = Visibility.Visible;
             state.IsReady = true;
             state.Status = "";
         }
@@ -148,7 +148,7 @@ public partial class MainWindow : Window
         await ShowWorkbookAsync(() => openWorkbook.ExecuteAsync(
             () => typeof(MainWindow).Assembly.GetManifestResourceStream("CellTrace.Samples.SalesSample.xlsx")
                 ?? throw new FileNotFoundException("同梱サンプルが見つかりません。"),
-            "SalesSample.xlsx"));
+            SampleFileName), SampleFileName);
 
     private void Drop_DragOver(object sender, DragEventArgs e)
     {
@@ -192,9 +192,10 @@ public partial class MainWindow : Window
 
     private async void OnWorkbookDropped(string path) => await ShowWorkbookAsync(path);
 
-    private Task ShowWorkbookAsync(string path) => ShowWorkbookAsync(() => openWorkbook.ExecuteAsync(path));
+    private Task ShowWorkbookAsync(string path) =>
+        ShowWorkbookAsync(() => openWorkbook.ExecuteAsync(path), Path.GetFileName(path));
 
-    private async Task ShowWorkbookAsync(Func<Task<WorkbookSnapshot>> load)
+    private async Task ShowWorkbookAsync(Func<Task<WorkbookSnapshot>> load, string fileName)
     {
         if (!state.CanOpenWorkbook || closing)
         {
@@ -202,13 +203,15 @@ public partial class MainWindow : Window
         }
 
         state.IsBusy = true;
-        SetStatus("読み込み中…");
+        state.LoadError = null;
+        SetWorkbookLoadProgress(new(fileName));
         try
         {
             var workbook = await load();
             if (!closing)
             {
-                await viewer.ShowWorkbookAsync(workbook);
+                await viewer.ShowWorkbookAsync(workbook, (loaded, total) =>
+                    SetWorkbookLoadProgress(new(workbook.FileName, loaded, total)));
                 state.Workbook = workbook;
                 DropCueText.Text = "ここに .xlsx をドロップして切り替え";
                 SetStatus("読み取り専用");
@@ -216,12 +219,37 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            SetStatus("読み込めませんでした: " + ex.Message);
+            if (!closing)
+            {
+                var error = new WorkbookLoadError(fileName, ex.Message, state.Workbook?.FileName);
+                state.LoadError = error;
+                SetStatus(error.Status);
+            }
         }
         finally
         {
+            state.LoadingWorkbook = null;
             state.IsBusy = false;
         }
+    }
+
+    private void DismissLoadError_Click(object sender, RoutedEventArgs e)
+    {
+        if (state.LoadError is not { } error)
+            return;
+
+        state.LoadError = null;
+        if (state.Status == error.Status)
+            SetStatus(state.Workbook is null ? "" : "読み取り専用");
+    }
+
+    private void SetWorkbookLoadProgress(WorkbookLoadProgress progress)
+    {
+        if (closing)
+            return;
+
+        state.LoadingWorkbook = progress;
+        SetStatus(progress.Status);
     }
 
     private void SetStatus(string message)

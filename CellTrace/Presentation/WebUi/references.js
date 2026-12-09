@@ -10,6 +10,14 @@ function rect(s) { const parts = s.split(':'); if (parts.length > 2)
     return null; const a = pt(parts[0]), b = pt(parts[1] ?? parts[0]); if (!a || !b)
     return null; const r1 = Math.min(a.r, b.r), r2 = Math.max(a.r, b.r), c1 = Math.min(a.c, b.c), c2 = Math.max(a.c, b.c); return { r1, r2, c1, c2, addr: ab(c1) + r1 + (r1 === r2 && c1 === c2 ? '' : ':' + ab(c2) + r2) }; }
 const includes = (r, p) => r.r1 <= p.r && p.r <= r.r2 && r.c1 <= p.c && p.c <= r.c2;
+// Normalize selection only; formula references still identify the exact Excel address.
+function selectionAddress(address, merges) {
+    const point = pt(address);
+    if (!point)
+        return address;
+    const merge = merges.find(range => includes(range, point));
+    return merge ? ab(merge.c1) + merge.r1 : point.addr;
+}
 const sn = (s) => s[0] === "'" ? s.slice(1, -1).replace(/''/g, "'") : s;
 const findSheetName = (s, sheets) => sheets.get(norm(sn(s)))?.name;
 const split = (s) => { const k = s.lastIndexOf('!'); return k < 0 ? [null, s] : [s.slice(0, k), s.slice(k + 1)]; };
