@@ -19,6 +19,92 @@ function nextGridAddress(point: CellPosition, step: GridStep, merges: readonly B
   return to ? ab(to.c1) + to.r1 : ab(c) + r;
 }
 
+interface KeyboardSheet {
+  readonly map: ReadonlyMap<string, CellDto>;
+  readonly merges: readonly Bounds[];
+}
+
+/** A cell counts as filled when it has a formula or a saved value; formatting alone does not. */
+function isFilledCell(sheet: KeyboardSheet, address: string): boolean {
+  const cell = sheet.map.get(address);
+  return !!cell && (cell.formula != null || (cell.valueState !== 'blank' && (cell.value ?? '') !== ''));
+}
+
+const usedBoundsCache = new WeakMap<KeyboardSheet, Bounds | null>();
+/** The rectangle from A1 to the last filled row and column, like Excel's Ctrl+End. */
+function usedBounds(sheet: KeyboardSheet): Bounds | null {
+  if (usedBoundsCache.has(sheet)) return usedBoundsCache.get(sheet) ?? null;
+  let r2 = 0,
+    c2 = 0;
+  for (const address of sheet.map.keys()) {
+    const point = isFilledCell(sheet, address) ? pt(address) : null;
+    if (!point) continue;
+    const merge = sheet.merges.find(range => includes(range, point));
+    r2 = Math.max(r2, merge?.r2 ?? point.r);
+    c2 = Math.max(c2, merge?.c2 ?? point.c);
+  }
+  const bounds = r2 ? { r1: 1, c1: 1, r2, c2 } : null;
+  usedBoundsCache.set(sheet, bounds);
+  return bounds;
+}
+
+/**
+ * Ctrl+arrow as in Excel: from a filled cell with a filled neighbour, go to the end of that run;
+ * otherwise go to the next filled cell. With nothing filled ahead, stop at the edge of the used range,
+ * or at the sheet's edge when already past it.
+ */
+function dataEdgeAddress(point: CellPosition, step: GridStep, sheet: KeyboardSheet): string | null {
+  const next = (from: string) => {
+    const p = pt(from);
+    return p ? nextGridAddress(p, step, sheet.merges) : null;
+  };
+  const start = selectionAddress(point.addr, sheet.merges);
+  let candidate = next(start);
+  if (!candidate) return null;
+  if (isFilledCell(sheet, start) && isFilledCell(sheet, candidate)) {
+    for (let after = next(candidate); after && isFilledCell(sheet, after); after = next(candidate)) candidate = after;
+    return candidate;
+  }
+  const used = usedBounds(sheet);
+  const [dr, dc] = step;
+  const pastUsed = (address: string) => {
+    const p = pt(address);
+    return !p || !used || (dr > 0 && p.r > used.r2) || (dc > 0 && p.c > used.c2);
+  };
+  while (!pastUsed(candidate)) {
+    if (isFilledCell(sheet, candidate)) return candidate;
+    const after = next(candidate);
+    if (!after) return candidate;
+    candidate = after;
+  }
+  // Nothing filled ahead: the used range's edge if it is still ahead, else the sheet's edge.
+  const usedEdge = used && (dr > 0 ? used.r2 > point.r : used.c2 > point.c);
+  const row = dr > 0 ? (usedEdge ? used.r2 : 1048576) : point.r;
+  const column = dc > 0 ? (usedEdge ? used.c2 : 16384) : point.c;
+  return selectionAddress(ab(column) + row, sheet.merges);
+}
+
+/** The cell that Home, Ctrl+Home, Ctrl+End, PgUp, PgDn or Ctrl+arrow moves to, or null for other keys. */
+function keyboardTargetAddress(
+  key: string,
+  ctrl: boolean,
+  point: CellPosition,
+  sheet: KeyboardSheet,
+  pageRows: number,
+): string | null {
+  const at = (r: number, c: number) =>
+    selectionAddress(ab(Math.min(16384, Math.max(1, c))) + Math.min(1048576, Math.max(1, r)), sheet.merges);
+  if (key === 'Home') return ctrl ? at(1, 1) : at(point.r, 1);
+  if (key === 'End' && ctrl) {
+    const used = usedBounds(sheet);
+    return used ? at(used.r2, used.c2) : at(1, 1);
+  }
+  if ((key === 'PageUp' || key === 'PageDown') && !ctrl)
+    return at(point.r + (key === 'PageUp' ? -pageRows : pageRows), point.c);
+  const step = arrowSteps.get(key);
+  return step && ctrl ? dataEdgeAddress(point, step, sheet) : null;
+}
+
 function keepCellVisible(scroller: HTMLElement, grid: HTMLTableElement, button: HTMLButtonElement) {
   const area = scroller.getBoundingClientRect();
   const target = button.getBoundingClientRect();

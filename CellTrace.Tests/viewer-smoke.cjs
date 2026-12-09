@@ -36,7 +36,6 @@ a.equal(elements.selected.textContent,'集計!C4');
 a.equal(key('ArrowLeft'),true);
 a.equal(elements.selected.textContent,'集計!B4');
 a.equal(key('ArrowLeft',{target:elements.address}),false);
-a.equal(key('ArrowRight',{ctrlKey:true}),false);
 elements.address.value='売上明細!A1';elements.jump.submit({preventDefault(){}});
 key('ArrowLeft');a.equal(elements.selected.textContent,'売上明細!A1');
 key('ArrowRight');a.equal(elements.selected.textContent,'売上明細!F1');
@@ -44,6 +43,28 @@ key('ArrowLeft');a.equal(elements.selected.textContent,'売上明細!A1');
 elements.address.value='集計!J22';elements.jump.submit({preventDefault(){}});
 key('ArrowRight');key('ArrowDown');a.equal(elements.selected.textContent,'集計!K23');
 console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and viewport shift');
+
+// Excel-style jumps on 集計: B3:B5 filled, B6 blank, B7 filled, B8 blank, B9:B13 filled; used range A1:D20.
+{
+ const at=address=>{elements.address.value='集計!'+address;elements.jump.submit({preventDefault(){}});};
+ const selected=()=>elements.selected.textContent;
+ at('B3');a.equal(key('ArrowDown',{ctrlKey:true}),true);a.equal(selected(),'集計!B5','to the end of a filled run');
+ key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B7','over blanks to the next filled cell');
+ key('ArrowDown',{ctrlKey:true});key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B13');
+ key('ArrowUp',{ctrlKey:true});a.equal(selected(),'集計!B9');
+ at('B20');key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B1048576','past the used range: the sheet edge');
+ at('C3');key('ArrowRight',{ctrlKey:true});a.equal(selected(),'集計!D3','nothing filled ahead: the used range edge');
+ at('B9');a.equal(key('Home'),true);a.equal(selected(),'集計!A9');
+ a.equal(key('End',{ctrlKey:true}),true);a.equal(selected(),'集計!D20');
+ a.equal(key('Home',{ctrlKey:true}),true);a.equal(selected(),'集計!A1');
+ at('B3');a.equal(key('PageDown'),true);a.equal(selected(),'集計!B25');
+ a.equal(key('PageUp'),true);a.equal(selected(),'集計!B3');
+ key('PageUp');a.equal(selected(),'集計!A1','page up stops at row 1, on the merged title');
+ a.equal(key('End'),false,'End alone is left alone');
+ a.equal(key('PageDown',{ctrlKey:true}),false,'Ctrl+PgDn stays the sheet switch');
+ a.equal(key('Home',{shiftKey:true}),false);
+}
+console.log('PASS: Ctrl+arrow, Home, Ctrl+Home, Ctrl+End, PgUp and PgDn move like Excel');
 
 // Moving inside the visible window keeps the same cell buttons and only moves the selection marks.
 elements.address.value='集計!B3';elements.jump.submit({preventDefault(){}});

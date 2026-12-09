@@ -64,7 +64,7 @@ function drawCurrentGrid(sheet: ViewerSheet, point: CellPosition, relationship: 
     '〜' +
     ab(cN) +
     rN +
-    ' ｜ 矢印キーで移動・列見出しの境界をドラッグで調整';
+    ' ｜ 矢印・Ctrl+矢印・Home・PgUp/PgDnで移動・列見出しの境界をドラッグで調整';
   const refs = relationship.refs.filter((r): r is SheetRange => r.literal == null && r.sheet === name);
   return decorateGrid(grid, point, addr, refs);
 }
@@ -245,24 +245,23 @@ $('grid').addEventListener('keydown', e => {
     void copySelectedCell('value');
     return;
   }
-  const step = arrowSteps.get(e.key);
-  if (
-    !step ||
-    !(e.target instanceof HTMLElement) ||
-    !e.target.classList.contains('cell') ||
-    e.altKey ||
-    e.ctrlKey ||
-    e.metaKey ||
-    e.shiftKey
-  )
+  if (!(e.target instanceof HTMLElement) || !e.target.classList.contains('cell') || e.altKey || e.metaKey || e.shiftKey)
     return;
+  const step = arrowSteps.get(e.key);
+  // Ctrl+PgUp/PgDn switch sheets elsewhere; End alone is Excel's end mode, which is not supported.
+  const page = e.key === 'PageUp' || e.key === 'PageDown';
+  if (!step && e.key !== 'Home' && !(e.key === 'End' && e.ctrlKey) && !(page && !e.ctrlKey)) return;
   e.preventDefault();
   const { sheet: name, addr } = here();
   const sheet = book.sheets.get(norm(name));
   const point = pt(addr);
   if (!point || !sheet) return;
-  const address = nextGridAddress(point, step, sheet.merges);
-  if (address) go(state(name, address), { focusGrid: true, record: false });
+  const address =
+    step && !e.ctrlKey
+      ? nextGridAddress(point, step, sheet.merges)
+      : keyboardTargetAddress(e.key, e.ctrlKey, point, sheet, gridCapacity.rows);
+  if (address && address !== selectionAddress(addr, sheet.merges))
+    go(state(name, address), { focusGrid: true, record: false });
 });
 function isHighlightedCell(
   r: number,
