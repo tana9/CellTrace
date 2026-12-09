@@ -73,10 +73,10 @@ function indirectTarget(pieces, lookup, context) {
             return null;
         const source = lookup(piece.sheet, piece.address);
         // A blank cell joins as empty text; an unsaved or error value leaves the address unknown.
+        if (source?.valueState === 'missingCache' || source?.valueType === 'Error')
+            return null;
         if (!source || source.valueState === 'blank' || source.value == null)
             continue;
-        if (source.valueState === 'missingCache' || source.valueType === 'Error')
-            return null;
         text += source.valueType === 'Boolean' ? source.value.toUpperCase() : source.value;
     }
     const match = /^(?:(?:'((?:[^']|'')+)'|([^!'"]+))!)?(\$?[A-Z]{1,3}\$?\d+)(?::(\$?[A-Z]{1,3}\$?\d+))?$/i.exec(text.trim());

@@ -774,6 +774,11 @@ console.log('PASS: the sheet list shows, filters and jumps to sheets like Excel'
  a.equal(text(preview('=INDIRECT("Nope!A1")',[{text:'Nope!A1'}])),'=INDIRECT("Nope!A1")','an unknown sheet stays as written');
  a.equal(text(preview('=INDIRECT(A2)',[{sheet:'S',address:'A2'}])),'=INDIRECT(A2)','an error in the address stays as written');
  a.equal(text(preview('=INDIRECT("B9")',[{text:'B9'}])),'=B9','a blank target shows its address');
+ const context = {sheet:'S',sheetName:n=>n};
+ const missing = () => ({valueState:'missingCache',valueType:'Blank'});
+ const addrParts = [{sheet:'S',address:'A1'},{text:'B2'}];
+ a.equal(run('indirectTarget')(addrParts,missing,context),null,'an unsaved value is not a blank address fragment');
+ a.equal(run('indirectTarget')(addrParts,()=>undefined,context).address,'B2','a real blank is still empty text');
 }
 console.log('PASS: the formula preview follows INDIRECT through saved values and links to the target');
 
