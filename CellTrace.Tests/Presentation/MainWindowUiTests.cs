@@ -145,9 +145,9 @@ public sealed class MainWindowUiTests
         }
     }
 
-    private static FrameworkElement[] Containers(ItemsControl menu) => Enumerable.Range(0, menu.Items.Count)
-        .Select(index => (FrameworkElement)menu.ItemContainerGenerator.ContainerFromIndex(index))
-        .ToArray();
+    private static FrameworkElement[] Containers(ItemsControl menu) =>
+    [.. Enumerable.Range(0, menu.Items.Count)
+        .Select(index => (FrameworkElement)menu.ItemContainerGenerator.ContainerFromIndex(index))];
 
     private static Task Idle() => Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).Task;
 

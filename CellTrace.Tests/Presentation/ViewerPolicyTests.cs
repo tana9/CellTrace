@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace CellTrace.Tests.Presentation;
 
-public sealed class ViewerPolicyTests
+public sealed partial class ViewerPolicyTests
 {
     [Test]
     public void ContentPolicyAllowsTheDataImagesTheStylesheetUses()
@@ -13,7 +13,7 @@ public sealed class ViewerPolicyTests
         var root = RepositoryRoot();
         var css = File.ReadAllText(Path.Combine(root, "CellTrace", "Presentation", "WebUi", "viewer.css"));
         var html = File.ReadAllText(Path.Combine(root, "CellTrace", "Presentation", "WebUi", "Viewer.html"));
-        var csp = Regex.Match(html, """http-equiv="Content-Security-Policy" content="([^"]+)">""").Groups[1].Value;
+        var csp = ContentSecurityPolicy().Match(html).Groups[1].Value;
         Assert.That(css, Does.Contain("url(\"data:image/"));
         Assert.That(csp, Does.Contain("img-src data:;"));
         Assert.That(csp, Does.Contain("default-src 'none'"));
@@ -26,4 +26,7 @@ public sealed class ViewerPolicyTests
                 return folder.FullName;
         throw new DirectoryNotFoundException("CellTrace.slnx が見つかりません。");
     }
+
+    [GeneratedRegex("""http-equiv="Content-Security-Policy" content="([^"]+)">""")]
+    private static partial Regex ContentSecurityPolicy();
 }

@@ -26,21 +26,21 @@ internal static class SingleThreadedContext
 
     private sealed class QueueContext : SynchronizationContext
     {
-        private readonly Queue<(SendOrPostCallback Callback, object? State)> queue = new();
-        private bool completed;
+        private readonly Queue<(SendOrPostCallback Callback, object? State)> _queue = new();
+        private bool _completed;
 
         public override void Post(SendOrPostCallback d, object? state)
         {
-            lock (queue)
+            lock (_queue)
             {
-                if (completed)
+                if (_completed)
                 {
                     // Work that outlives the test runs on the thread pool instead.
                     ThreadPool.QueueUserWorkItem(_ => d(state));
                     return;
                 }
-                queue.Enqueue((d, state));
-                Monitor.Pulse(queue);
+                _queue.Enqueue((d, state));
+                Monitor.Pulse(_queue);
             }
         }
 
@@ -49,10 +49,10 @@ internal static class SingleThreadedContext
 
         public void Complete()
         {
-            lock (queue)
+            lock (_queue)
             {
-                completed = true;
-                Monitor.Pulse(queue);
+                _completed = true;
+                Monitor.Pulse(_queue);
             }
         }
 
@@ -61,13 +61,13 @@ internal static class SingleThreadedContext
             while (true)
             {
                 (SendOrPostCallback Callback, object? State) next;
-                lock (queue)
+                lock (_queue)
                 {
-                    while (queue.Count == 0 && !completed)
-                        Monitor.Wait(queue);
-                    if (queue.Count == 0)
+                    while (_queue.Count == 0 && !_completed)
+                        Monitor.Wait(_queue);
+                    if (_queue.Count == 0)
                         return;
-                    next = queue.Dequeue();
+                    next = _queue.Dequeue();
                 }
                 next.Callback(next.State);
             }

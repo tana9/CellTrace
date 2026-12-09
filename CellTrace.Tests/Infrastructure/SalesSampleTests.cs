@@ -11,6 +11,8 @@ namespace CellTrace.Tests.Infrastructure;
 /// </summary>
 public sealed class SalesSampleTests
 {
+    private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     [Test]
     public void BundledSampleMatchesItsGenerator()
     {
@@ -34,7 +36,7 @@ public sealed class SalesSampleTests
     private static string Contents(string path)
     {
         var workbook = new ClosedXmlWorkbookReader().Read(path);
-        return JsonSerializer.Serialize(workbook with { FileName = "" }, new JsonSerializerOptions { WriteIndented = true });
+        return JsonSerializer.Serialize(workbook with { FileName = "" }, IndentedJson);
     }
 
     private static string RepositoryRoot()

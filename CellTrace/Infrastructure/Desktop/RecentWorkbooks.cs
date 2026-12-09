@@ -29,7 +29,7 @@ internal sealed class RecentWorkbooks(string path) : IRecentWorkbooks
 
     public IReadOnlyList<string> Clear() => Save([]);
 
-    private IReadOnlyList<string> Save(IEnumerable<string> paths)
+    private string[] Save(IEnumerable<string> paths)
     {
         var list = Normalize(paths);
         try
@@ -44,9 +44,8 @@ internal sealed class RecentWorkbooks(string path) : IRecentWorkbooks
         return list;
     }
 
-    private static string[] Normalize(IEnumerable<string> paths) => paths
+    private static string[] Normalize(IEnumerable<string> paths) => [.. paths
         .Where(p => !string.IsNullOrWhiteSpace(p) && Path.IsPathFullyQualified(p))
         .Distinct(StringComparer.OrdinalIgnoreCase)
-        .Take(Capacity)
-        .ToArray();
+        .Take(Capacity)];
 }

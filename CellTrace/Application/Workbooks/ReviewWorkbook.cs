@@ -5,7 +5,7 @@ namespace CellTrace.Application.Workbooks;
 internal sealed class ReviewWorkbook(IFormulaReview review)
 {
     internal WorkbookSnapshot Execute(WorkbookSnapshot workbook) =>
-        workbook with { Sheets = workbook.Sheets.Select(ReviewSheet).ToArray() };
+        workbook with { Sheets = [.. workbook.Sheets.Select(ReviewSheet)] };
 
     private SheetSnapshot ReviewSheet(SheetSnapshot sheet)
     {

@@ -6,7 +6,7 @@ namespace CellTrace.Presentation.ViewModels;
 /// </summary>
 internal sealed class WorkbookChangeTracker(Func<string, Action, IDisposable> watchFile, Action shownChanged) : IDisposable
 {
-    private Candidate? shown;
+    private Candidate? _shown;
 
     /// <summary>Starts watching a workbook that is about to be read. Pass it to <see cref="Show"/> or dispose it.</summary>
     public Candidate Watch(string path)
@@ -16,7 +16,7 @@ internal sealed class WorkbookChangeTracker(Func<string, Action, IDisposable> wa
         {
             candidate.Changed = true;
             // A notification can already be queued when its watcher is replaced or disposed.
-            if (ReferenceEquals(shown, candidate))
+            if (ReferenceEquals(_shown, candidate))
                 shownChanged();
         });
         return candidate;
@@ -28,16 +28,16 @@ internal sealed class WorkbookChangeTracker(Func<string, Action, IDisposable> wa
     /// </summary>
     public bool Show(Candidate? next)
     {
-        var previous = shown;
-        shown = next;
+        var previous = _shown;
+        _shown = next;
         previous?.Dispose();
         return next?.Changed == true;
     }
 
     public void Dispose()
     {
-        shown?.Dispose();
-        shown = null;
+        _shown?.Dispose();
+        _shown = null;
     }
 
     internal sealed class Candidate : IDisposable

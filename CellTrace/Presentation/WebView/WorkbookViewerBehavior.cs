@@ -19,9 +19,9 @@ internal sealed class WorkbookViewerBehavior : Behavior<WebView2>
     public static readonly DependencyProperty ReviewProperty = DependencyProperty.Register(
         nameof(Review), typeof(ReviewWorkbook), typeof(WorkbookViewerBehavior));
 
-    private WorkbookWebView? viewer;
-    private Window? window;
-    private bool closed;
+    private WorkbookWebView? _viewer;
+    private Window? _window;
+    private bool _closed;
 
     public MainWindowViewModel? Host
     {
@@ -41,8 +41,7 @@ internal sealed class WorkbookViewerBehavior : Behavior<WebView2>
     protected override void OnDetaching()
     {
         AssociatedObject.Loaded -= StartOnLoad;
-        if (window is not null)
-            window.Closed -= Release;
+        _window?.Closed -= Release;
     }
 
     private async void StartOnLoad(object sender, RoutedEventArgs e)
@@ -51,11 +50,10 @@ internal sealed class WorkbookViewerBehavior : Behavior<WebView2>
         if (Host is not { } host || Review is not { } review)
             throw new InvalidOperationException("The workbook viewer needs its view model and formula review.");
 
-        window = Window.GetWindow(AssociatedObject);
-        if (window is not null)
-            window.Closed += Release;
+        _window = Window.GetWindow(AssociatedObject);
+        _window?.Closed += Release;
         var started = new WorkbookWebView(AssociatedObject, new FormulaReviewCache(review));
-        viewer = started;
+        _viewer = started;
         started.WorkbookDropped += path => _ = host.OpenAsync(path);
         started.InvalidDrop += host.ReportInvalidDrop;
         try
@@ -73,13 +71,13 @@ internal sealed class WorkbookViewerBehavior : Behavior<WebView2>
             return;
         }
 
-        if (!closed)
+        if (!_closed)
             await host.AttachViewAsync(started);
     }
 
     private void Release(object? sender, EventArgs e)
     {
-        closed = true;
-        viewer?.Dispose();
+        _closed = true;
+        _viewer?.Dispose();
     }
 }

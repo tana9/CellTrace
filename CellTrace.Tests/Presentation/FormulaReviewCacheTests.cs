@@ -33,13 +33,13 @@ public sealed class FormulaReviewCacheTests
 
     private sealed class CountingReview : IFormulaReview
     {
-        private int scans;
-        public int Scans => Volatile.Read(ref scans);
+        private int _scans;
+        public int Scans => Volatile.Read(ref _scans);
         public Exception? Failure { get; set; }
 
         public FormulaReviewFinding[] Find(SheetSnapshot sheet)
         {
-            Interlocked.Increment(ref scans);
+            Interlocked.Increment(ref _scans);
             return Failure is null ? [] : throw Failure;
         }
     }

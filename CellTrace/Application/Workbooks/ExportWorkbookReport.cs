@@ -19,7 +19,7 @@ internal sealed class ExportWorkbookReport(IWorkbookReportWriter writer, ReviewW
 
             var report = workbook with
             {
-                Sheets = sheets.Select(sheet => sheet with { ReviewFindings = null }).ToArray(),
+                Sheets = [.. sheets.Select(sheet => sheet with { ReviewFindings = null })],
                 Names = []
             };
             writer.Write(path, settings.IncludeReview ? review.Execute(report) : report, settings);
@@ -29,7 +29,7 @@ internal sealed class ExportWorkbookReport(IWorkbookReportWriter writer, ReviewW
         options.Scope switch
         {
             WorkbookReportScope.AllSheets => workbook.Sheets,
-            WorkbookReportScope.VisibleSheets => workbook.Sheets.Where(sheet => !sheet.IsHidden).ToArray(),
+            WorkbookReportScope.VisibleSheets => [.. workbook.Sheets.Where(sheet => !sheet.IsHidden)],
             WorkbookReportScope.SelectedSheets => SelectNamedSheets(workbook, options.SheetNames ?? []),
             _ => throw new ArgumentOutOfRangeException(nameof(options))
         };

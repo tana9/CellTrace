@@ -24,7 +24,7 @@ internal static class WorkbookTransfer
 
     internal static string CreateHeader(WorkbookSnapshot source)
     {
-        var header = source with { Sheets = source.Sheets.Select(sheet => sheet with { Cells = [] }).ToArray() };
+        var header = source with { Sheets = [.. source.Sheets.Select(sheet => sheet with { Cells = [] })] };
         var cellCounts = source.Sheets.Select(sheet => sheet.Cells.Length).ToArray();
         var json = JsonSerializer.Serialize(new WorkbookTransferHeader(header, cellCounts), WorkbookWireJson.Options);
         return json.Length <= HeaderLength

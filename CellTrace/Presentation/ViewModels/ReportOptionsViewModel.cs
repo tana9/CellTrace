@@ -7,15 +7,15 @@ namespace CellTrace.Presentation.ViewModels;
 
 internal sealed partial class ReportOptionsViewModel : ObservableObject
 {
-    private bool updatingSelection;
+    private bool _updatingSelection;
 
     public ReportOptionsViewModel(WorkbookSnapshot workbook)
     {
-        Sheets = workbook.Sheets.Select(sheet => new ReportSheetOption(sheet.Name, sheet.IsHidden)).ToArray();
+        Sheets = [.. workbook.Sheets.Select(sheet => new ReportSheetOption(sheet.Name, sheet.IsHidden))];
         foreach (var sheet in Sheets)
             sheet.PropertyChanged += (_, _) =>
             {
-                if (!updatingSelection)
+                if (!_updatingSelection)
                     NotifySelection();
             };
     }
@@ -41,7 +41,7 @@ internal sealed partial class ReportOptionsViewModel : ObservableObject
     public string SelectionSummary => $"出力するシート：{IncludedSheets.Count()} / {Sheets.Length}";
 
     public WorkbookReportOptions BuildOptions() => new(Scope, IncludeReview,
-        IsCustomScope ? IncludedSheets.Select(sheet => sheet.Name).ToArray() : null);
+        IsCustomScope ? [.. IncludedSheets.Select(sheet => sheet.Name)] : null);
 
     [RelayCommand]
     public void SelectAllSheets() => UpdateSheetSelection(_ => true);
@@ -54,7 +54,7 @@ internal sealed partial class ReportOptionsViewModel : ObservableObject
 
     private void UpdateSheetSelection(Func<ReportSheetOption, bool> select)
     {
-        updatingSelection = true;
+        _updatingSelection = true;
         try
         {
             foreach (var sheet in Sheets)
@@ -62,7 +62,7 @@ internal sealed partial class ReportOptionsViewModel : ObservableObject
         }
         finally
         {
-            updatingSelection = false;
+            _updatingSelection = false;
             NotifySelection();
         }
     }

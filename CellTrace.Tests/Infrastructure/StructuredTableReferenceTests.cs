@@ -56,8 +56,8 @@ public sealed class StructuredTableReferenceTests
 
         var currentRow = analyzer.Analyze("=[@Units]*[@[Price]]", "明細", "E5");
         Assert.That(currentRow.Warnings, Is.Empty);
-        Assert.That(currentRow.Refs.Select(r => r.Addr!).ToArray(), Is.EqualTo(new[] { "C5", "D5" }));
-        Assert.That(currentRow.Operands!.Select(r => r.Address!).ToArray(), Is.EqualTo(new[] { "C5", "D5" }));
+        Assert.That(currentRow.Refs.Select(r => r.Addr!).ToArray(), Is.EqualTo(["C5", "D5"]));
+        Assert.That(currentRow.Operands!.Select(r => r.Address!).ToArray(), Is.EqualTo(["C5", "D5"]));
         Assert.That(analyzer.Analyze("=SUM([@Units])", "明細", "E5").HasStaticSumRanges, Is.False);
         Assert.That(Enumerable.Single(analyzer.Analyze("=Sales[[#This Row],[Price]]", "明細", "G7").Refs).Addr, Is.EqualTo("D7"));
         foreach (var (formula, sheet, address) in new[]

@@ -12,7 +12,7 @@ using NUnit.Framework;
 
 namespace CellTrace.Tests.Infrastructure;
 
-public sealed class InteractiveWorkbookReportTests
+public sealed partial class InteractiveWorkbookReportTests
 {
     [Test]
     public async Task EmbedsOnlySelectedSheetDataAndAllowsOnlyTrustedOfflineViewerAssets()
@@ -59,13 +59,13 @@ public sealed class InteractiveWorkbookReportTests
             // Non-ASCII text is embedded as is, while the data still cannot close its element.
             Assert.That(html, Does.Contain("\"name\":\"公開\""));
             Assert.That(html, Does.Contain("\\u003C/script\\u003E"));
-            var csp = Regex.Match(html, """http-equiv="Content-Security-Policy" content="([^"]+)">""").Groups[1].Value;
+            var csp = ContentSecurityPolicy().Match(html).Groups[1].Value;
             Assert.That(csp, Does.Contain("default-src 'none'"));
             Assert.That(csp, Does.Contain("form-action 'none'"));
             // The stylesheet's icons are data: images (masks); nothing else may load.
             Assert.That(csp, Does.Contain("img-src data:;"));
             Assert.That(csp, Does.Not.Contain("'unsafe-inline'"));
-            var assets = Regex.Matches(html, @"<(script|style)>([\s\S]*?)</\1>");
+            var assets = InlineAsset().Matches(html);
             Assert.That(assets.Count >= 3, Is.True);
             foreach (Match asset in assets)
             {
@@ -128,7 +128,7 @@ public sealed class InteractiveWorkbookReportTests
             var allHtml = File.ReadAllText(reportPath);
             using (var all = ParsePayload(allHtml))
             {
-                Assert.That(SheetNames(all), Is.EqualTo(new[] { "集計", "入力 & 内部", "空シート" }));
+                Assert.That(SheetNames(all), Is.EqualTo(["集計", "入力 & 内部", "空シート"]));
                 Assert.That(allHtml, Does.Contain("PRIVATE-VALUE"));
                 Assert.That(allHtml, Does.Not.Contain("old report"));
             }
@@ -137,7 +137,7 @@ public sealed class InteractiveWorkbookReportTests
             var visibleHtml = File.ReadAllText(reportPath);
             using (var visible = ParsePayload(visibleHtml))
             {
-                Assert.That(SheetNames(visible), Is.EqualTo(new[] { "集計", "空シート" }));
+                Assert.That(SheetNames(visible), Is.EqualTo(["集計", "空シート"]));
                 Assert.That(visibleHtml, Does.Not.Contain("PRIVATE-VALUE"));
                 var formula = visible.RootElement.GetProperty("workbook").GetProperty("sheets")[0]
                     .GetProperty("cells")[0].GetProperty("formula").GetString();
@@ -148,7 +148,7 @@ public sealed class InteractiveWorkbookReportTests
             var selectedHtml = File.ReadAllText(reportPath);
             using (var selected = ParsePayload(selectedHtml))
             {
-                Assert.That(SheetNames(selected), Is.EqualTo(new[] { "入力 & 内部" }));
+                Assert.That(SheetNames(selected), Is.EqualTo(["入力 & 内部"]));
                 Assert.That(selectedHtml, Does.Contain("PRIVATE-VALUE"));
             }
 
@@ -187,20 +187,20 @@ public sealed class InteractiveWorkbookReportTests
 
     private sealed class WriteTrackingStream : Stream
     {
-        private long length;
+        private long _length;
 
         public int LargestWrite { get; private set; }
         public override bool CanRead => false;
         public override bool CanSeek => false;
         public override bool CanWrite => true;
-        public override long Length => length;
-        public override long Position { get => length; set => throw new NotSupportedException(); }
+        public override long Length => _length;
+        public override long Position { get => _length; set => throw new NotSupportedException(); }
 
         public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
 
         public override void Write(ReadOnlySpan<byte> buffer)
         {
-            length += buffer.Length;
+            _length += buffer.Length;
             LargestWrite = Math.Max(LargestWrite, buffer.Length);
         }
 
@@ -211,9 +211,17 @@ public sealed class InteractiveWorkbookReportTests
     }
 
     private static string[] SheetNames(JsonDocument payload) =>
-        payload.RootElement.GetProperty("workbook").GetProperty("sheets").EnumerateArray()
-            .Select(sheet => sheet.GetProperty("name").GetString()!).ToArray();
+        [.. payload.RootElement.GetProperty("workbook").GetProperty("sheets").EnumerateArray()
+            .Select(sheet => sheet.GetProperty("name").GetString()!)];
 
-    private static JsonDocument ParsePayload(string html) => JsonDocument.Parse(Regex.Match(html,
-        """<script type="application/json" id="celltrace-report-data">([\s\S]*?)</script>""").Groups[1].Value);
+    private static JsonDocument ParsePayload(string html) => JsonDocument.Parse(ReportData().Match(html).Groups[1].Value);
+
+    [GeneratedRegex("""http-equiv="Content-Security-Policy" content="([^"]+)">""")]
+    private static partial Regex ContentSecurityPolicy();
+
+    [GeneratedRegex(@"<(script|style)>([\s\S]*?)</\1>")]
+    private static partial Regex InlineAsset();
+
+    [GeneratedRegex("""<script type="application/json" id="celltrace-report-data">([\s\S]*?)</script>""")]
+    private static partial Regex ReportData();
 }

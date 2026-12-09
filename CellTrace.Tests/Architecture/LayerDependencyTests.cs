@@ -127,7 +127,7 @@ public sealed class LayerDependencyTests
                 .Concat(method.Parameters.SelectMany(parameter => Expand(parameter.ParameterType)))
                 .Concat(method is GenericInstanceMethod generic
                     ? generic.GenericArguments.SelectMany(Expand)
-                    : Enumerable.Empty<TypeReference>()),
+                    : []),
             FieldReference field => Expand(field.DeclaringType).Concat(Expand(field.FieldType)),
             _ => []
         };

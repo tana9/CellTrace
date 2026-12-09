@@ -6,7 +6,7 @@ namespace CellTrace.Infrastructure.Excel;
 
 internal sealed class ExcelCellFormatter(CultureInfo culture, bool use1904DateSystem)
 {
-    private readonly Dictionary<string, NumberFormat> formats = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, NumberFormat> _formats = [with(StringComparer.Ordinal)];
 
     public string? Format(XLCellValue value, string code, int formatId)
     {
@@ -19,8 +19,8 @@ internal sealed class ExcelCellFormatter(CultureInfo culture, bool use1904DateSy
             return raw;
         try
         {
-            if (!formats.TryGetValue(code, out var format))
-                formats[code] = format = new NumberFormat(code);
+            if (!_formats.TryGetValue(code, out var format))
+                _formats[code] = format = new NumberFormat(code);
             if (!format.IsValid) return raw;
             object input = value.Type switch
             {

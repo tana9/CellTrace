@@ -8,7 +8,7 @@ namespace CellTrace.Tests.Infrastructure;
 
 public sealed class ExcelAnalysisTests
 {
-    private readonly FormulaReferenceAnalyzer analyzer = new(
+    private readonly FormulaReferenceAnalyzer _analyzer = new(
         ["Summary", "Input Data", "O'Brien", "Last"],
         [
             new NameSnapshot("Amount", null, "'Input Data'!$A$2:$A$5"),
@@ -20,7 +20,7 @@ public sealed class ExcelAnalysisTests
     [Test]
     public void ResolvesQuotedSheetsRangesAndNames()
     {
-        var result = analyzer.Analyze("=SUM(Amount,'Input Data'!$A1:B$2,A:A,2:3,Rate,A1,A1)", "Summary");
+        var result = _analyzer.Analyze("=SUM(Amount,'Input Data'!$A1:B$2,A:A,2:3,Rate,A1,A1)", "Summary");
         Assert.That(result.Warnings, Is.Empty);
         var refs = result.Refs;
         Assert.That(refs, Has.Length.EqualTo(6));
@@ -30,49 +30,49 @@ public sealed class ExcelAnalysisTests
         Assert.That((refs[3].Addr, refs[3].C1, refs[3].C2), Is.EqualTo(("2:3", 1, 16384)));
         Assert.That((refs[4].Alias, refs[4].Literal), Is.EqualTo(("Rate", "0.1")));
         Assert.That((refs[5].Sheet, refs[5].Addr), Is.EqualTo(("Summary", "A1")));
-        Assert.That(Enumerable.Single(analyzer.Analyze("=Amount", "Last").Refs).Addr, Is.EqualTo("A2:A5"));
+        Assert.That(Enumerable.Single(_analyzer.Analyze("=Amount", "Last").Refs).Addr, Is.EqualTo("A2:A5"));
     }
 
     [Test]
     public void WarnsWithoutGuessingAndKeepsIndependentReferences()
     {
-        var dynamicResult = analyzer.Analyze("=IF(A1>0,INDIRECT(\"D4\"),B2)+Moving", "Summary");
-        Assert.That(dynamicResult.Refs.Select(r => r.Addr), Is.EqualTo(new[] { "A1", "B2" }));
+        var dynamicResult = _analyzer.Analyze("=IF(A1>0,INDIRECT(\"D4\"),B2)+Moving", "Summary");
+        Assert.That(dynamicResult.Refs.Select(r => r.Addr), Is.EqualTo(["A1", "B2"]));
         Assert.That(dynamicResult.Warnings.Length, Is.EqualTo(3));
         Assert.That(dynamicResult.UnresolvedReferences!.Length, Is.EqualTo(2));
         Assert.That(dynamicResult.UnresolvedReferences!.Any(warning => warning.Contains("INDIRECT")), Is.True);
-        var conditional = analyzer.Analyze("=IF(A1>0,B1,C1)", "Summary");
+        var conditional = _analyzer.Analyze("=IF(A1>0,B1,C1)", "Summary");
         Assert.That(conditional.Warnings, Has.Exactly(1).Items);
         Assert.That(conditional.UnresolvedReferences, Is.Null);
-        var special = analyzer.Analyze("=SUM('Input Data:Last'!A1,B3)", "Summary");
+        var special = _analyzer.Analyze("=SUM('Input Data:Last'!A1,B3)", "Summary");
         Assert.That(Enumerable.Single(special.Refs).Addr, Is.EqualTo("B3"));
         Assert.That(special.Warnings, Has.Exactly(1).Items);
-        var external = analyzer.Analyze("=SUM([1]Data!A1,B3)", "Summary");
+        var external = _analyzer.Analyze("=SUM([1]Data!A1,B3)", "Summary");
         Assert.That(Enumerable.Single(external.Refs).Addr, Is.EqualTo("B3"));
         Assert.That(external.Warnings, Has.Exactly(1).Items);
         Assert.That(Enumerable.Single(external.UnresolvedReferences!), Does.Contain("外部ブック"));
-        var table = analyzer.Analyze("=SUM(Table1[Amount],C4)", "Summary");
+        var table = _analyzer.Analyze("=SUM(Table1[Amount],C4)", "Summary");
         Assert.That(Enumerable.Single(table.Refs).Addr, Is.EqualTo("C4"));
         Assert.That(table.Warnings, Has.Exactly(1).Items);
-        Assert.That(analyzer.Analyze("=SUM(B1", "Summary").Refs, Is.Empty);
-        Assert.That(analyzer.Analyze("=SUM(B1", "Summary").Warnings, Is.Not.Empty);
-        Assert.That(analyzer.Analyze("=\"A1:B2\"", "Summary").Refs, Is.Empty);
+        Assert.That(_analyzer.Analyze("=SUM(B1", "Summary").Refs, Is.Empty);
+        Assert.That(_analyzer.Analyze("=SUM(B1", "Summary").Warnings, Is.Not.Empty);
+        Assert.That(_analyzer.Analyze("=\"A1:B2\"", "Summary").Refs, Is.Empty);
     }
 
     [Test]
     public void KeepsExactSpansForEachSubstitutableOperand()
     {
         const string formula = " =ROUND( 'O''Brien'!$C$5 + A1*A1 + Rate, 1)+SUM(A1:C4)+INDIRECT(A2)+ROW(B1) ";
-        var result = analyzer.Analyze(formula, "Summary");
+        var result = _analyzer.Analyze(formula, "Summary");
         Assert.That(result.Operands, Is.Not.Null);
-        Assert.That(result.Operands!.Where(o => !o.LinkOnly && o.Indirect is null).Select(o => formula.Substring(o.Start, o.Length)), Is.EqualTo(new[] { "'O''Brien'!$C$5", "A1", "A1", "Rate" }));
+        Assert.That(result.Operands!.Where(o => !o.LinkOnly && o.Indirect is null).Select(o => formula.Substring(o.Start, o.Length)), Is.EqualTo(["'O''Brien'!$C$5", "A1", "A1", "Rate"]));
         Assert.That((result.Operands![0].Sheet, result.Operands[0].Address), Is.EqualTo(("O'Brien", "C5")));
         Assert.That(result.Operands.Last(o => !o.LinkOnly && o.Indirect is null).Literal, Is.EqualTo("0.1"));
-        Assert.That(analyzer.Analyze("=SUM(A:A)", "Summary").Operands, Is.Null);
-        Enumerable.Single(analyzer.Analyze("=INDIRECT(A2)", "Summary").Operands!, o => o.Indirect is not null);
+        Assert.That(_analyzer.Analyze("=SUM(A:A)", "Summary").Operands, Is.Null);
+        Assert.That(_analyzer.Analyze("=INDIRECT(A2)", "Summary").Operands!.Count(o => o.Indirect is not null), Is.EqualTo(1));
     }
 
-        // Compared, joined or chosen by IF: a text or TRUE/FALSE value can be shown in place of the cell.
+    // Compared, joined or chosen by IF: a text or TRUE/FALSE value can be shown in place of the cell.
     [TestCase("=IF(B1=\"済\",B2,B3)", "B1,B2,B3")]
     [TestCase("=B1&\"様\"", "B1")]
     [TestCase("=IFERROR(B1,\"-\")", "B1")]
@@ -83,12 +83,12 @@ public sealed class ExcelAnalysisTests
     [TestCase("=IF(B1>0,SUM(B2,B3),B4*2)", "B1")]
     public void MarksOperandsWhereTextValuesCanBeShown(string formula, string textOperands)
     {
-        var result = analyzer.Analyze(formula, "Summary");
+        var result = _analyzer.Analyze(formula, "Summary");
         var marked = result.Operands!.Where(o => o.AcceptsText).Select(o => o.Address);
         Assert.That(string.Join(",", marked), Is.EqualTo(textOperands));
     }
 
-        // A range is one link to its top-left cell and carries its bounds.
+    // A range is one link to its top-left cell and carries its bounds.
     [TestCase("=SUM(A1:$C$4)", "A1:$C$4|A1|A1:C4")]
     [TestCase("=SUM('O''Brien'!c4:a1)+B2", "'O''Brien'!c4:a1|A1|A1:C4")]
     // Where no value is shown (VLOOKUP, ROW, OFFSET), cells and ranges are still linked.
@@ -99,7 +99,7 @@ public sealed class ExcelAnalysisTests
     [TestCase("=SUM(3:5)", "")]
     public void LinksReferencesThatAreKeptAsWritten(string formula, string expected)
     {
-        var result = analyzer.Analyze(formula, "Summary");
+        var result = _analyzer.Analyze(formula, "Summary");
         var links = (result.Operands ?? []).Where(o => o.LinkOnly)
             .Select(o => formula.Substring(o.Start, o.Length) + "|" + o.Address + "|" + o.Range);
         Assert.That(string.Join(",", links), Is.EqualTo(expected));
@@ -114,7 +114,7 @@ public sealed class ExcelAnalysisTests
     [TestCase("=ROW(A1)+COUNTIF(A2,\">0\")+VLOOKUP(A3,B1:C9,2,0)", "", "")]
     public void ShowsValuesInsideFunctionsThatOnlyUseValues(string formula, string substituted, string textAllowed)
     {
-        var operands = (analyzer.Analyze(formula, "Summary").Operands ?? [])
+        var operands = (_analyzer.Analyze(formula, "Summary").Operands ?? [])
             .Where(o => !o.LinkOnly && o.Indirect is null && o.Address is not null).ToArray();
         Assert.That(string.Join(",", operands.Select(o => o.Address)), Is.EqualTo(substituted));
         Assert.That(string.Join(",", operands.Where(o => o.AcceptsText).Select(o => o.Address)), Is.EqualTo(textAllowed));
@@ -125,7 +125,7 @@ public sealed class ExcelAnalysisTests
     {
         // Outside Summary, Amount is the workbook-level 'Input Data'!$A$2:$A$5.
         const string formula = "=SUM(Amount)*Rate+COUNTIF(Moving,1)";
-        var result = analyzer.Analyze(formula, "Last");
+        var result = _analyzer.Analyze(formula, "Last");
         var amount = Enumerable.Single(result.Operands!, o => o.LinkOnly);
         Assert.That((formula.Substring(amount.Start, amount.Length), amount.Sheet, amount.Address, amount.Range), Is.EqualTo(("Amount", "Input Data", "A2", "A2:A5")));
         Assert.That(Enumerable.Single(result.Operands!, o => o.Literal is not null).Literal, Is.EqualTo("0.1"));
@@ -135,12 +135,12 @@ public sealed class ExcelAnalysisTests
     public void ReadsFunctionNamesThatLookLikeCellAddresses()
     {
         // LOG10, ATAN2 and DAYS360 are also valid addresses; the parser hands them over as "a cell called".
-        var result = analyzer.Analyze("=LOG10(A1)+ATAN2(A1,A2)+DAYS360(A1,A2)", "Summary");
+        var result = _analyzer.Analyze("=LOG10(A1)+ATAN2(A1,A2)+DAYS360(A1,A2)", "Summary");
         Assert.That(result.Warnings, Is.Empty);
-        Assert.That(result.Refs.Select(r => r.Addr), Is.EqualTo(new[] { "A1", "A2" }));
+        Assert.That(result.Refs.Select(r => r.Addr), Is.EqualTo(["A1", "A2"]));
     }
 
-        // Text, numbers and single cells joined with &: the viewer rebuilds the address from saved values.
+    // Text, numbers and single cells joined with &: the viewer rebuilds the address from saved values.
     [TestCase("=INDIRECT(\"B3\")", "INDIRECT(\"B3\")", "B3")]
     [TestCase("=INDIRECT(\"'\"&'Input Data'!b7&\"'!E5\")*2", "INDIRECT(\"'\"&'Input Data'!b7&\"'!E5\")", "'|Input Data!B7|'!E5")]
     [TestCase("=SUM(INDIRECT(\"A\"&2,TRUE))", "INDIRECT(\"A\"&2,TRUE)", "A|2")]
@@ -150,7 +150,7 @@ public sealed class ExcelAnalysisTests
     [TestCase("=INDIRECT(A1:A2)", null, null)]
     public void ReadsTheAddressPiecesOfIndirect(string formula, string? call, string? pieces)
     {
-        var result = analyzer.Analyze(formula, "Summary");
+        var result = _analyzer.Analyze(formula, "Summary");
         var indirect = result.Operands?.SingleOrDefault(o => o.Indirect is not null);
         Assert.That(indirect is null ? null : formula.Substring(indirect.Start, indirect.Length), Is.EqualTo(call));
         Assert.That(indirect is null
@@ -163,7 +163,7 @@ public sealed class ExcelAnalysisTests
     [TestCase("=VLOOKUP(A1,INDIRECT(\"B3:B8\"),1,FALSE)")]
     public void CollectsIndirectInsideReferenceTakingFunctionsWithoutReplacingTheCall(string formula)
     {
-        var operand = Enumerable.Single(analyzer.Analyze(formula, "Summary").Operands!, o => o.Indirect is not null);
+        var operand = Enumerable.Single(_analyzer.Analyze(formula, "Summary").Operands!, o => o.Indirect is not null);
         Assert.That(operand.LinkOnly, Is.True);
         Assert.That(Enumerable.Single(operand.Indirect!).Text, Is.EqualTo("B3:B8"));
         Assert.That(formula.Substring(operand.Start, operand.Length), Is.EqualTo("INDIRECT(\"B3:B8\")"));

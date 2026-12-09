@@ -5,9 +5,9 @@ namespace CellTrace.Infrastructure.Excel;
 
 internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet, TableSnapshot Table)> tables)
 {
-    private readonly ILookup<string, (string Sheet, TableSnapshot Table)> byName =
+    private readonly ILookup<string, (string Sheet, TableSnapshot Table)> _byName =
         tables.ToLookup(entry => entry.Table.Name, StringComparer.OrdinalIgnoreCase);
-    private readonly ILookup<string, (string Sheet, TableSnapshot Table)> bySheet =
+    private readonly ILookup<string, (string Sheet, TableSnapshot Table)> _bySheet =
         tables.ToLookup(entry => entry.Sheet, StringComparer.OrdinalIgnoreCase);
 
     public string? Resolve(FormulaNode node, string formulaSheet, string? formulaAddress, out string sheet, out ReferenceArea area)
@@ -22,12 +22,11 @@ internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet
                 or StructuredReferenceArea.Totals or StructuredReferenceArea.All))
             return "このテーブルの構造化参照は未対応";
 
-        var candidates = byName[tableName];
+        var candidates = _byName[tableName];
         if (candidates.Count() != 1)
             return "テーブルを特定できません: " + tableName;
 
-        var entry = candidates.First();
-        var table = entry.Table;
+        var (tableSheet, table) = candidates.First();
         if (!TryColumns(table, node.FirstColumn, node.LastColumn, out var left, out var right))
             return "テーブルの列を特定できません: " + tableName;
 
@@ -50,7 +49,7 @@ internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet
             return reason + ": " + tableName;
         }
 
-        sheet = entry.Sheet;
+        sheet = tableSheet;
         area = new ReferenceArea(Point(top, left), Point(bottom, right));
         return null;
     }
@@ -67,16 +66,15 @@ internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet
         var column = anchor.First.ColumnValue;
         var local = node.Text is null;
         var matching = local
-            ? bySheet[formulaSheet].Where(entry => ContainsCell(entry.Table, row, column))
-            : byName[node.Text!].Where(entry => string.Equals(entry.Sheet, formulaSheet, StringComparison.OrdinalIgnoreCase));
+            ? _bySheet[formulaSheet].Where(entry => ContainsCell(entry.Table, row, column))
+            : _byName[node.Text!].Where(entry => string.Equals(entry.Sheet, formulaSheet, StringComparison.OrdinalIgnoreCase));
         using var candidates = matching.GetEnumerator();
         if (!candidates.MoveNext())
             return "同じ行の参照先テーブルをこのシートで特定できません";
-        var entry = candidates.Current;
+        var (tableSheet, table) = candidates.Current;
         if (candidates.MoveNext())
             return "同じ行の参照先テーブルを一意に特定できません";
 
-        var table = entry.Table;
         var firstDataRow = table.FirstRow + (table.HasHeader ? 1 : 0);
         var lastDataRow = table.LastRow - (table.HasTotals ? 1 : 0);
         if (row < firstDataRow || row > lastDataRow)
@@ -84,7 +82,7 @@ internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet
         if (!TryColumns(table, node.FirstColumn, node.LastColumn, out var left, out var right))
             return "テーブルの列を特定できません: " + table.Name;
 
-        sheet = entry.Sheet;
+        sheet = tableSheet;
         area = new ReferenceArea(Point(row, left), Point(row, right));
         return null;
     }

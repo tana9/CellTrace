@@ -16,17 +16,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     internal const string SampleFileName = "SalesSample.xlsx";
     private const string ReadOnlyStatus = "読み取り専用";
 
-    private readonly OpenWorkbook openWorkbook;
-    private readonly ExportWorkbookReport exportReport;
-    private readonly IRecentWorkbooks recent;
-    private readonly IErrorLog log;
-    private readonly WorkbookChangeTracker changes;
-    private readonly IWorkbookDialogs? dialogs;
-    private IWorkbookView? view;
-    private CancellationTokenSource? loading;
-    private string? pendingPath;
-    private string? queuedPath;
-    private bool closed;
+    private readonly OpenWorkbook _openWorkbook;
+    private readonly ExportWorkbookReport _exportReport;
+    private readonly IRecentWorkbooks _recent;
+    private readonly IErrorLog _log;
+    private readonly WorkbookChangeTracker _changes;
+    private readonly IWorkbookDialogs? _dialogs;
+    private IWorkbookView? _view;
+    private CancellationTokenSource? _loading;
+    private string? _pendingPath;
+    private string? _queuedPath;
+    private bool _closed;
 
     /// <param name="fileWatcher">Reports saves of the shown workbook; it must report on the UI thread.</param>
     /// <param name="dialogs">Asks the user for files and report options; without it the dialog commands do nothing.</param>
@@ -34,13 +34,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         IRecentWorkbooks recent, IWorkbookFileWatcher fileWatcher, IErrorLog log,
         IWorkbookDialogs? dialogs = null)
     {
-        this.openWorkbook = openWorkbook;
-        this.exportReport = exportReport;
-        this.recent = recent;
-        this.log = log;
-        changes = new WorkbookChangeTracker(fileWatcher.Watch, NotifyWorkbookFileChanged);
-        this.dialogs = dialogs;
-        RecentWorkbooks = this.recent.Load();
+        _openWorkbook = openWorkbook;
+        _exportReport = exportReport;
+        _recent = recent;
+        _log = log;
+        _changes = new WorkbookChangeTracker(fileWatcher.Watch, NotifyWorkbookFileChanged);
+        _dialogs = dialogs;
+        RecentWorkbooks = _recent.Load();
         Status = "初期化中…";
     }
 
@@ -73,7 +73,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     public partial IReadOnlyList<string> RecentWorkbooks { get; private set; }
 
     public IReadOnlyList<RecentWorkbookEntry> RecentWorkbookEntries =>
-        RecentWorkbooks.Select(path => new RecentWorkbookEntry(path)).ToArray();
+        [.. RecentWorkbooks.Select(path => new RecentWorkbookEntry(path))];
 
     public bool HasRecentWorkbooks => RecentWorkbooks.Count > 0;
 
@@ -107,12 +107,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     /// <summary>Connects the initialized workbook view, enables the workbook actions and opens a waiting workbook.</summary>
     public async Task AttachViewAsync(IWorkbookView workbookView)
     {
-        view = workbookView;
+        _view = workbookView;
         IsReady = true;
         SetStatus("");
-        if (pendingPath is { } path)
+        if (_pendingPath is { } path)
         {
-            pendingPath = null;
+            _pendingPath = null;
             await OpenAsync(path);
         }
     }
@@ -122,7 +122,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     /// <summary>The workbook view could not start for an unexpected reason: records it and explains it.</summary>
     public void ReportViewFailed(Exception error)
     {
-        log.Write("画面の初期化", error);
+        _log.Write("画面の初期化", error);
         SetStatus($"画面を初期化できません: {error.Message}");
     }
 
@@ -153,18 +153,18 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     /// <summary>Opens a workbook file. Before the view is ready, the latest request waits and opens once it is.</summary>
     public Task OpenAsync(string path)
     {
-        if (closed)
+        if (_closed)
             return Task.CompletedTask;
-        if (view is null)
+        if (_view is null)
         {
-            pendingPath = path;
+            _pendingPath = path;
             return Task.CompletedTask;
         }
-        if (loading is not null)
+        if (_loading is not null)
         {
             // A newer request wins: stop the current load and open this one as soon as it has stopped.
-            queuedPath = path;
-            loading.Cancel();
+            _queuedPath = path;
+            _loading.Cancel();
             return Task.CompletedTask;
         }
         if (IsBusy)
@@ -174,30 +174,30 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         }
 
         var fullPath = Path.GetFullPath(path);
-        return LoadAsync(cancel => openWorkbook.ExecuteAsync(fullPath, cancel), Path.GetFileName(fullPath), fullPath);
+        return LoadAsync(cancel => _openWorkbook.ExecuteAsync(fullPath, cancel), Path.GetFileName(fullPath), fullPath);
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenWorkbook))]
     public Task OpenSampleAsync() =>
-        LoadAsync(cancel => openWorkbook.ExecuteAsync(OpenBundledSample, SampleFileName, cancel), SampleFileName, null);
+        LoadAsync(cancel => _openWorkbook.ExecuteAsync(OpenBundledSample, SampleFileName, cancel), SampleFileName, null);
 
     [RelayCommand]
-    public void ClearRecentWorkbooks() => RecentWorkbooks = recent.Clear();
+    public void ClearRecentWorkbooks() => RecentWorkbooks = _recent.Clear();
 
     [RelayCommand]
-    private Task PreviousSheetAsync() => SwitchSheetAsync(-1);
+    private async Task PreviousSheetAsync() => await SwitchSheetAsync(-1);
 
     [RelayCommand]
-    private Task NextSheetAsync() => SwitchSheetAsync(1);
+    private async Task NextSheetAsync() => await SwitchSheetAsync(1);
 
     public async Task<bool> SwitchSheetAsync(int step)
     {
-        if (!CanOpenWorkbook || closed || view is null || Workbook is null)
+        if (!CanOpenWorkbook || _closed || _view is null || Workbook is null)
             return false;
 
         try
         {
-            return await view.SwitchSheetAsync(step);
+            return await _view.SwitchSheetAsync(step);
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
@@ -208,20 +208,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
 
     public async Task ExportAsync(string path, WorkbookReportOptions options)
     {
-        if (!CanExportReport || closed || Workbook is not { } source)
+        if (!CanExportReport || _closed || Workbook is not { } source)
             return;
 
         IsBusy = true;
         SetStatus("HTMLを出力中…");
         try
         {
-            await exportReport.ExecuteAsync(path, source, options);
+            await _exportReport.ExecuteAsync(path, source, options);
             SetStatus("HTMLを保存しました: " + Path.GetFileName(path));
         }
         catch (Exception ex)
         {
             if (ex is not (IOException or UnauthorizedAccessException))
-                log.Write("HTMLの出力", ex);
+                _log.Write("HTMLの出力", ex);
             SetStatus("HTMLを保存できませんでした: " + ex.Message);
         }
         finally
@@ -233,7 +233,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     /// <summary>Called (on the UI thread) when the shown workbook's file changes on disk.</summary>
     public void NotifyWorkbookFileChanged()
     {
-        if (!closed && WorkbookPath is not null)
+        if (!_closed && WorkbookPath is not null)
             IsWorkbookOutdated = true;
     }
 
@@ -241,9 +241,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     [RelayCommand]
     public void Close()
     {
-        closed = true;
-        loading?.Cancel();
-        changes.Dispose();
+        _closed = true;
+        _loading?.Cancel();
+        _changes.Dispose();
     }
 
     [RelayCommand(CanExecute = nameof(CanReload))]
@@ -253,11 +253,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     [RelayCommand(CanExecute = nameof(CanOpenWorkbook))]
     private Task OpenAsync()
     {
-        if (!CanOpenWorkbook || closed || dialogs is null)
+        if (!CanOpenWorkbook || _closed || _dialogs is null)
             return Task.CompletedTask;
 
         var folder = WorkbookPath is { } current ? Path.GetDirectoryName(current) : null;
-        return dialogs.PickWorkbook(folder) is { } path ? OpenAsync(path) : Task.CompletedTask;
+        return _dialogs.PickWorkbook(folder) is { } path ? OpenAsync(path) : Task.CompletedTask;
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenWorkbook))]
@@ -267,23 +267,23 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
     [RelayCommand(CanExecute = nameof(CanExportReport))]
     private async Task ExportAsync()
     {
-        if (!CanExportReport || closed || dialogs is null || Workbook is not { } source)
+        if (!CanExportReport || _closed || _dialogs is null || Workbook is not { } source)
             return;
 
-        if (dialogs.AskReportOptions(source) is not { } options)
+        if (_dialogs.AskReportOptions(source) is not { } options)
             return;
         var suggested = Path.GetFileNameWithoutExtension(source.FileName) + "-CellTrace-Viewer.html";
-        if (dialogs.PickReportPath(suggested) is { } path)
+        if (_dialogs.PickReportPath(suggested) is { } path)
             await ExportAsync(path, options);
     }
 
     private async Task LoadAsync(Func<CancellationToken, Task<WorkbookSnapshot>> load, string fileName, string? path)
     {
-        if (!CanOpenWorkbook || closed || view is null)
+        if (!CanOpenWorkbook || _closed || _view is null)
             return;
 
         using var cancel = new CancellationTokenSource();
-        loading = cancel;
+        _loading = cancel;
         IsBusy = true;
         LoadError = null;
         SetLoadProgress(new(fileName));
@@ -292,21 +292,21 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         {
             // Watch before reading, while preserving the previous workbook's watcher in case this load fails.
             if (path is not null)
-                nextWatch = changes.Watch(path);
+                nextWatch = _changes.Watch(path);
 
             // Parsing cannot always stop mid-way; WaitAsync lets Cancel return to the previous workbook at once.
             var next = await load(cancel.Token).WaitAsync(cancel.Token);
             var sameFile = path is not null && string.Equals(path, WorkbookPath, StringComparison.OrdinalIgnoreCase);
-            await view.ShowWorkbookAsync(next, (loaded, total) => SetLoadProgress(new(next.FileName, loaded, total)),
+            await _view.ShowWorkbookAsync(next, (loaded, total) => SetLoadProgress(new(next.FileName, loaded, total)),
                 sameFile, cancel.Token);
-            if (closed)
+            if (_closed)
                 return;
             Workbook = next;
             WorkbookPath = path;
-            IsWorkbookOutdated = changes.Show(nextWatch);
+            IsWorkbookOutdated = _changes.Show(nextWatch);
             nextWatch = null;
             if (path is not null)
-                RecentWorkbooks = recent.Add(path);
+                RecentWorkbooks = _recent.Add(path);
             SetStatus(ReadOnlyStatus);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
@@ -315,35 +315,35 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
         }
         catch (Exception ex)
         {
-            if (closed)
+            if (_closed)
                 return;
             if (WorkbookLoadError.IsUnexpected(ex))
-                log.Write("ブックの読み込み: " + fileName, ex);
+                _log.Write("ブックの読み込み: " + fileName, ex);
             if (path is not null && ex is FileNotFoundException or DirectoryNotFoundException)
-                RecentWorkbooks = recent.Remove(path);
+                RecentWorkbooks = _recent.Remove(path);
             LoadError = WorkbookLoadError.FromException(fileName, ex, Workbook?.FileName);
             SetStatus(LoadError.Status);
         }
         finally
         {
             nextWatch?.Dispose();
-            loading = null;
+            _loading = null;
             LoadingWorkbook = null;
             IsBusy = false;
         }
 
-        if (queuedPath is { } requested && !closed)
+        if (_queuedPath is { } requested && !_closed)
         {
-            queuedPath = null;
+            _queuedPath = null;
             await OpenAsync(requested);
         }
     }
 
     [RelayCommand(CanExecute = nameof(IsLoadingWorkbook))]
-    private void CancelLoading() => loading?.Cancel();
+    private void CancelLoading() => _loading?.Cancel();
 
     [RelayCommand]
-    private void OpenErrorLog() => FileExplorer.Reveal(log.Path);
+    private void OpenErrorLog() => FileExplorer.Reveal(_log.Path);
 
     [RelayCommand]
     private void DismissLoadError()
@@ -358,7 +358,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
 
     private void SetLoadProgress(WorkbookLoadProgress progress)
     {
-        if (closed)
+        if (_closed)
             return;
         LoadingWorkbook = progress;
         SetStatus(progress.Status);
@@ -366,7 +366,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropT
 
     private void SetStatus(string message)
     {
-        if (!closed)
+        if (!_closed)
             Status = message;
     }
 

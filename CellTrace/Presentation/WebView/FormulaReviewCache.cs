@@ -9,19 +9,19 @@ namespace CellTrace.Presentation.WebView;
 /// </summary>
 internal sealed class FormulaReviewCache(ReviewWorkbook review)
 {
-    private WorkbookSnapshot? source;
-    private Task<string>? payload;
+    private WorkbookSnapshot? _source;
+    private Task<string>? _payload;
 
     /// <summary>The review as the viewer's JSON, or "null" when it failed or is too large to send.</summary>
     public async Task<string> GetPayloadAsync(WorkbookSnapshot workbook)
     {
-        if (payload is null || !ReferenceEquals(source, workbook))
+        if (_payload is null || !ReferenceEquals(_source, workbook))
         {
-            source = workbook;
-            payload = Task.Run(() => WorkbookTransfer.CreateReviewPayload(review.Execute(workbook)));
+            _source = workbook;
+            _payload = Task.Run(() => WorkbookTransfer.CreateReviewPayload(review.Execute(workbook)));
         }
 
-        var current = payload;
+        var current = _payload;
         try
         {
             return await current;
@@ -29,8 +29,8 @@ internal sealed class FormulaReviewCache(ReviewWorkbook review)
         catch (Exception)
         {
             // Let the next request try again.
-            if (ReferenceEquals(payload, current))
-                payload = null;
+            if (ReferenceEquals(_payload, current))
+                _payload = null;
             return "null";
         }
     }

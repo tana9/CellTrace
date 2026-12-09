@@ -46,11 +46,11 @@ public sealed class AppServicesTests
             var list = recent.Load();
             Assert.That(list.Count, Is.EqualTo(RecentWorkbooks.Capacity));
             Assert.That(list[0], Is.EqualTo(@"C:\DATA\3.XLSX"));
-            Enumerable.Single(list, p => p.Equals(@"C:\data\3.xlsx", StringComparison.OrdinalIgnoreCase));
+            Assert.That(list.Count(p => p.Equals(@"C:\data\3.xlsx", StringComparison.OrdinalIgnoreCase)), Is.EqualTo(1));
             Assert.That(list, Does.Not.Contain(@"C:\data\0.xlsx"));
 
             File.WriteAllText(Path.Combine(directory.FullName, "recent.json"), """["relative.xlsx", "C:\\ok.xlsx", "" ]""");
-            Assert.That(recent.Load(), Is.EqualTo(new[] { @"C:\ok.xlsx" }));
+            Assert.That(recent.Load(), Is.EqualTo([@"C:\ok.xlsx"]));
             File.WriteAllText(Path.Combine(directory.FullName, "recent.json"), "{ damaged");
             Assert.That(recent.Load(), Is.Empty);
         }

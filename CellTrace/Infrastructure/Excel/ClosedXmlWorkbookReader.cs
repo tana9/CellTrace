@@ -96,12 +96,12 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         foreach (var group in byAddress)
         {
             if (cells.TryGetValue(group.Key, out var existing))
-                cells[group.Key] = existing with { Annotations = group.ToArray() };
+                cells[group.Key] = existing with { Annotations = [.. group] };
             else
-                cells.Add(group.Key, new CellSnapshot(group.Key, null, null, CellValueType.Blank, CellValueState.Blank, "", 0, Annotations: group.ToArray()));
+                cells.Add(group.Key, new CellSnapshot(group.Key, null, null, CellValueType.Blank, CellValueState.Blank, "", 0, Annotations: [.. group]));
         }
-        return new(sheet.Name, cells.Values.ToArray(),
-            sheet.MergedRanges.Select(range => range.RangeAddress.ToString()!).ToArray(),
+        return new(sheet.Name, [.. cells.Values],
+            [.. sheet.MergedRanges.Select(range => range.RangeAddress.ToString()!)],
             IsHidden: sheet.Visibility != XLWorksheetVisibility.Visible, Tables: tables);
     }
 
@@ -127,10 +127,11 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
     }
 
     private static NameSnapshot[] ReadNames(XLWorkbook workbook) =>
-        workbook.DefinedNames.Select(name => new NameSnapshot(name.Name, null, name.RefersTo))
-            .Concat(workbook.Worksheets.SelectMany(sheet =>
-                sheet.DefinedNames.Select(name => new NameSnapshot(name.Name, sheet.Name, name.RefersTo))))
-            .ToArray();
+        [
+            .. workbook.DefinedNames.Select(name => new NameSnapshot(name.Name, null, name.RefersTo)),
+            .. workbook.Worksheets.SelectMany(sheet =>
+                sheet.DefinedNames.Select(name => new NameSnapshot(name.Name, sheet.Name, name.RefersTo))),
+        ];
 
     private static CellValueType ValueTypeOf(XLDataType type) => type switch
     {

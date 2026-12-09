@@ -10,19 +10,22 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
     private const string ParseWarning = "数式を解析できませんでした";
     private const string ConditionalAdvisory = "分岐によっては使われない参照を含みます";
 
-    private static readonly HashSet<string> DynamicFunctions = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> DynamicFunctions =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "INDIRECT", "OFFSET", "INDEX", "CHOOSE", "LET", "LAMBDA"
-    };
-    private static readonly HashSet<string> ConditionalFunctions = new(StringComparer.OrdinalIgnoreCase)
-    {
+    ];
+    private static readonly HashSet<string> ConditionalFunctions =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "IF", "IFS", "IFERROR", "IFNA", "SWITCH"
-    };
+    ];
     // Functions that only use their arguments' values, so a cell can be shown as its value without changing
     // the meaning. Left out on purpose: functions that use the reference itself (ROW, COLUMN, OFFSET, INDEX,
     // CELL) or want a range where a single cell is written (COUNTIF, SUMIF, VLOOKUP, MATCH...).
-    private static readonly HashSet<string> ValueFunctions = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> ValueFunctions =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         // Math and statistics
         "SUM", "AVERAGE", "MIN", "MAX", "MEDIAN", "PRODUCT", "SUMSQ", "ABS", "SIGN",
         "ROUND", "ROUNDUP", "ROUNDDOWN", "INT", "TRUNC", "MROUND", "EVEN", "ODD",
@@ -39,19 +42,20 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
         "LEFT", "RIGHT", "MID", "LEN", "TEXT", "VALUE", "NUMBERVALUE", "CONCAT", "CONCATENATE", "TRIM",
         "UPPER", "LOWER", "PROPER", "REPT", "SUBSTITUTE", "REPLACE", "FIND", "SEARCH", "EXACT", "FIXED",
         "ASC", "JIS"
-    };
+    ];
     // Functions whose arguments are read as text, so a text or TRUE/FALSE value is shown there as well.
-    private static readonly HashSet<string> TextFunctions = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> TextFunctions =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "LEFT", "RIGHT", "MID", "LEN", "TEXT", "VALUE", "NUMBERVALUE", "CONCAT", "CONCATENATE", "TRIM",
         "UPPER", "LOWER", "PROPER", "REPT", "SUBSTITUTE", "REPLACE", "FIND", "SEARCH", "EXACT", "FIXED",
         "ASC", "JIS", "ISNUMBER", "ISTEXT", "ISNONTEXT", "ISLOGICAL", "ISERROR", "ISERR", "ISNA",
         "AND", "OR", "NOT", "XOR"
-    };
-    private readonly Dictionary<string, string> sheets = sheetNames.ToDictionary(s => s, StringComparer.OrdinalIgnoreCase);
-    private readonly ILookup<string, NameSnapshot> names = definedNames.ToLookup(n => n.Name, StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<NameSnapshot, FormulaNode?> parsedNames = [];
-    private readonly StructuredTableReferenceResolver tableResolver = new(tables ?? []);
+    ];
+    private readonly Dictionary<string, string> _sheets = sheetNames.ToDictionary(s => s, StringComparer.OrdinalIgnoreCase);
+    private readonly ILookup<string, NameSnapshot> _names = definedNames.ToLookup(n => n.Name, StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<NameSnapshot, FormulaNode?> _parsedNames = [];
+    private readonly StructuredTableReferenceResolver _tableResolver = new(tables ?? []);
 
     public FormulaAnalysis Analyze(string formula, string sheet, string? formulaAddress = null)
     {
@@ -82,7 +86,7 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
                     break;
                 case FormulaNodeKind.StructuredColumn:
                     node = NormalizeThisRowShorthand(formula, offset, node);
-                    if (tableResolver.Resolve(node, sheet, formulaAddress, out var tableSheet, out var tableArea) is not { } issue)
+                    if (_tableResolver.Resolve(node, sheet, formulaAddress, out var tableSheet, out var tableArea) is not { } issue)
                     {
                         var start = offset + node.Span.Start;
                         var end = start + node.Span.Length;
@@ -147,7 +151,7 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
         var unresolved = warnings.Count == 0 ? null : warnings.ToArray();
         if (conditional)
             warnings.Add(ConditionalAdvisory);
-        return new(references.Distinct().ToArray(), [.. warnings], operands.Count == 0 ? null : [.. operands],
+        return new([.. references.Distinct()], [.. warnings], operands.Count == 0 ? null : [.. operands],
             isStaticSum, unresolved);
     }
 
@@ -344,13 +348,13 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
 
     private void AddName(string name, string scope, List<FormulaReference> references, HashSet<string> warnings)
     {
-        if (!sheets.ContainsKey(scope))
+        if (!_sheets.ContainsKey(scope))
         {
             warnings.Add("シート名を解決できません: " + scope);
             return;
         }
 
-        var candidates = names[name];
+        var candidates = _names[name];
         var definition = candidates.FirstOrDefault(n => string.Equals(n.SheetScope, scope, StringComparison.OrdinalIgnoreCase))
             ?? candidates.FirstOrDefault(n => n.SheetScope is null);
         if (definition is null)
@@ -359,10 +363,10 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
             return;
         }
 
-        if (!parsedNames.TryGetValue(definition, out var parsed))
+        if (!_parsedNames.TryGetValue(definition, out var parsed))
         {
             parsed = Parse(definition.RefersTo, out _);
-            parsedNames[definition] = parsed;
+            _parsedNames[definition] = parsed;
         }
 
         var target = parsed?.Sheet ?? definition.SheetScope;
@@ -388,7 +392,7 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
 
     private void AddArea(string target, ReferenceArea area, string? alias, List<FormulaReference> refs, HashSet<string> warnings)
     {
-        if (!sheets.TryGetValue(target, out var sheet))
+        if (!_sheets.TryGetValue(target, out var sheet))
         {
             warnings.Add("シート名を解決できません: " + target);
             return;

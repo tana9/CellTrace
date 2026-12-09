@@ -21,8 +21,7 @@ internal static partial class InteractiveWorkbookReport
         {
             Tables = null,
             ReviewFindings = includeReview ? sheet.ReviewFindings : null,
-            Cells = sheet.Cells.Where(cell => cell.Formula is not null || cell.Value is not null)
-                .Select(cell => cell with { Annotations = null }).ToArray()
+            Cells = [.. sheet.Cells.Where(cell => cell.Formula is not null || cell.Value is not null).Select(cell => cell with { Annotations = null })]
         }).ToArray();
         var snapshot = workbook with { FileName = Path.GetFileName(workbook.FileName), Sheets = sheets, Names = [] };
 

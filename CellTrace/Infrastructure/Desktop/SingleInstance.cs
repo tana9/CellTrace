@@ -13,15 +13,15 @@ namespace CellTrace.Infrastructure.Desktop;
 internal sealed class SingleInstance : IDisposable
 {
     private const int MaximumMessageLength = 32_768;
-    private readonly Mutex mutex;
-    private readonly string pipeName;
-    private readonly CancellationTokenSource stop = new();
+    private readonly Mutex _mutex;
+    private readonly string _pipeName;
+    private readonly CancellationTokenSource _stop = new();
 
     private SingleInstance(Mutex mutex, bool isPrimary, string pipeName)
     {
-        this.mutex = mutex;
+        _mutex = mutex;
         IsPrimary = isPrimary;
-        this.pipeName = pipeName;
+        _pipeName = pipeName;
     }
 
     public bool IsPrimary { get; }
@@ -41,7 +41,7 @@ internal sealed class SingleInstance : IDisposable
     {
         try
         {
-            using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             pipe.Connect(timeout ?? TimeSpan.FromSeconds(3));
             using var writer = new StreamWriter(pipe, new UTF8Encoding(false));
             writer.Write(path);
@@ -58,7 +58,7 @@ internal sealed class SingleInstance : IDisposable
     {
         if (!IsPrimary)
             throw new InvalidOperationException("Only the first instance listens.");
-        _ = Task.Run(() => ListenAsync(received, stop.Token));
+        _ = Task.Run(() => ListenAsync(received, _stop.Token));
     }
 
     private async Task ListenAsync(Action<string> received, CancellationToken cancellationToken)
@@ -67,7 +67,7 @@ internal sealed class SingleInstance : IDisposable
         {
             try
             {
-                await using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.In, 1,
+                await using var pipe = new NamedPipeServerStream(_pipeName, PipeDirection.In, 1,
                     PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync(cancellationToken);
                 using var reader = new StreamReader(pipe, Encoding.UTF8);
@@ -88,7 +88,7 @@ internal sealed class SingleInstance : IDisposable
 
     public void Dispose()
     {
-        stop.Cancel();
-        mutex.Dispose();
+        _stop.Cancel();
+        _mutex.Dispose();
     }
 }

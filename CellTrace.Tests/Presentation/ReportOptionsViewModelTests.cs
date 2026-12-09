@@ -29,7 +29,7 @@ public sealed class ReportOptionsViewModelTests
         Assert.That(state.BuildOptions().IncludeReview, Is.True);
 
         state.SelectAllSheets();
-        Assert.That(state.BuildOptions().SheetNames!, Is.EqualTo(new[] { "公開", "内部" }));
+        Assert.That(state.BuildOptions().SheetNames!, Is.EqualTo(["公開", "内部"]));
         Assert.That(state.SelectionSummary, Is.EqualTo("出力するシート：2 / 2"));
         state.SelectVisibleSheets();
         Assert.That(Enumerable.Single(state.BuildOptions().SheetNames!), Is.EqualTo("公開"));

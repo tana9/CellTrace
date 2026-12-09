@@ -12,15 +12,15 @@ namespace CellTrace;
 
 public partial class App : System.Windows.Application
 {
-    private ServiceProvider? services;
-    private IErrorLog? log;
+    private ServiceProvider? _services;
+    private IErrorLog? _log;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        services = CompositionRoot.Build(Resources, Dispatcher);
-        var errorLog = services.GetRequiredService<IErrorLog>();
-        log = errorLog;
+        _services = CompositionRoot.Build(Resources, Dispatcher);
+        var errorLog = _services.GetRequiredService<IErrorLog>();
+        _log = errorLog;
         DispatcherUnhandledException += ShowUnexpectedError;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
@@ -36,15 +36,15 @@ public partial class App : System.Windows.Application
         // "Open with" and file associations pass the workbook path as the first argument.
         // Resolve it here: a running window has a different current folder.
         var startupPath = e.Args.FirstOrDefault(arg => !arg.StartsWith('-')) is { } arg ? Path.GetFullPath(arg) : null;
-        var instance = services.GetRequiredService<SingleInstance>();
+        var instance = _services.GetRequiredService<SingleInstance>();
         if (!instance.IsPrimary && instance.TrySendToPrimary(startupPath ?? ""))
         {
             Shutdown();
             return;
         }
 
-        var window = services.GetRequiredService<MainWindow>();
-        var state = services.GetRequiredService<MainWindowViewModel>();
+        var window = _services.GetRequiredService<MainWindow>();
+        var state = _services.GetRequiredService<MainWindowViewModel>();
         MainWindow = window;
         // A workbook passed on the command line ("Open with", file association, drop onto the EXE)
         // waits in the view model until the viewer is ready.
@@ -58,7 +58,7 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         // Disposing the container also stops the single-instance listener.
-        services?.Dispose();
+        _services?.Dispose();
         base.OnExit(e);
     }
 
@@ -82,14 +82,14 @@ public partial class App : System.Windows.Application
     private void ShowUnexpectedError(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;
-        log?.Write("画面操作", e.Exception);
+        _log?.Write("画面操作", e.Exception);
         var message = "予期しないエラーが発生しました。\n" + e.Exception.Message
-            + "\n\n原因調査用に記録しました: " + log?.Path
+            + "\n\n原因調査用に記録しました: " + _log?.Path
             + "\n記録の場所を開きますか？";
         var answer = MainWindow is { IsLoaded: true } owner
             ? MessageBox.Show(owner, message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No)
             : MessageBox.Show(message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No);
-        if (answer == MessageBoxResult.Yes && log is not null)
-            FileExplorer.Reveal(log.Path);
+        if (answer == MessageBoxResult.Yes && _log is not null)
+            FileExplorer.Reveal(_log.Path);
     }
 }

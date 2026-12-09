@@ -13,6 +13,8 @@ namespace CellTrace.Tests.Infrastructure;
 
 public sealed class WorkbookReaderTests
 {
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
     [Test]
     public void PreservesCachedValuesAndLeavesWorkbookUnchanged()
     {
@@ -76,8 +78,8 @@ public sealed class WorkbookReaderTests
             Check(result.Names.Any(n => n.Name == "Target" && n.SheetScope == "入力"), "sheet scope");
             var table = Enumerable.Single(result.Sheets.Single(s => s.Name == "テーブル").Tables!);
             Assert.That(table.Name, Is.EqualTo("FixtureDetails"));
-            Assert.That(table.Columns.Select(c => c.Address), Is.EqualTo(new[] { "C4:C5", "D4:D5" }));
-            Assert.That(table.Columns.Select(c => c.Name), Is.EqualTo(new[] { "数量", "金額" }));
+            Assert.That(table.Columns.Select(c => c.Address), Is.EqualTo(["C4:C5", "D4:D5"]));
+            Assert.That(table.Columns.Select(c => c.Name), Is.EqualTo(["数量", "金額"]));
             Check(before.SequenceEqual(SHA256.HashData(File.ReadAllBytes(filename))), "source unchanged");
             Console.WriteLine("PASS: formulas, saved cache, zero, missing cache, input, merged range, names, source unchanged.");
         }
@@ -92,7 +94,7 @@ public sealed class WorkbookReaderTests
     {
         var workbook = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"));
         Assert.That(workbook.Sheets.Length, Is.EqualTo(4));
-        Assert.That(workbook.Sheets.Where(sheet => sheet.IsHidden).Select(sheet => sheet.Name), Is.EqualTo(new[] { "作業用" }));
+        Assert.That(workbook.Sheets.Where(sheet => sheet.IsHidden).Select(sheet => sheet.Name), Is.EqualTo(["作業用"]));
         Assert.That(workbook.Names.Any(n => n.Name == "SalesAmounts" && n.SheetScope is null), Is.True);
         var summary = workbook.Sheets[0];
         Assert.That(Enumerable.Single(summary.Cells.Single(c => c.Address == "B16").Analysis!.UnresolvedReferences!), Does.Contain("INDIRECT"));
@@ -113,7 +115,7 @@ public sealed class WorkbookReaderTests
         Assert.That(summary.Cells.Single(c => c.Address == "B3").Value, Is.EqualTo("11240"));
         var rowFormula = workbook.Sheets[1].Cells.Single(c => c.Address == "E7");
         Assert.That(rowFormula.Value, Is.EqualTo("600"));
-        Assert.That(rowFormula.Analysis!.Refs.Select(r => r.Addr!).ToArray(), Is.EqualTo(new[] { "C7", "D7" }));
+        Assert.That(rowFormula.Analysis!.Refs.Select(r => r.Addr!).ToArray(), Is.EqualTo(["C7", "D7"]));
         Assert.That(summary.Cells.Single(c => c.Address == "B5").Value, Is.EqualTo("12364"));
         Assert.That(summary.Cells.Single(c => c.Address == "B9").Value, Is.EqualTo("9600"));
         var table = Enumerable.Single(workbook.Sheets[1].Tables!);
@@ -121,9 +123,9 @@ public sealed class WorkbookReaderTests
         Assert.That(table.Columns[4], Is.EqualTo(new TableColumnSnapshot("小計（円）", "E4:E7")));
         var sum = summary.Cells.Single(c => c.Address == "B9").Analysis!;
         Assert.That(sum.HasStaticSumRanges, Is.True);
-        Assert.That(sum.Refs.Select(r => r.Addr), Is.EqualTo(new[] { "E4:E5", "E7" }));
+        Assert.That(sum.Refs.Select(r => r.Addr), Is.EqualTo(["E4:E5", "E7"]));
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "sales-snapshot.json"),
-            JsonSerializer.Serialize(workbook, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            JsonSerializer.Serialize(workbook, WebJson));
     }
 
     [Test]
@@ -227,19 +229,19 @@ public sealed class WorkbookReaderTests
 
     private sealed class ZeroStream(long length, bool seekable) : Stream
     {
-        private long position;
+        private long _position;
         public override bool CanRead => true;
         public override bool CanSeek => seekable;
         public override bool CanWrite => false;
         public override long Length => seekable ? length : throw new NotSupportedException();
-        public override long Position { get => position; set => throw new NotSupportedException(); }
+        public override long Position { get => _position; set => throw new NotSupportedException(); }
 
         public override int Read(byte[] buffer, int offset, int count)
         {
             Assert.That(seekable, Is.False, "A seekable oversized stream must be refused before reading.");
-            var read = (int)Math.Min(count, length - position);
+            var read = (int)Math.Min(count, length - _position);
             Array.Clear(buffer, offset, read);
-            position += read;
+            _position += read;
             return read;
         }
 

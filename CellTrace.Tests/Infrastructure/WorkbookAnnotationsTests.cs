@@ -55,11 +55,11 @@ public sealed class WorkbookAnnotationsTests
             Assert.That(Enumerable.Single(blank.Annotations!).Text, Is.EqualTo("Blank cell"));
             var thread = snapshot.Sheets[1].Cells.Single(c => c.Address == "B3");
             Assert.That(thread.Annotations!.Select(comment => (comment.Kind, comment.Author, comment.Text, comment.IsReply)),
-                Is.EqualTo(new[]
-                {
+                Is.EqualTo(
+                [
                     (AnnotationKind.Comment, "Review user", "Review <b>text</b>", false),
                     (AnnotationKind.Comment, "Review user", "A reply", true)
-                }));
+                ]));
             Assert.That(SHA256.HashData(File.ReadAllBytes(path)), Is.EqualTo(before));
         }
         finally

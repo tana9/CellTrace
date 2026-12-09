@@ -11,12 +11,12 @@ namespace CellTrace.Presentation.WebView;
 internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache reviews) : IWorkbookView, IDisposable
 {
     private const string PageUrl = ViewerAssets.PageUrl;
-    private WorkbookSnapshot? workbook;
-    private int revision;
-    private bool disposed;
-    private bool pageLoaded;
-    private bool transferring;
-    private bool reviewDeferred;
+    private WorkbookSnapshot? _workbook;
+    private int _revision;
+    private bool _disposed;
+    private bool _pageLoaded;
+    private bool _transferring;
+    private bool _reviewDeferred;
 
     public event Action<string>? WorkbookDropped;
     public event Action? InvalidDrop;
@@ -27,7 +27,7 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
         var view = control.CoreWebView2;
         ConfigureLocalViewer(view);
         await NavigateAsync(view);
-        pageLoaded = true;
+        _pageLoaded = true;
         if (await view.ExecuteScriptAsync("typeof window.beginWorkbookTransfer") != "\"function\"")
         {
             throw new InvalidOperationException("参照ビューを初期化できません。");
@@ -37,12 +37,12 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
     public async Task ShowWorkbookAsync(WorkbookSnapshot workbook, Action<int, int>? progress = null,
         bool keepPosition = false, CancellationToken cancellationToken = default)
     {
-        var nextRevision = revision + 1;
+        var nextRevision = _revision + 1;
         var header = await Task.Run(() => WorkbookTransfer.CreateHeader(workbook));
         var total = workbook.Sheets.Sum(sheet => sheet.Cells.Length);
         var sent = 0;
 
-        transferring = true;
+        _transferring = true;
         try
         {
             await ExecuteTransferStepAsync($"window.beginWorkbookTransfer({header},{nextRevision})");
@@ -55,18 +55,18 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
                     // Between chunks the previous workbook is still on screen, so a cancel can stop cleanly here.
                     cancellationToken.ThrowIfCancellationRequested();
                     var start = offset;
-                    var chunk = await Task.Run(() => WorkbookTransfer.CreateChunk(cells, start));
-                    await ExecuteTransferStepAsync($"window.appendWorkbookCells({nextRevision},{sheet},{start},{chunk.Json})");
-                    offset += chunk.Count;
-                    sent += chunk.Count;
+                    var (json, count) = await Task.Run(() => WorkbookTransfer.CreateChunk(cells, start));
+                    await ExecuteTransferStepAsync($"window.appendWorkbookCells({nextRevision},{sheet},{start},{json})");
+                    offset += count;
+                    sent += count;
                     progress?.Invoke(sent, total);
                 }
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             await ExecuteTransferStepAsync($"window.finishWorkbookTransfer({nextRevision},{(keepPosition ? "true" : "false")})");
-            this.workbook = workbook;
-            revision = nextRevision;
+            _workbook = workbook;
+            _revision = nextRevision;
         }
         catch
         {
@@ -75,10 +75,10 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
         }
         finally
         {
-            transferring = false;
-            if (reviewDeferred)
+            _transferring = false;
+            if (_reviewDeferred)
             {
-                reviewDeferred = false;
+                _reviewDeferred = false;
                 _ = ShowReviewAsync();
             }
         }
@@ -86,14 +86,14 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
 
     private async Task ExecuteTransferStepAsync(string script)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (await control.CoreWebView2.ExecuteScriptAsync(script) != "true")
             throw new InvalidOperationException("シートの表示に失敗しました。");
     }
 
     private async Task CancelTransferAsync(int nextRevision)
     {
-        if (disposed)
+        if (_disposed)
             return;
 
         try
@@ -112,14 +112,14 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
         if (await control.CoreWebView2.ExecuteScriptAsync(script) != "true")
             return false;
         // The shortcut may come from a toolbar button; continue in the sheet that is now shown.
-        if (!disposed)
+        if (!_disposed)
             control.Focus();
         return true;
     }
 
     public void Dispose()
     {
-        disposed = true;
+        _disposed = true;
         control.Dispose();
     }
 
@@ -137,7 +137,7 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
         view.NewWindowRequested += (_, args) => args.Handled = true;
         // Only the first navigation to the viewer page is allowed; a reload would lose the workbook.
         view.NavigationStarting += (_, args) =>
-            args.Cancel = pageLoaded || !string.Equals(args.Uri, PageUrl, StringComparison.Ordinal);
+            args.Cancel = _pageLoaded || !string.Equals(args.Uri, PageUrl, StringComparison.Ordinal);
         ViewerAssets.Install(view);
     }
 
@@ -176,24 +176,24 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
 
     private async Task ShowReviewAsync()
     {
-        if (disposed)
+        if (_disposed)
             return;
 
         // The viewer may already show the incoming workbook before this side records it.
         // Answer once the transfer settles so the request is not dropped against a stale revision.
-        if (transferring)
+        if (_transferring)
         {
-            reviewDeferred = true;
+            _reviewDeferred = true;
             return;
         }
 
-        if (workbook is not { } source)
+        if (_workbook is not { } source)
             return;
 
-        var requestedRevision = revision;
+        var requestedRevision = _revision;
         var payload = await reviews.GetPayloadAsync(source);
 
-        if (disposed || requestedRevision != revision || !ReferenceEquals(workbook, source))
+        if (_disposed || requestedRevision != _revision || !ReferenceEquals(_workbook, source))
             return;
 
         try

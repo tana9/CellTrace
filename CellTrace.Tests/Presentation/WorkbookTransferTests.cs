@@ -9,8 +9,10 @@ using NUnit.Framework;
 
 namespace CellTrace.Tests.Presentation;
 
-public sealed class WorkbookTransferTests
+public sealed partial class WorkbookTransferTests
 {
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
     [Test]
     public void PreservesSheetMetadataAndCellOrderAcrossChunkBoundaries()
     {
@@ -27,24 +29,24 @@ public sealed class WorkbookTransferTests
         Assert.That(sheets[0].GetProperty("mergedRanges")[0].GetString(), Is.EqualTo("B1:C2"));
         Assert.That(sheets[1].GetProperty("isHidden").GetBoolean(), Is.True);
 
-        var first = WorkbookTransfer.CreateChunk(cells, 0);
-        Assert.That(first.Count, Is.EqualTo(4_000));
-        using var page = JsonDocument.Parse(first.Json);
+        var (firstJson, firstCount) = WorkbookTransfer.CreateChunk(cells, 0);
+        Assert.That(firstCount, Is.EqualTo(4_000));
+        using var page = JsonDocument.Parse(firstJson);
         Assert.That(page.RootElement[3_999].GetProperty("address").GetString(), Is.EqualTo("A4000"));
-        var last = WorkbookTransfer.CreateChunk(cells, first.Count);
-        Assert.That(last.Count, Is.EqualTo(1));
-        using var remainder = JsonDocument.Parse(last.Json);
+        var (lastJson, lastCount) = WorkbookTransfer.CreateChunk(cells, firstCount);
+        Assert.That(lastCount, Is.EqualTo(1));
+        using var remainder = JsonDocument.Parse(lastJson);
         Assert.That(remainder.RootElement[0].GetProperty("address").GetString(), Is.EqualTo("A4001"));
         Assert.That(remainder.RootElement[0].GetProperty("value").GetString(), Is.EqualTo("値 4001"));
         // Enum values keep the JSON names the viewer reads (workbook-types.d.ts).
         Assert.That(remainder.RootElement[0].GetProperty("valueType").GetString(), Is.EqualTo("Text"));
         Assert.That(remainder.RootElement[0].GetProperty("valueState").GetString(), Is.EqualTo("input"));
         var review = new FormulaReviewFinding("A1", FormulaReviewKind.ManualNumber, "=A2", "A0", "A2");
-        Assert.That(JsonSerializer.Serialize(review, new JsonSerializerOptions(JsonSerializerDefaults.Web)), Does.Contain("\"kind\":\"manualNumber\""));
+        Assert.That(JsonSerializer.Serialize(review, WebJson), Does.Contain("\"kind\":\"manualNumber\""));
         var note = new CellAnnotation(AnnotationKind.Note, null, "x");
-        Assert.That(JsonSerializer.Serialize(note, new JsonSerializerOptions(JsonSerializerDefaults.Web)), Does.Contain("\"kind\":\"note\""));
+        Assert.That(JsonSerializer.Serialize(note, WebJson), Does.Contain("\"kind\":\"note\""));
         Assert.That(JsonSerializer.Serialize(
-            CreateCell("A1", "x") with { ValueState = CellValueState.MissingCache }, new JsonSerializerOptions(JsonSerializerDefaults.Web)), Does.Contain("\"valueState\":\"missingCache\""));
+            CreateCell("A1", "x") with { ValueState = CellValueState.MissingCache }, WebJson), Does.Contain("\"valueState\":\"missingCache\""));
     }
 
     [Test]
@@ -101,8 +103,7 @@ public sealed class WorkbookTransferTests
 
         using var html = new MemoryStream();
         InteractiveWorkbookReport.Render(html, workbook, includeReview: true);
-        var reportData = Regex.Match(Encoding.UTF8.GetString(html.ToArray()),
-            """<script type="application/json" id="celltrace-report-data">([^<]+)</script>""");
+        var reportData = ReportData().Match(Encoding.UTF8.GetString(html.ToArray()));
         Assert.That(reportData.Success, Is.True);
         using var report = JsonDocument.Parse(reportData.Groups[1].Value);
 
@@ -122,15 +123,15 @@ public sealed class WorkbookTransferTests
     {
         var text = new string('x', 700_000) + " 確認 <合計> \"税込\"";
         var cells = new[] { CreateCell("A1", text), CreateCell("A2", text), CreateCell("A3", text) };
-        var first = WorkbookTransfer.CreateChunk(cells, 0);
+        var (firstJson, firstCount) = WorkbookTransfer.CreateChunk(cells, 0);
 
-        Assert.That(first.Count, Is.EqualTo(2));
-        Assert.That(first.Json.Length <= WorkbookTransfer.CellChunkLength, Is.True);
-        Assert.That(first.Json, Does.Not.Contain("<合計>"));
+        Assert.That(firstCount, Is.EqualTo(2));
+        Assert.That(firstJson.Length <= WorkbookTransfer.CellChunkLength, Is.True);
+        Assert.That(firstJson, Does.Not.Contain("<合計>"));
         // Japanese stays readable instead of growing as \uXXXX; quotes and angle brackets stay escaped.
-        Assert.That(first.Json, Does.Contain(" 確認 "));
-        Assert.That(first.Json, Does.Not.Contain("\"税込\""));
-        using var json = JsonDocument.Parse(first.Json);
+        Assert.That(firstJson, Does.Contain(" 確認 "));
+        Assert.That(firstJson, Does.Not.Contain("\"税込\""));
+        using var json = JsonDocument.Parse(firstJson);
         Assert.That(json.RootElement[1].GetProperty("value").GetString(), Is.EqualTo(text));
         Assert.That(WorkbookTransfer.CreateChunk(cells, 2).Count, Is.EqualTo(1));
         Assert.Throws<NotSupportedException>(() => WorkbookTransfer.CreateChunk(
@@ -139,4 +140,7 @@ public sealed class WorkbookTransferTests
 
     private static CellSnapshot CreateCell(string address, string value) =>
         new(address, null, value, CellValueType.Text, CellValueState.Input, "", 0);
+
+    [GeneratedRegex("""<script type="application/json" id="celltrace-report-data">([^<]+)</script>""")]
+    private static partial Regex ReportData();
 }
