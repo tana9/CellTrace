@@ -4,6 +4,8 @@ interface FormulaValuePart {
   text: string;
   sheet?: string | null;
   address?: string | null;
+  /** A linked range such as A4:E7: following the link marks all of it. */
+  range?: string | null;
 }
 
 /** Where the formula lives, so INDIRECT("B3") reads this sheet and a sheet name in its text can be checked. */
@@ -38,7 +40,7 @@ function formulaValueParts(
     // so the cause of an error or a missing result can be followed from here.
     const link = operand.sheet && operand.address ? { sheet: operand.sheet, address: operand.address } : {};
     parts.push({ text: formula.slice(cursor, operand.start) });
-    if (operand.linkOnly) parts.push({ text: original, ...link });
+    if (operand.linkOnly) parts.push({ text: original, ...link, range: operand.range ?? null });
     else if (source?.valueState === 'missingCache') parts.push({ text: '〔未取得〕', ...link });
     else if (raw === null) parts.push({ text: original, ...link });
     else {
@@ -68,7 +70,7 @@ function indirectParts(
   if (!target) return [{ text: original }];
   const link = { sheet: target.sheet, address: target.address };
   const written = target.sheet === context!.sheet ? target.range : excelReference(target.sheet, target.range);
-  if (target.range !== target.address) return [{ text: written, ...link }];
+  if (target.range !== target.address) return [{ text: written, ...link, range: target.range }];
   const source = lookup(target.sheet, target.address);
   if (source?.valueState === 'missingCache') return [{ text: '〔未取得〕', ...link }];
   const raw = previewLiteral(source, operand.acceptsText === true);

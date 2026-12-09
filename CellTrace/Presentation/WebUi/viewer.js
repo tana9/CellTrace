@@ -198,10 +198,11 @@ function renderFormulaValueLinks(cellSnapshot) {
             return el('span', part.text);
         const name = id(part.sheet, part.address);
         const { sheet, address } = part;
-        const link = button(part.text, () => go(state(sheet, address), { focusGrid: true }));
+        const range = part.range ? rect(part.range) : null;
+        const link = button(part.text, () => go(state(sheet, address), { focusGrid: true, range }));
         link.className = 'formula-value-link';
-        link.title = name;
-        link.setAttribute('aria-label', part.text + '：' + name + 'へ移動');
+        link.title = range ? id(sheet, range.addr) : name;
+        link.setAttribute('aria-label', part.text + '：' + link.title + 'へ移動');
         sourcePreview.bind(link, { sheet, addr: address }, here().sheet);
         return link;
     }));

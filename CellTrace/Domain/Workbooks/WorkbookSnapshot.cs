@@ -74,13 +74,15 @@ internal sealed record FormulaAnalysis(
 /// The operand sits where Excel compares or joins values (a comparison, &amp;, or an IF-style argument),
 /// so the viewer may show a text or TRUE/FALSE value there. Elsewhere only numbers are shown.
 /// </param>
-/// <param name="LinkOnly">The first or last cell of a range: kept as written and only linked to its cell.</param>
+/// <param name="LinkOnly">A cell or range kept as written and only linked: to the cell, or a range's top-left cell.</param>
+/// <param name="Range">For a linked range: its bounds such as A4:E7, marked when the link is followed.</param>
 /// <param name="Indirect">For a whole INDIRECT(...) call: the pieces of its A1-style address.</param>
 internal sealed record FormulaOperand(
     int Start, int Length, string? Sheet, string? Address, string? Literal,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcceptsText = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LinkOnly = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IndirectPart>? Indirect = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IndirectPart>? Indirect = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Range = null);
 
 /// <summary>
 /// One piece of an INDIRECT address joined with &amp;: fixed text, or a cell whose saved value is used.

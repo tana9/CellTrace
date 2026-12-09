@@ -69,7 +69,7 @@ public sealed class ExcelAnalysisTests
         Assert.Equal(("O'Brien", "C5"), (result.Operands![0].Sheet, result.Operands[0].Address));
         Assert.Equal("0.1", result.Operands.Last(o => !o.LinkOnly && o.Indirect is null).Literal);
         Assert.Null(analyzer.Analyze("=SUM(A:A)", "Summary").Operands);
-        Assert.NotNull(Assert.Single(analyzer.Analyze("=INDIRECT(A2)", "Summary").Operands!).Indirect);
+        Assert.Single(analyzer.Analyze("=INDIRECT(A2)", "Summary").Operands!, o => o.Indirect is not null);
     }
 
     [Theory]
@@ -90,16 +90,20 @@ public sealed class ExcelAnalysisTests
     }
 
     [Theory]
-    [InlineData("=SUM(A1:$C$4)", "A1|A1,$C$4|C4")]
-    [InlineData("=SUM('O''Brien'!c4:a1)+B2", "'O''Brien'!c4|C4,a1|A1")]
+    // A range is one link to its top-left cell and carries its bounds.
+    [InlineData("=SUM(A1:$C$4)", "A1:$C$4|A1|A1:C4")]
+    [InlineData("=SUM('O''Brien'!c4:a1)+B2", "'O''Brien'!c4:a1|A1|A1:C4")]
+    // Where no value is shown (VLOOKUP, ROW, OFFSET), cells and ranges are still linked.
+    [InlineData("=VLOOKUP(B1,A1:B4,2,0)", "B1|B1|,A1:B4|A1|A1:B4")]
+    [InlineData("=ROW(C3)+OFFSET(D4,1,0)", "C3|C3|,D4|D4|")]
+    // Whole rows and columns have no cell to go to.
     [InlineData("=SUM(A:A)", "")]
     [InlineData("=SUM(3:5)", "")]
-    [InlineData("=VLOOKUP(1,A1:B4,2,0)", "")]
-    public void LinksTheFirstAndLastCellOfAWrittenRange(string formula, string expected)
+    public void LinksReferencesThatAreKeptAsWritten(string formula, string expected)
     {
         var result = analyzer.Analyze(formula, "Summary");
         var links = (result.Operands ?? []).Where(o => o.LinkOnly)
-            .Select(o => formula.Substring(o.Start, o.Length) + "|" + o.Address);
+            .Select(o => formula.Substring(o.Start, o.Length) + "|" + o.Address + "|" + o.Range);
         Assert.Equal(expected, string.Join(",", links));
     }
 

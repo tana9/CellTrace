@@ -759,12 +759,13 @@ run('loadWorkbook(workbook)');
 const previewOf=address=>{run(`go(state('集計','${address}'))`);return elements['formula-preview'].children.map(part=>part.textContent).join('');};
 a.equal(previewOf('B18'),'=IF("締め済"="締め済",12364,"集計中")');
 a.equal(previewOf('B19'),'=IF(TRUE,"税込","税抜")');
-// A SUM range keeps its text; its first and last cells link to their cells.
+// A SUM range keeps its text and links, as a whole, to its first cell.
 a.equal(previewOf('B9'),"=SUM('売上明細'!E4:E5,600)",'a single cell is still replaced by its value');
 const rangeLinks=elements['formula-preview'].children.filter(part=>part.className==='formula-value-link').map(part=>part.title);
-a.deepEqual(rangeLinks,['売上明細!E4','売上明細!E5','売上明細!E7']);
-elements['formula-preview'].children.find(part=>part.title==='売上明細!E5').click();
-a.equal(elements.selected.textContent,'売上明細!E5');
+a.deepEqual(rangeLinks,['売上明細!E4:E5','売上明細!E7'],'a range is one link');
+elements['formula-preview'].children.find(part=>part.title==='売上明細!E4:E5').click();
+a.equal(elements.selected.textContent,'売上明細!E4','a range link goes to its first cell');
+a.equal(run('nav.emphasis?.addr'),'E4:E5','and marks the whole range');
 // A referenced error is shown as is and links to the cell it comes from.
 a.equal(previewOf('B20'),'=IFERROR(#DIV/0!*2,0)');
 elements['formula-preview'].children.find(part=>part.textContent==='#DIV/0!').click();

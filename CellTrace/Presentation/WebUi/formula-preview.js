@@ -23,7 +23,7 @@ function formulaValueParts(formula, operands, lookup, context) {
         const link = operand.sheet && operand.address ? { sheet: operand.sheet, address: operand.address } : {};
         parts.push({ text: formula.slice(cursor, operand.start) });
         if (operand.linkOnly)
-            parts.push({ text: original, ...link });
+            parts.push({ text: original, ...link, range: operand.range ?? null });
         else if (source?.valueState === 'missingCache')
             parts.push({ text: '〔未取得〕', ...link });
         else if (raw === null)
@@ -53,7 +53,7 @@ function indirectParts(original, operand, lookup, context) {
     const link = { sheet: target.sheet, address: target.address };
     const written = target.sheet === context.sheet ? target.range : excelReference(target.sheet, target.range);
     if (target.range !== target.address)
-        return [{ text: written, ...link }];
+        return [{ text: written, ...link, range: target.range }];
     const source = lookup(target.sheet, target.address);
     if (source?.valueState === 'missingCache')
         return [{ text: '〔未取得〕', ...link }];

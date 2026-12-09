@@ -108,12 +108,15 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
                     canSubstitute = false;
                     break;
             }
-            if (canSubstitute && references.Count == oldCount + 1)
+            if (references.Count == oldCount + 1)
             {
-                if (TryCreateOperand(formula, offset, node.Span, references[^1], acceptsText) is { } operand)
+                // Where a value can stand in, show it; anywhere else (a range, VLOOKUP's table, ROW's argument)
+                // keep the reference as written but still link it to its cell.
+                if (canSubstitute && TryCreateOperand(formula, offset, node.Span, references[^1], acceptsText) is { } operand)
                     operands.Add(operand);
-                else if (node.Kind == FormulaNodeKind.Reference)
-                    operands.AddRange(RangeCornerLinks(formula, offset, node.Span, references[^1]));
+                else if (node.Kind == FormulaNodeKind.Reference
+                    && ReferenceLink(formula, offset, node.Span, references[^1]) is { } link)
+                    operands.Add(link);
             }
             if (node.Children is { } children)
             {
@@ -230,32 +233,27 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
     }
 
     /// <summary>
-    /// The first and last cell of a written range such as Sheet!E4:E7, as links that keep their text.
-    /// Whole rows or columns (A:A, 3:5) have no cell to go to and are left out.
+    /// A cell or range kept as written and linked to its top-left cell; a range also carries its bounds so the
+    /// viewer can mark all of it. Whole rows or columns (A:A, 3:5) have no cell to go to and are left out.
     /// </summary>
-    private static IEnumerable<FormulaOperand> RangeCornerLinks(string formula, int offset, SymbolRange span,
-        FormulaReference reference)
+    private static FormulaOperand? ReferenceLink(string formula, int offset, SymbolRange span, FormulaReference reference)
     {
         var start = offset + span.Start;
         if (reference.Sheet is null || start < 0 || span.Length <= 0 || start + span.Length > formula.Length)
-            return [];
+            return null;
         var text = formula.AsSpan(start, span.Length);
-        // A sheet name cannot contain ':', so the only colon is the range's.
-        var colon = text.IndexOf(':');
-        if (colon < 0 || colon != text.LastIndexOf(':') || text[(colon + 1)..].Contains('!'))
-            return [];
-        var firstCell = text[(text[..colon].LastIndexOf('!') + 1)..colon];
-        var lastCell = text[(colon + 1)..];
-        if (CellAddress(firstCell) is not { } first || CellAddress(lastCell) is not { } last)
-            return [];
-        var lastStart = start + colon + 1;
-        return
-        [
-            new(start, colon, reference.Sheet, first, null, LinkOnly: true),
-            new(lastStart, lastCell.Length, reference.Sheet, last, null, LinkOnly: true)
-        ];
+        // The address follows the last '!'; a sheet name cannot contain ':'.
+        var cells = text[(text.LastIndexOf('!') + 1)..];
+        var colon = cells.IndexOf(':');
+        var written = colon < 0
+            ? CellAddress(cells) is not null
+            : CellAddress(cells[..colon]) is not null && CellAddress(cells[(colon + 1)..]) is not null;
+        if (!written)
+            return null;
+        var single = reference.R1 == reference.R2 && reference.C1 == reference.C2;
+        return new(start, span.Length, reference.Sheet, Address(reference.R1, reference.C1), null,
+            LinkOnly: true, Range: single ? null : reference.Addr);
     }
-
     private static string? CellAddress(ReadOnlySpan<char> text)
     {
         var plain = text.ToString().Replace("$", "", StringComparison.Ordinal).ToUpperInvariant();

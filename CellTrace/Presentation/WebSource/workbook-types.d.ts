@@ -78,6 +78,7 @@ interface FormulaOperandDto {
   literal?: string | null;
   acceptsText?: boolean;
   linkOnly?: boolean;
+  range?: string | null;
   indirect?: readonly { text?: string | null; sheet?: string | null; address?: string | null }[] | null;
 }
 
