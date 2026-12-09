@@ -4,7 +4,9 @@ namespace CellTrace.Infrastructure.Excel;
 
 internal enum FormulaNodeKind
 {
-    Expression, Literal, Reference, Name, StructuredColumn, Function, Unsupported
+    Expression, Literal, Reference, Name, StructuredColumn, Function, Unsupported,
+    /// <summary>A comparison (= &lt;&gt; &lt; &gt; &lt;= &gt;=) or a text join (&amp;): its operands can be shown as text.</summary>
+    ComparisonOrJoin
 }
 
 internal sealed record FormulaNode(
@@ -72,7 +74,12 @@ internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode,
     public FormulaNode BinaryNode(int c, SymbolRange s, BinaryOperation op, FormulaNode left, FormulaNode right) =>
         op is BinaryOperation.Range or BinaryOperation.Intersection
             ? Unsupported("演算で決まるセル範囲は未確定")
-            : new(FormulaNodeKind.Expression, Children: [left, right]);
+            : new(op is BinaryOperation.Concat or BinaryOperation.Equal or BinaryOperation.NotEqual
+                    or BinaryOperation.LessThan or BinaryOperation.GreaterThan
+                    or BinaryOperation.LessOrEqualThan or BinaryOperation.GreaterOrEqualThan
+                    ? FormulaNodeKind.ComparisonOrJoin
+                    : FormulaNodeKind.Expression,
+                Children: [left, right]);
     public FormulaNode Unary(int c, SymbolRange s, UnaryOperation op, FormulaNode node) => op switch
     {
         UnaryOperation.SpillRange or UnaryOperation.ImplicitIntersection => Unsupported("動的なセル範囲は未確定"),

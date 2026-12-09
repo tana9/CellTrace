@@ -41,11 +41,12 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
         var warnings = new HashSet<string>(StringComparer.Ordinal);
         var conditional = false;
         var operands = new List<FormulaOperand>();
-        var stack = new Stack<(FormulaNode Node, bool CanSubstitute)>();
-        stack.Push((root, true));
+        var stack = new Stack<(FormulaNode Node, bool CanSubstitute, bool AcceptsText)>();
+        // "=A1" on its own shows A1's value whatever its type.
+        stack.Push((root, true, true));
         while (stack.TryPop(out var entry))
         {
-            var (node, canSubstitute) = entry;
+            var (node, canSubstitute, acceptsText) = entry;
             var oldCount = references.Count;
             switch (node.Kind)
             {
@@ -82,14 +83,18 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
                     break;
             }
             if (canSubstitute && references.Count == oldCount + 1
-                && TryCreateOperand(formula, offset, node.Span, references[^1]) is { } operand)
+                && TryCreateOperand(formula, offset, node.Span, references[^1], acceptsText) is { } operand)
             {
                 operands.Add(operand);
             }
             if (node.Children is { } children)
             {
+                // Text is meaningful only directly under a comparison, a join or a conditional function;
+                // inside SUM or arithmetic a text value would change what the formula means.
+                var childrenAcceptText = node.Kind == FormulaNodeKind.ComparisonOrJoin
+                    || (node.Kind == FormulaNodeKind.Function && ConditionalFunctions.Contains(ShortFunctionName(node.Text!)));
                 for (var i = children.Count - 1; i >= 0; i--)
-                    stack.Push((children[i], canSubstitute));
+                    stack.Push((children[i], canSubstitute, childrenAcceptText));
             }
         }
 
@@ -154,7 +159,8 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
         };
     }
 
-    private static FormulaOperand? TryCreateOperand(string formula, int offset, SymbolRange span, FormulaReference reference)
+    private static FormulaOperand? TryCreateOperand(string formula, int offset, SymbolRange span, FormulaReference reference,
+        bool acceptsText)
     {
         var start = offset + span.Start;
         var length = span.Length;
@@ -170,7 +176,7 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
             return new(start, length, null, null, literal);
         }
         return reference.Sheet is not null && reference.R1 == reference.R2 && reference.C1 == reference.C2
-            ? new(start, length, reference.Sheet, Address(reference.R1, reference.C1), null)
+            ? new(start, length, reference.Sheet, Address(reference.R1, reference.C1), null, acceptsText)
             : null;
     }
 

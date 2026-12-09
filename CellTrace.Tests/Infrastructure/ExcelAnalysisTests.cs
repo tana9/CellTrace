@@ -72,6 +72,31 @@ public sealed class ExcelAnalysisTests
         Assert.Null(analyzer.Analyze("=INDIRECT(A2)", "Summary").Operands);
     }
 
+    [Theory]
+    // Compared, joined or chosen by IF: a text or TRUE/FALSE value can be shown in place of the cell.
+    [InlineData("=IF(B1=\"済\",B2,B3)", "B1,B2,B3")]
+    [InlineData("=B1&\"様\"", "B1")]
+    [InlineData("=IFERROR(B1,\"-\")", "B1")]
+    [InlineData("=B1", "B1")]
+    [InlineData("=IF(AND(B1>0,B2<>\"\"),1,0)", "B1,B2")]
+    // Arithmetic and SUM: only numbers, because text would change what the formula means.
+    [InlineData("=B1+B2", "")]
+    [InlineData("=IF(B1>0,SUM(B2,B3),B4*2)", "B1")]
+    public void MarksOperandsWhereTextValuesCanBeShown(string formula, string textOperands)
+    {
+        var result = analyzer.Analyze(formula, "Summary");
+        var marked = result.Operands!.Where(o => o.AcceptsText).Select(o => o.Address);
+        Assert.Equal(textOperands, string.Join(",", marked));
+    }
+
+    [Fact]
+    public void OmitsTheTextFlagFromJsonWhenItIsFalse()
+    {
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        Assert.DoesNotContain("acceptsText", System.Text.Json.JsonSerializer.Serialize(new FormulaOperand(0, 2, "S", "A1", null), options));
+        Assert.Contains("\"acceptsText\":true", System.Text.Json.JsonSerializer.Serialize(new FormulaOperand(0, 2, "S", "A1", null, true), options));
+    }
+
     [Fact]
     public void FormatsExcelValuesWithoutChangingTheRawValue()
     {

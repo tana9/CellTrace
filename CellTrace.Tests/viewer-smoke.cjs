@@ -708,3 +708,25 @@ a.equal(resultRows().length,2000,'the button goes away once every kept result is
 elements['close-search'].click();
 run('loadWorkbook(workbook)');
 console.log('PASS: search results beyond the first page are shown on request');
+
+// Formula preview: text and TRUE/FALSE are shown only where the analyzer marked them (compare, join, IF).
+{
+ ctx.previewCells={
+  A1:{address:'A1',value:'済',valueType:'Text',valueState:'input'},
+  B1:{address:'B1',value:'True',valueType:'Boolean',valueState:'input'},
+  C1:{address:'C1',value:'He said "hi"',valueType:'Text',valueState:'input'},
+  D1:{address:'D1',value:'x'.repeat(50),valueType:'Text',valueState:'input'},
+  E1:{address:'E1',value:'5',valueType:'Number',valueState:'input'},
+ };
+ const op=(formula,ref,acceptsText)=>({start:formula.indexOf(ref),length:ref.length,sheet:'S',address:ref,acceptsText});
+ const preview=(formula,ops)=>run(`formulaValueParts(${JSON.stringify(formula)},${JSON.stringify(ops)},(s,a)=>previewCells[a]).map(p=>p.text).join('')`);
+ const f='=IF(A1="済",B1,C1)';
+ a.equal(preview(f,['A1','B1','C1'].map(r=>op(f,r,true))),'=IF("済"="済",TRUE,"He said ""hi""")');
+ const g='=SUM(A1,E1)';
+ a.equal(preview(g,['A1','E1'].map(r=>op(g,r,false))),'=SUM(A1,5)','text stays a reference where it is not compared');
+ const h='=D1&"!"';
+ a.equal(preview(h,[op(h,'D1',true)]),'="'+'x'.repeat(40)+'…"&"!"');
+ const linked=run(`formulaValueParts('=A1',[{start:1,length:2,sheet:'S',address:'A1',acceptsText:true}],(s,a)=>previewCells[a])`);
+ a.equal(linked[1].address,'A1','a substituted text value links back to its cell');
+}
+console.log('PASS: formula preview shows text and TRUE/FALSE where they are compared, joined or chosen');
