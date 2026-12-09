@@ -1,7 +1,8 @@
 using System.IO;
+using CellTrace.Application.Desktop;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
-using CellTrace.Presentation;
+using CellTrace.Infrastructure.Desktop;
 using CellTrace.Presentation.ViewModels;
 using NUnit.Framework;
 
@@ -426,22 +427,6 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.DropAsync([path]);
         Assert.That(state.IsDropCueVisible, Is.False);
         Assert.That(state.Workbook?.FileName, Is.EqualTo("売上.xlsx"));
-    }
-
-    [Test]
-    public void ErrorLogAppendsEntriesAndKeepsOnePreviousFile()
-    {
-        var log = new ErrorLog(Path.Combine(data.FullName, "logs", "celltrace.log"));
-        log.Write("テスト", new InvalidOperationException("first"));
-        var text = File.ReadAllText(log.Path);
-        Assert.That(text, Does.Contain("テスト"));
-        Assert.That(text, Does.Contain("first"));
-        Assert.That(text, Does.Contain(AppInfo.FullVersion));
-
-        File.WriteAllText(log.Path, new string('x', (int)ErrorLog.MaximumBytes + 1));
-        log.Write("テスト", new InvalidOperationException("second"));
-        Assert.That(File.ReadAllText(log.Path), Does.Contain("second"));
-        Assert.That(File.ReadAllText(log.Path + ".old"), Does.Not.Contain("second"));
     }
 
     private string Workbook(string name) => Path.Combine(data.FullName, name);

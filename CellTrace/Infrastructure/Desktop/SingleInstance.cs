@@ -4,7 +4,7 @@ using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Infrastructure.Desktop;
 
 /// <summary>
 /// Keeps one CellTrace window per user session. A later launch hands its workbook path to the

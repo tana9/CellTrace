@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using CellTrace.Application.Workbooks;
+using CellTrace.Infrastructure.Desktop;
 using CellTrace.Infrastructure.Excel;
 using CellTrace.Infrastructure.Reports;
 using CellTrace.Presentation;
@@ -41,7 +42,9 @@ public partial class App : System.Windows.Application
         var openWorkbook = new OpenWorkbook(new ClosedXmlWorkbookReader());
         var review = new ReviewWorkbook(new LocalFormulaReview());
         var exportReport = new ExportWorkbookReport(new HtmlWorkbookReportWriter(), review);
-        var window = new MainWindow(openWorkbook, exportReport, review, startupPath);
+        var services = new DesktopServices(RecentWorkbooks.Default, ErrorLog.Default, WorkbookFileWatcher.Default,
+            WindowPlacementFile.Default);
+        var window = new MainWindow(openWorkbook, exportReport, review, services, startupPath);
         MainWindow = window;
         if (instance.IsPrimary)
             instance.Listen(path => Dispatcher.InvokeAsync(() => window.ReceiveFromOtherLaunch(path)));
@@ -66,6 +69,6 @@ public partial class App : System.Windows.Application
             ? MessageBox.Show(owner, message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No)
             : MessageBox.Show(message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No);
         if (answer == MessageBoxResult.Yes)
-            ErrorLog.Default.Reveal();
+            FileExplorer.Reveal(ErrorLog.Default.Path);
     }
 }

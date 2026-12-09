@@ -1,12 +1,37 @@
 using System.IO;
 using System.IO.Pipes;
-using CellTrace.Presentation;
+using CellTrace.Application.Desktop;
+using CellTrace.Infrastructure.Desktop;
 using NUnit.Framework;
 
-namespace CellTrace.Tests.Presentation;
+namespace CellTrace.Tests.Infrastructure;
 
 public sealed class AppServicesTests
 {
+    [Test]
+    public void ErrorLogAppendsEntriesAndKeepsOnePreviousFile()
+    {
+        var directory = Directory.CreateTempSubdirectory("CellTrace-log-");
+        try
+        {
+            var log = new ErrorLog(Path.Combine(directory.FullName, "logs", "celltrace.log"));
+            log.Write("テスト", new InvalidOperationException("first"));
+            var text = File.ReadAllText(log.Path);
+            Assert.That(text, Does.Contain("テスト"));
+            Assert.That(text, Does.Contain("first"));
+            Assert.That(text, Does.Contain(AppInfo.FullVersion));
+
+            File.WriteAllText(log.Path, new string('x', (int)ErrorLog.MaximumBytes + 1));
+            log.Write("テスト", new InvalidOperationException("second"));
+            Assert.That(File.ReadAllText(log.Path), Does.Contain("second"));
+            Assert.That(File.ReadAllText(log.Path + ".old"), Does.Not.Contain("second"));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Test]
     public void RecentWorkbooksKeepNewestFirstWithoutDuplicatesUpToCapacity()
     {
@@ -122,7 +147,7 @@ public sealed class AppServicesTests
             var path = Path.Combine(directory.FullName, "book.xlsx");
             File.WriteAllText(path, "a");
             using var changed = new ManualResetEventSlim();
-            using (WorkbookFileWatcher.Watch(path, changed.Set))
+            using (WorkbookFileWatcher.Default.Watch(path, changed.Set))
             {
                 File.WriteAllText(Path.Combine(directory.FullName, "other.xlsx"), "b");
                 Assert.That(changed.Wait(300), Is.False);
@@ -134,7 +159,7 @@ public sealed class AppServicesTests
             }
 
             // A folder that cannot be watched gives a harmless handle.
-            WorkbookFileWatcher.Watch(Path.Combine(directory.FullName, "missing", "book.xlsx"), () => { }).Dispose();
+            WorkbookFileWatcher.Default.Watch(Path.Combine(directory.FullName, "missing", "book.xlsx"), () => { }).Dispose();
         }
         finally
         {

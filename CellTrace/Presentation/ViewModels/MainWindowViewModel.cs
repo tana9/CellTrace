@@ -1,4 +1,5 @@
 using System.IO;
+using CellTrace.Application.Desktop;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,13 +18,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     private readonly OpenWorkbook openWorkbook;
     private readonly ExportWorkbookReport exportReport;
-    private readonly RecentWorkbooks recent;
-    private readonly Func<string, Action, IDisposable> watchFile;
-    private readonly ErrorLog log;
+    private readonly IRecentWorkbooks recent;
+    private readonly IErrorLog log;
+    private readonly WorkbookChangeTracker changes;
     private readonly IWorkbookDialogs? dialogs;
     private IWorkbookView? view;
     private CancellationTokenSource? loading;
-    private WorkbookObservation? observation;
     private string? pendingPath;
     private string? queuedPath;
     private bool closed;
@@ -31,14 +31,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     /// <param name="watchFile">Starts watching a workbook file; the callback may run on any thread and is marshalled by the caller.</param>
     /// <param name="dialogs">Asks the user for files and report options; without it the dialog commands do nothing.</param>
     public MainWindowViewModel(OpenWorkbook openWorkbook, ExportWorkbookReport exportReport,
-        RecentWorkbooks? recent = null, Func<string, Action, IDisposable>? watchFile = null, ErrorLog? log = null,
+        IRecentWorkbooks recent, Func<string, Action, IDisposable> watchFile, IErrorLog log,
         IWorkbookDialogs? dialogs = null)
     {
         this.openWorkbook = openWorkbook;
         this.exportReport = exportReport;
-        this.recent = recent ?? Presentation.RecentWorkbooks.Default;
-        this.watchFile = watchFile ?? WorkbookFileWatcher.Watch;
-        this.log = log ?? ErrorLog.Default;
+        this.recent = recent;
+        this.log = log;
+        changes = new WorkbookChangeTracker(watchFile, NotifyWorkbookFileChanged);
         this.dialogs = dialogs;
         RecentWorkbooks = this.recent.Load();
         Status = "初期化中…";
@@ -69,11 +69,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     public partial bool IsWorkbookOutdated { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RecentWorkbookEntries))]
+    [NotifyPropertyChangedFor(nameof(RecentWorkbookEntries), nameof(HasRecentWorkbooks))]
     public partial IReadOnlyList<string> RecentWorkbooks { get; private set; }
 
     public IReadOnlyList<RecentWorkbookEntry> RecentWorkbookEntries =>
         RecentWorkbooks.Select(path => new RecentWorkbookEntry(path)).ToArray();
+
+    public bool HasRecentWorkbooks => RecentWorkbooks.Count > 0;
 
     /// <summary>True while files that can be opened are dragged over the window.</summary>
     [ObservableProperty]
@@ -227,8 +229,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     {
         closed = true;
         loading?.Cancel();
-        observation?.Dispose();
-        observation = null;
+        changes.Dispose();
     }
 
     [RelayCommand(CanExecute = nameof(CanReload))]
@@ -272,12 +273,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         IsBusy = true;
         LoadError = null;
         SetLoadProgress(new(fileName));
-        WorkbookObservation? nextObservation = null;
+        WorkbookChangeTracker.Candidate? nextWatch = null;
         try
         {
             // Watch before reading, while preserving the previous workbook's watcher in case this load fails.
             if (path is not null)
-                nextObservation = Observe(path);
+                nextWatch = changes.Watch(path);
 
             // Parsing cannot always stop mid-way; WaitAsync lets Cancel return to the previous workbook at once.
             var next = await load(cancel.Token).WaitAsync(cancel.Token);
@@ -288,11 +289,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
                 return;
             Workbook = next;
             WorkbookPath = path;
-            var previousObservation = observation;
-            observation = nextObservation;
-            nextObservation = null;
-            IsWorkbookOutdated = observation?.Changed == true;
-            previousObservation?.Dispose();
+            IsWorkbookOutdated = changes.Show(nextWatch);
+            nextWatch = null;
             if (path is not null)
                 RecentWorkbooks = recent.Add(path);
             SetStatus(ReadOnlyStatus);
@@ -314,7 +312,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         }
         finally
         {
-            nextObservation?.Dispose();
+            nextWatch?.Dispose();
             loading = null;
             LoadingWorkbook = null;
             IsBusy = false;
@@ -327,32 +325,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private WorkbookObservation Observe(string path)
-    {
-        var candidate = new WorkbookObservation();
-        candidate.Watcher = watchFile(path, () =>
-        {
-            candidate.Changed = true;
-            // A notification can already be queued on the dispatcher when its watcher is disposed.
-            if (ReferenceEquals(observation, candidate))
-                NotifyWorkbookFileChanged();
-        });
-        return candidate;
-    }
-
-    private sealed class WorkbookObservation : IDisposable
-    {
-        public IDisposable? Watcher { get; set; }
-        public bool Changed { get; set; }
-
-        public void Dispose() => Watcher?.Dispose();
-    }
-
     [RelayCommand(CanExecute = nameof(IsLoadingWorkbook))]
     private void CancelLoading() => loading?.Cancel();
 
     [RelayCommand]
-    private void OpenErrorLog() => log.Reveal();
+    private void OpenErrorLog() => FileExplorer.Reveal(log.Path);
 
     [RelayCommand]
     private void DismissLoadError()

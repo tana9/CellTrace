@@ -1,9 +1,8 @@
-using System.IO;
 using System.Reflection;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Application.Desktop;
 
-/// <summary>The app's version and the per-user folder for its small settings and logs.</summary>
+/// <summary>The app's version, as shown in the title bar and written to the error log.</summary>
 internal static class AppInfo
 {
     /// <summary>The release version, such as "0.1.0", without the build's commit suffix.</summary>
@@ -11,11 +10,6 @@ internal static class AppInfo
 
     /// <summary>The version with the commit it was built from, for logs and bug reports.</summary>
     public static string FullVersion { get; } = ReadVersion(includeBuild: true);
-
-    public static string DataFolder { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CellTrace");
-
-    public static string DataFile(string name) => Path.Combine(DataFolder, name);
 
     private static string ReadVersion(bool includeBuild)
     {

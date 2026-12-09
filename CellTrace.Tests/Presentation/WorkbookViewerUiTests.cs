@@ -82,7 +82,7 @@ public sealed class WorkbookViewerUiTests
         {
             var preview = new WebView2();
             var review = new ReviewWorkbook(new LocalFormulaReview());
-            using var viewer = new WorkbookWebView(preview, review);
+            using var viewer = new WorkbookWebView(preview, new FormulaReviewCache(review));
             var window = new Window
             {
                 Content = preview,
@@ -128,7 +128,7 @@ public sealed class WorkbookViewerUiTests
         }
     }
 
-    private static void RunWithDispatcher(Func<Task> run)
+    internal static void RunWithDispatcher(Func<Task> run)
     {
         var frame = new DispatcherFrame();
         var done = new TaskCompletionSource();

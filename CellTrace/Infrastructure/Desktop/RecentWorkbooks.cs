@@ -1,14 +1,15 @@
 using System.IO;
 using System.Text.Json;
+using CellTrace.Application.Desktop;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Infrastructure.Desktop;
 
 /// <summary>The most recently opened workbook paths, newest first, kept in the user's local app data.</summary>
-internal sealed class RecentWorkbooks(string path)
+internal sealed class RecentWorkbooks(string path) : IRecentWorkbooks
 {
     public const int Capacity = 10;
 
-    public static RecentWorkbooks Default { get; } = new(AppInfo.DataFile("recent.json"));
+    public static RecentWorkbooks Default { get; } = new(AppDataFolder.File("recent.json"));
 
     public IReadOnlyList<string> Load()
     {

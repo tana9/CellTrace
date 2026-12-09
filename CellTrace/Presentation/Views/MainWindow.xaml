@@ -46,6 +46,53 @@
             Click="Recent_Click" IsEnabled="{Binding CanOpenWorkbook}" Margin="0,0,12,0"
             MinHeight="38" Width="30" BorderThickness="0" Background="#EEF7F2">
      <Path Data="M0,0 L8,0 L4,5 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+     <Button.ContextMenu>
+      <!-- A context menu is not in the window's tree; take the view model from the button. -->
+      <ContextMenu x:Name="RecentMenu" Placement="Bottom"
+                   DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+       <ContextMenu.Resources>
+        <CollectionViewSource x:Key="RecentEntries" Source="{Binding RecentWorkbookEntries}"/>
+        <!-- The fixed items set their own style so the entries' container style is not applied to them. -->
+        <Style x:Key="ShownWhenEmpty" TargetType="MenuItem">
+         <Setter Property="Visibility" Value="Collapsed"/>
+         <Style.Triggers>
+          <DataTrigger Binding="{Binding HasRecentWorkbooks}" Value="False">
+           <Setter Property="Visibility" Value="Visible"/>
+          </DataTrigger>
+         </Style.Triggers>
+        </Style>
+        <Style x:Key="SeparatorWhenListed" TargetType="Separator">
+         <Setter Property="Visibility" Value="{Binding HasRecentWorkbooks, Converter={StaticResource BooleanVisibility}}"/>
+        </Style>
+        <Style x:Key="ItemWhenListed" TargetType="MenuItem">
+         <Setter Property="Visibility" Value="{Binding HasRecentWorkbooks, Converter={StaticResource BooleanVisibility}}"/>
+        </Style>
+       </ContextMenu.Resources>
+       <ContextMenu.ItemContainerStyle>
+        <Style TargetType="MenuItem">
+         <Setter Property="ToolTip" Value="{Binding Path}"/>
+         <Setter Property="InputGestureText" Value="{Binding Folder}"/>
+         <Setter Property="Command"
+                 Value="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+         <Setter Property="CommandParameter" Value="{Binding Path}"/>
+        </Style>
+       </ContextMenu.ItemContainerStyle>
+       <ContextMenu.ItemTemplate>
+        <DataTemplate>
+         <!-- A TextBlock keeps a leading underscore in a file name from becoming an access key. -->
+         <TextBlock Text="{Binding FileName}"/>
+        </DataTemplate>
+       </ContextMenu.ItemTemplate>
+       <ContextMenu.ItemsSource>
+        <CompositeCollection>
+         <CollectionContainer Collection="{Binding Source={StaticResource RecentEntries}}"/>
+         <MenuItem Header="最近開いたブックはありません" IsEnabled="False" Style="{StaticResource ShownWhenEmpty}"/>
+         <Separator Style="{StaticResource SeparatorWhenListed}"/>
+         <MenuItem Header="一覧を消去" Command="{Binding ClearRecentWorkbooksCommand}" Style="{StaticResource ItemWhenListed}"/>
+        </CompositeCollection>
+       </ContextMenu.ItemsSource>
+      </ContextMenu>
+     </Button.ContextMenu>
     </Button>
     <Button x:Name="SampleButton" DockPanel.Dock="Right" AutomationProperties.AutomationId="SampleButton"
             Content="サンプルを開く" Command="{Binding OpenSampleCommand}"

@@ -7,12 +7,12 @@ using Microsoft.Web.WebView2.Wpf;
 
 namespace CellTrace.Presentation.WebView;
 
-internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) : IWorkbookView, IDisposable
+/// <summary>Shows workbooks in the viewer page: sends them in chunks and answers the page's requests.</summary>
+internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache reviews) : IWorkbookView, IDisposable
 {
     private const string PageUrl = ViewerAssets.PageUrl;
     private WorkbookSnapshot? workbook;
     private int revision;
-    private Task<string>? reviewJson;
     private bool disposed;
     private bool pageLoaded;
     private bool transferring;
@@ -67,7 +67,6 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
             await ExecuteTransferStepAsync($"window.finishWorkbookTransfer({nextRevision},{(keepPosition ? "true" : "false")})");
             this.workbook = workbook;
             revision = nextRevision;
-            reviewJson = null;
         }
         catch
         {
@@ -187,18 +186,7 @@ internal sealed class WorkbookWebView(WebView2 control, ReviewWorkbook review) :
             return;
 
         var requestedRevision = revision;
-        var result = reviewJson ??= Task.Run(() => WorkbookTransfer.CreateReviewPayload(review.Execute(source)));
-        string payload;
-        try
-        {
-            payload = await result;
-        }
-        catch (Exception)
-        {
-            payload = "null";
-            if (ReferenceEquals(reviewJson, result))
-                reviewJson = null;
-        }
+        var payload = await reviews.GetPayloadAsync(source);
 
         if (disposed || requestedRevision != revision || !ReferenceEquals(workbook, source))
             return;

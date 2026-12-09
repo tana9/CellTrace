@@ -1,15 +1,18 @@
 using System.IO;
+using CellTrace.Application.Desktop;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Infrastructure.Desktop;
 
 /// <summary>Reports when the open workbook file is saved again, so the user can reload it.</summary>
-internal static class WorkbookFileWatcher
+internal sealed class WorkbookFileWatcher : IWorkbookFileWatcher
 {
+    public static WorkbookFileWatcher Default { get; } = new();
+
     /// <summary>
     /// Calls <paramref name="changed"/> (on a background thread) when the file is written or replaced.
     /// Returns a no-op handle when the folder cannot be watched, such as on some network shares.
     /// </summary>
-    public static IDisposable Watch(string path, Action changed)
+    public IDisposable Watch(string path, Action changed)
     {
         try
         {

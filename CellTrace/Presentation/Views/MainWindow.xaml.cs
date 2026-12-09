@@ -1,7 +1,6 @@
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using CellTrace.Application.Desktop;
 using CellTrace.Application.Workbooks;
 using CellTrace.Presentation.ViewModels;
 using CellTrace.Presentation.WebView;
@@ -17,18 +16,20 @@ namespace CellTrace.Presentation.Views;
 public partial class MainWindow : Window
 {
     private readonly MainWindowViewModel state;
+    private readonly DesktopServices services;
     private readonly WorkbookWebView viewer;
     private bool closing;
 
     internal MainWindow(OpenWorkbook openWorkbook, ExportWorkbookReport exportReport, ReviewWorkbook review,
-        string? startupPath = null)
+        DesktopServices services, string? startupPath = null)
     {
         InitializeComponent();
+        this.services = services;
         // File change notices arrive on a background thread; hand them to the UI thread.
-        state = new MainWindowViewModel(openWorkbook, exportReport,
-            watchFile: (path, changed) => WorkbookFileWatcher.Watch(path, () => Dispatcher.InvokeAsync(changed)),
-            dialogs: new WorkbookDialogs(this));
-        viewer = new WorkbookWebView(Preview, review);
+        state = new MainWindowViewModel(openWorkbook, exportReport, services.RecentWorkbooks,
+            (path, changed) => services.FileWatcher.Watch(path, () => Dispatcher.InvokeAsync(changed)),
+            services.ErrorLog, new WorkbookDialogs(this));
+        viewer = new WorkbookWebView(Preview, new FormulaReviewCache(review));
         viewer.WorkbookDropped += path => _ = state.OpenAsync(path);
         viewer.InvalidDrop += state.ReportInvalidDrop;
         DataContext = state;
@@ -72,7 +73,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ErrorLog.Default.Write("画面の初期化", ex);
+            services.ErrorLog.Write("画面の初期化", ex);
             state.ReportViewUnavailable($"画面を初期化できません: {ex.Message}");
             return;
         }
@@ -122,33 +123,11 @@ public partial class MainWindow : Window
             await command.ExecuteAsync(null);
     }
 
-    /// <summary>Opens the recent list under its button. The list is built when shown, from the view model's entries.</summary>
+    /// <summary>Opens the recent list (defined in XAML) under its button on a normal click.</summary>
     private void Recent_Click(object sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu { PlacementTarget = RecentButton, Placement = PlacementMode.Bottom };
-        foreach (var entry in state.RecentWorkbookEntries)
-        {
-            menu.Items.Add(new MenuItem
-            {
-                // A leading underscore would become an access key; keep file names literal.
-                Header = new TextBlock { Text = entry.FileName },
-                ToolTip = entry.Path,
-                InputGestureText = entry.Folder,
-                Command = state.OpenRecentCommand,
-                CommandParameter = entry.Path
-            });
-        }
-
-        if (menu.Items.Count == 0)
-        {
-            menu.Items.Add(new MenuItem { Header = "最近開いたブックはありません", IsEnabled = false });
-        }
-        else
-        {
-            menu.Items.Add(new Separator());
-            menu.Items.Add(new MenuItem { Header = "一覧を消去", Command = state.ClearRecentWorkbooksCommand });
-        }
-        menu.IsOpen = true;
+        RecentMenu.PlacementTarget = RecentButton;
+        RecentMenu.IsOpen = true;
     }
 
     private void Drop_DragOver(object sender, DragEventArgs e)
@@ -170,7 +149,7 @@ public partial class MainWindow : Window
 
     private void RestorePlacement()
     {
-        var saved = WindowPlacement.Load()?.FitTo(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+        var saved = services.WindowPlacement.Load()?.FitTo(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
             SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight, MinWidth, MinHeight);
         if (saved is null)
             return;
@@ -186,7 +165,7 @@ public partial class MainWindow : Window
         // RestoreBounds keeps the normal size while the window is maximized or minimized.
         var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         if (!bounds.IsEmpty)
-            new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height,
-                WindowState == WindowState.Maximized).Save();
+            services.WindowPlacement.Save(new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height,
+                WindowState == WindowState.Maximized));
     }
 }

@@ -1,42 +1,22 @@
-using System.Diagnostics;
 using System.IO;
 using System.Text;
+using CellTrace.Application.Desktop;
 
-namespace CellTrace.Presentation;
+namespace CellTrace.Infrastructure.Desktop;
 
 /// <summary>
 /// Records unexpected failures to a local text file so they can be investigated later.
 /// Only the error and its context are written. Cell values are never logged on purpose, though an error
 /// message can quote a file name or a formula. The file stays on this computer.
 /// </summary>
-internal sealed class ErrorLog(string path)
+internal sealed class ErrorLog(string path) : IErrorLog
 {
     internal const long MaximumBytes = 1_000_000;
     private static readonly Lock Gate = new();
 
-    public static ErrorLog Default { get; } = new(AppInfo.DataFile(System.IO.Path.Combine("logs", "celltrace.log")));
+    public static ErrorLog Default { get; } = new(AppDataFolder.File(System.IO.Path.Combine("logs", "celltrace.log")));
 
     public string Path { get; } = path;
-
-    /// <summary>Shows the log in Explorer (the file selected, or its folder before anything was logged).</summary>
-    public void Reveal()
-    {
-        try
-        {
-            if (File.Exists(Path))
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{Path}\"") { UseShellExecute = true });
-                return;
-            }
-            var folder = System.IO.Path.GetDirectoryName(Path)!;
-            Directory.CreateDirectory(folder);
-            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-        {
-            // Nothing else to offer; the path is shown in the message.
-        }
-    }
 
     public void Write(string context, Exception error)
     {

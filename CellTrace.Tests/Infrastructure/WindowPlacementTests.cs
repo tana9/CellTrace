@@ -1,8 +1,9 @@
 using System.IO;
-using CellTrace.Presentation;
+using CellTrace.Application.Desktop;
+using CellTrace.Infrastructure.Desktop;
 using NUnit.Framework;
 
-namespace CellTrace.Tests.Presentation;
+namespace CellTrace.Tests.Infrastructure;
 
 public sealed class WindowPlacementTests
 {
@@ -35,13 +36,14 @@ public sealed class WindowPlacementTests
         var path = Path.Combine(directory.FullName, "sub", "window.json");
         try
         {
-            Assert.That(WindowPlacement.Load(path), Is.Null);
+            var store = new WindowPlacementFile(path);
+            Assert.That(store.Load(), Is.Null);
             var saved = new WindowPlacement(10, 20, 1300, 850, false);
-            saved.Save(path);
-            Assert.That(WindowPlacement.Load(path), Is.EqualTo(saved));
+            store.Save(saved);
+            Assert.That(store.Load(), Is.EqualTo(saved));
 
             File.WriteAllText(path, "{ not json");
-            Assert.That(WindowPlacement.Load(path), Is.Null);
+            Assert.That(store.Load(), Is.Null);
         }
         finally
         {
