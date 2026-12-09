@@ -25,7 +25,8 @@ function formulaValueParts(
     // so the cause of an error or a missing result can be followed from here.
     const link = operand.sheet && operand.address ? { sheet: operand.sheet, address: operand.address } : {};
     parts.push({ text: formula.slice(cursor, operand.start) });
-    if (source?.valueState === 'missingCache') parts.push({ text: '〔未取得〕', ...link });
+    if (operand.linkOnly) parts.push({ text: original, ...link });
+    else if (source?.valueState === 'missingCache') parts.push({ text: '〔未取得〕', ...link });
     else if (raw === null) parts.push({ text: original, ...link });
     else {
       const signed = /^[+-]/.test(raw);

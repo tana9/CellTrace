@@ -82,10 +82,12 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
                     canSubstitute = false;
                     break;
             }
-            if (canSubstitute && references.Count == oldCount + 1
-                && TryCreateOperand(formula, offset, node.Span, references[^1], acceptsText) is { } operand)
+            if (canSubstitute && references.Count == oldCount + 1)
             {
-                operands.Add(operand);
+                if (TryCreateOperand(formula, offset, node.Span, references[^1], acceptsText) is { } operand)
+                    operands.Add(operand);
+                else if (node.Kind == FormulaNodeKind.Reference)
+                    operands.AddRange(RangeCornerLinks(formula, offset, node.Span, references[^1]));
             }
             if (node.Children is { } children)
             {
@@ -157,6 +159,44 @@ internal sealed class FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, I
             LastColumn = column,
             Span = new SymbolRange(node.Span.Start, end - offset)
         };
+    }
+
+    /// <summary>
+    /// The first and last cell of a written range such as Sheet!E4:E7, as links that keep their text.
+    /// Whole rows or columns (A:A, 3:5) have no cell to go to and are left out.
+    /// </summary>
+    private static IEnumerable<FormulaOperand> RangeCornerLinks(string formula, int offset, SymbolRange span,
+        FormulaReference reference)
+    {
+        var start = offset + span.Start;
+        if (reference.Sheet is null || start < 0 || span.Length <= 0 || start + span.Length > formula.Length)
+            return [];
+        var text = formula.AsSpan(start, span.Length);
+        // A sheet name cannot contain ':', so the only colon is the range's.
+        var colon = text.IndexOf(':');
+        if (colon < 0 || colon != text.LastIndexOf(':') || text[(colon + 1)..].Contains('!'))
+            return [];
+        var firstCell = text[(text[..colon].LastIndexOf('!') + 1)..colon];
+        var lastCell = text[(colon + 1)..];
+        if (CellAddress(firstCell) is not { } first || CellAddress(lastCell) is not { } last)
+            return [];
+        var lastStart = start + colon + 1;
+        return
+        [
+            new(start, colon, reference.Sheet, first, null, LinkOnly: true),
+            new(lastStart, lastCell.Length, reference.Sheet, last, null, LinkOnly: true)
+        ];
+    }
+
+    private static string? CellAddress(ReadOnlySpan<char> text)
+    {
+        var plain = text.ToString().Replace("$", "", StringComparison.Ordinal).ToUpperInvariant();
+        var letters = plain.TakeWhile(char.IsAsciiLetter).Count();
+        return letters is >= 1 and <= 3 && plain.Length > letters && plain[letters..].All(char.IsAsciiDigit)
+            && int.TryParse(plain[letters..], NumberStyles.None, CultureInfo.InvariantCulture, out var row)
+            && row is >= 1 and <= 1048576
+            ? plain
+            : null;
     }
 
     private static FormulaOperand? TryCreateOperand(string formula, int offset, SymbolRange span, FormulaReference reference,

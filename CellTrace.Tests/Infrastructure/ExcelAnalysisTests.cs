@@ -65,9 +65,9 @@ public sealed class ExcelAnalysisTests
         var result = analyzer.Analyze(formula, "Summary");
         Assert.NotNull(result.Operands);
         Assert.Equal(new[] { "'O''Brien'!$C$5", "A1", "A1", "Rate" },
-            result.Operands!.Select(o => formula.Substring(o.Start, o.Length)));
+            result.Operands!.Where(o => !o.LinkOnly).Select(o => formula.Substring(o.Start, o.Length)));
         Assert.Equal(("O'Brien", "C5"), (result.Operands![0].Sheet, result.Operands[0].Address));
-        Assert.Equal("0.1", result.Operands[^1].Literal);
+        Assert.Equal("0.1", result.Operands.Last(o => !o.LinkOnly).Literal);
         Assert.Null(analyzer.Analyze("=SUM(A:A)", "Summary").Operands);
         Assert.Null(analyzer.Analyze("=INDIRECT(A2)", "Summary").Operands);
     }
@@ -87,6 +87,20 @@ public sealed class ExcelAnalysisTests
         var result = analyzer.Analyze(formula, "Summary");
         var marked = result.Operands!.Where(o => o.AcceptsText).Select(o => o.Address);
         Assert.Equal(textOperands, string.Join(",", marked));
+    }
+
+    [Theory]
+    [InlineData("=SUM(A1:$C$4)", "A1|A1,$C$4|C4")]
+    [InlineData("=SUM('O''Brien'!c4:a1)+B2", "'O''Brien'!c4|C4,a1|A1")]
+    [InlineData("=SUM(A:A)", "")]
+    [InlineData("=SUM(3:5)", "")]
+    [InlineData("=VLOOKUP(1,A1:B4,2,0)", "")]
+    public void LinksTheFirstAndLastCellOfAWrittenRange(string formula, string expected)
+    {
+        var result = analyzer.Analyze(formula, "Summary");
+        var links = (result.Operands ?? []).Where(o => o.LinkOnly)
+            .Select(o => formula.Substring(o.Start, o.Length) + "|" + o.Address);
+        Assert.Equal(expected, string.Join(",", links));
     }
 
     [Fact]

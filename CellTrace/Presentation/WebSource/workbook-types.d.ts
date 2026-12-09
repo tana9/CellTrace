@@ -77,6 +77,7 @@ interface FormulaOperandDto {
   address?: string | null;
   literal?: string | null;
   acceptsText?: boolean;
+  linkOnly?: boolean;
 }
 
 interface ViewerSheet extends SheetDto {
