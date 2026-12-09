@@ -6,9 +6,11 @@ using Microsoft.Win32;
 
 namespace CellTrace.Presentation.Views;
 
-/// <summary>Shows the main window's questions as dialogs owned by that window.</summary>
-internal sealed class WorkbookDialogs(Window owner) : IWorkbookDialogs
+/// <summary>Shows the main window's questions as dialogs owned by the app's main window.</summary>
+internal sealed class WorkbookDialogs : IWorkbookDialogs
 {
+    private static Window? Owner => System.Windows.Application.Current?.MainWindow;
+
     public string? PickWorkbook(string? initialDirectory)
     {
         var dialog = new OpenFileDialog
@@ -18,13 +20,14 @@ internal sealed class WorkbookDialogs(Window owner) : IWorkbookDialogs
         };
         if (initialDirectory is not null)
             dialog.InitialDirectory = initialDirectory;
-        return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+        return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
     }
 
     public WorkbookReportOptions? AskReportOptions(WorkbookSnapshot workbook)
     {
-        var dialog = new ReportOptionsDialog(workbook) { Owner = owner };
-        return dialog.ShowDialog() == true ? dialog.Options : null;
+        var options = new ReportOptionsViewModel(workbook);
+        var dialog = new ReportOptionsDialog { Owner = Owner, DataContext = options };
+        return dialog.ShowDialog() == true ? options.BuildOptions() : null;
     }
 
     public string? PickReportPath(string suggestedFileName)
@@ -38,6 +41,6 @@ internal sealed class WorkbookDialogs(Window owner) : IWorkbookDialogs
             OverwritePrompt = true,
             FileName = suggestedFileName
         };
-        return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+        return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
     }
 }

@@ -10,6 +10,9 @@ internal interface IWorkbookView
     Task ShowWorkbookAsync(WorkbookSnapshot workbook, Action<int, int>? progress, bool keepPosition,
         CancellationToken cancellationToken);
 
-    /// <summary>Moves to the previous (negative step) or next sheet. Returns whether the sheet changed.</summary>
+    /// <summary>
+    /// Moves to the previous (negative step) or next sheet and puts the keyboard focus on it.
+    /// Returns whether the sheet changed.
+    /// </summary>
     Task<bool> SwitchSheetAsync(int step);
 }

@@ -19,10 +19,10 @@
     <PackageReference Include="ClosedXML.Parser" Version="2.0.0" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
     <PackageReference Include="ExcelNumberFormat" Version="1.2.0" />
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
     <Resource Include="Presentation\Assets\CellTrace.ico" />
     <InternalsVisibleTo Include="CellTrace.Tests" />
-    <EmbeddedResource Include="Presentation\WebUi\*.html;Presentation\WebUi\*.css;Presentation\WebUi\*.js"
-                      LogicalName="CellTrace.Viewer.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Presentation\WebUi\*.html;Presentation\WebUi\*.css;Presentation\WebUi\*.js" LogicalName="CellTrace.Viewer.%(Filename)%(Extension)" />
     <EmbeddedResource Include="samples\SalesSample.xlsx" LogicalName="CellTrace.Samples.SalesSample.xlsx" />
     <None Update="samples\SalesSample.xlsx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>

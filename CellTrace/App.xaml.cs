@@ -6,7 +6,6 @@ using CellTrace.Infrastructure.Desktop;
 using CellTrace.Infrastructure.Excel;
 using CellTrace.Infrastructure.Reports;
 using CellTrace.Presentation;
-using CellTrace.Presentation.Views;
 
 namespace CellTrace;
 
@@ -44,10 +43,14 @@ public partial class App : System.Windows.Application
         var exportReport = new ExportWorkbookReport(new HtmlWorkbookReportWriter(), review);
         var services = new DesktopServices(RecentWorkbooks.Default, ErrorLog.Default, WorkbookFileWatcher.Default,
             WindowPlacementFile.Default);
-        var window = new MainWindow(openWorkbook, exportReport, review, services, startupPath);
+        var (window, state) = MainWindowComposition.Create(this, openWorkbook, exportReport, review, services);
         MainWindow = window;
+        // A workbook passed on the command line ("Open with", file association, drop onto the EXE)
+        // waits in the view model until the viewer is ready.
+        if (startupPath is not null)
+            _ = state.OpenAsync(startupPath);
         if (instance.IsPrimary)
-            instance.Listen(path => Dispatcher.InvokeAsync(() => window.ReceiveFromOtherLaunch(path)));
+            instance.Listen(path => Dispatcher.InvokeAsync(() => MainWindowComposition.ReceiveFromOtherLaunch(window, state, path)));
         window.Show();
     }
 

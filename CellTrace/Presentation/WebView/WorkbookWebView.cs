@@ -109,7 +109,12 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
     public async Task<bool> SwitchSheetAsync(int step)
     {
         var script = step < 0 ? "window.switchSheet(-1)" : "window.switchSheet(1)";
-        return await control.CoreWebView2.ExecuteScriptAsync(script) == "true";
+        if (await control.CoreWebView2.ExecuteScriptAsync(script) != "true")
+            return false;
+        // The shortcut may come from a toolbar button; continue in the sheet that is now shown.
+        if (!disposed)
+            control.Focus();
+        return true;
     }
 
     public void Dispose()

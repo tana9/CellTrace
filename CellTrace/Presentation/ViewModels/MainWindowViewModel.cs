@@ -9,9 +9,9 @@ namespace CellTrace.Presentation.ViewModels;
 
 /// <summary>
 /// The main window's state and workflows: opening, reloading, cancelling and exporting a workbook.
-/// The window only shows dialogs and forwards user input here.
+/// The window binds to it and forwards user input here; dialogs go through <see cref="IWorkbookDialogs"/>.
 /// </summary>
-internal sealed partial class MainWindowViewModel : ObservableObject
+internal sealed partial class MainWindowViewModel : ObservableObject, IFileDropTarget
 {
     internal const string SampleFileName = "SalesSample.xlsx";
     private const string ReadOnlyStatus = "読み取り専用";
@@ -119,6 +119,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public void ReportViewUnavailable(string message) => SetStatus(message);
 
+    /// <summary>The workbook view could not start for an unexpected reason: records it and explains it.</summary>
+    public void ReportViewFailed(Exception error)
+    {
+        log.Write("画面の初期化", error);
+        SetStatus($"画面を初期化できません: {error.Message}");
+    }
+
     public void ReportInvalidDrop() => SetStatus($"Excel ブック（{WorkbookFormats.Names}）を1つ選んでください。");
 
     /// <summary>Files are dragged over the window: shows the drop cue and returns whether they can be dropped.</summary>
@@ -177,6 +184,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     public void ClearRecentWorkbooks() => RecentWorkbooks = recent.Clear();
 
+    [RelayCommand]
+    private Task PreviousSheetAsync() => SwitchSheetAsync(-1);
+
+    [RelayCommand]
+    private Task NextSheetAsync() => SwitchSheetAsync(1);
+
     public async Task<bool> SwitchSheetAsync(int step)
     {
         if (!CanOpenWorkbook || closed || view is null || Workbook is null)
@@ -225,6 +238,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>Stops all status updates; called when the window closes.</summary>
+    [RelayCommand]
     public void Close()
     {
         closed = true;

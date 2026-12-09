@@ -9,7 +9,8 @@ public sealed class LayerDependencyTests
     private static readonly string[] Layers = ["Domain", "Application", "Infrastructure", "Presentation"];
     private static readonly string[] OutsideLayers = ["ClosedXML", "DocumentFormat.OpenXml", "System.Windows", "Microsoft.Web.WebView2", "CommunityToolkit", "Microsoft.Win32"];
     private const string ViewModelNamespace = "CellTrace.Presentation.ViewModels";
-    private static readonly string[] ViewModelForbidden = ["System.Windows", "Microsoft.Web.WebView2", "Microsoft.Win32", "CellTrace.Presentation.WebView", "CellTrace.Presentation.Views"];
+    private static readonly string[] ViewModelForbidden = ["System.Windows", "Microsoft.Web.WebView2", "Microsoft.Win32", "Microsoft.Xaml.Behaviors",
+        "CellTrace.Presentation.WebView", "CellTrace.Presentation.Views", "CellTrace.Presentation.Behaviors"];
 
     [Test]
     public void CompiledDependenciesRespectLayerDirection()
