@@ -61,7 +61,7 @@ The release executable is written to `artifacts/release/CellTrace.exe`. UI tests
 - `CellTrace/Infrastructure/Excel/` reads `.xlsx`/`.xlsm` with ClosedXML/Open XML and implements formula analysis, annotations, tables, and the bundled sample.
 - `CellTrace/Infrastructure/Reports/` creates HTML reports.
 - `CellTrace/Presentation/` contains WPF MVVM and WebView2 integration.
-- `App.xaml.cs` is the composition root. It creates the reader, formula reviewer, report writer, and main window.
+- `CompositionRoot.cs` is the composition root. It registers the reader, formula reviewer, report writer, desktop services, and main window with `Microsoft.Extensions.DependencyInjection`; `App.xaml.cs` builds it at startup and handles the single-instance hand-off.
 - `MainWindowViewModel` owns loading/reloading/cancellation, file watching, recent workbooks, export state, and queued-load behavior. The window is a view that forwards work to the view model.
 - `WorkbookWebView` hosts the local viewer, transfers `WorkbookSnapshot` data in chunks, and handles formula-review requests.
 
@@ -70,6 +70,7 @@ The architecture test in `CellTrace.Tests/Architecture/LayerDependencyTests.cs` 
 ## Web and wire conventions
 
 - Edit viewer source in `CellTrace/Presentation/WebSource/**/*.ts`, not generated files under `CellTrace/Presentation/WebUi/`.
+- Viewer scripts are plain global scripts loaded in the order of the `<script>` tags in `Viewer.html`; keep `CellTrace.Tests/viewer-smoke.cjs`'s asset list in the same order. `WebSource` stays flat because the build copies only top-level JavaScript, so name files by feature prefix: `viewer-*` for shared state and helpers, `grid-*` for the sheet grid, `checks-*` for the check results and formula review, `formula-*` for the formula list and preview.
 - `npm run build:web` compiles TypeScript into the committed JavaScript assets under `Presentation/WebUi`. Use `npm run check:web` to verify they are current.
 - Workbook and report types in C# are the source of the TypeScript contract. Run `task web:types` after changing wire records/enums, and run `task web:types:check` in CI validation.
 - JSON enum names are intentionally fixed in `WorkbookSnapshot.cs` and other C# wire records. Preserve their JSON string member names when changing enum values.
@@ -82,7 +83,7 @@ The architecture test in `CellTrace.Tests/Architecture/LayerDependencyTests.cs` 
 - The reader is read-only and accepts only `.xlsx`/`.xlsm`. It refuses legacy `.xls`, encrypted compound files, corrupt packages, and files exceeding repository workbook limits.
 - Read workbook bytes once before parsing when consistency between values and annotations matters.
 - Shared file streams use read/write/delete sharing so workbooks open in Excel can still be inspected.
-- The bundled sample is `CellTrace/samples/SalesSample.xlsx` and is generated from `CellTrace/Infrastructure/Excel/SalesSample.cs`; regenerate it with `task sample` after changing the generator.
+- The bundled sample is `CellTrace/samples/SalesSample.xlsx` and is generated from `CellTrace.Tests/Infrastructure/SalesSample.cs`; regenerate it with `task sample` after changing the generator.
 - NUnit uses `FixtureLifeCycle.InstancePerTestCase`.
 - Desktop UI tests belong in `Presentation/WorkbookViewerUiTests.cs`, use `[Category("UI")]`, `[Apartment(ApartmentState.STA)]`, and `[NonParallelizable]`, and require WebView2 on a Windows desktop.
 - Run the narrowest relevant NUnit test with `FullyQualifiedName=...`; use `FullyQualifiedName~ClassName` for a test fixture or `TestCategory=UI` for UI tests.
