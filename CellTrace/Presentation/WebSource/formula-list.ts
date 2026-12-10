@@ -130,24 +130,39 @@ function formulaListIssues(row: FormulaListRow): string[] {
   if (review.enabled && book.sheets.get(norm(row.sheet))?.reviewByAddress.has(row.addr)) flags.push('数式のずれ');
   return flags;
 }
+interface FormulaListFilter {
+  sheet: string;
+  /** 0 for every column. */
+  column: number;
+  /** Already folded with foldFormulaQuery; empty matches every row. */
+  query: string;
+  warningsOnly: boolean;
+}
+/** The filters as the list's controls are set now. */
+function formulaListFilter(): FormulaListFilter {
+  return {
+    sheet: formulaSheetSelect.value,
+    column: Number(formulaColumnSelect.value),
+    query: foldFormulaQuery(formulaQuery.value.trim()),
+    warningsOnly: formulaOnlyWarnings.checked,
+  };
+}
 /** The rows that pass the sheet, column, text and warnings filters. */
-function matchingFormulaRows(): FormulaListRow[] {
-  const query = foldFormulaQuery(formulaQuery.value.trim());
-  const sheet = formulaList.inventory?.sheets.get(formulaSheetSelect.value);
-  const column = Number(formulaColumnSelect.value);
-  const groups = sheet ? [sheet] : (formulaList.inventory?.sheets.values() ?? []);
+function matchingFormulaRows(inventory: FormulaInventory | null, filter: FormulaListFilter): FormulaListRow[] {
+  const sheet = inventory?.sheets.get(filter.sheet);
+  const groups = sheet ? [sheet] : (inventory?.sheets.values() ?? []);
   const rows: FormulaListRow[] = [];
   for (const group of groups)
     for (const row of group.rows) {
-      if (column && row.column !== column) continue;
-      if (query && !row.searchText.includes(query)) continue;
-      if (formulaOnlyWarnings.checked && !formulaListIssues(row).length) continue;
+      if (filter.column && row.column !== filter.column) continue;
+      if (filter.query && !row.searchText.includes(filter.query)) continue;
+      if (filter.warningsOnly && !formulaListIssues(row).length) continue;
       rows.push(row);
     }
   return rows;
 }
 function filterFormulaList(keep?: CellKey) {
-  const rows = (formulaList.rows = matchingFormulaRows());
+  const rows = (formulaList.rows = matchingFormulaRows(formulaList.inventory, formulaListFilter()));
   const match = keep ? rows.findIndex(row => row.sheet === keep.sheet && row.addr === keep.addr) : -1;
   formulaList.selected = match < 0 ? (rows.length ? 0 : -1) : match;
   formulaList.page = Math.max(0, Math.floor(formulaList.selected / formulaListPageSize));

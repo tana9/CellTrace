@@ -78,16 +78,16 @@ class SourcePreview {
         $('source-preview').hidden = true;
         $('source-preview-announcement').textContent = '';
     }
+    // Reads the shown preview to keyboard users; a preview opened by hovering is not read.
+    announce(focused) {
+        $('source-preview-announcement').textContent = focused
+            ? $('source-preview-target').textContent + '、' + $('source-preview-value').textContent + '。Enterで移動します。'
+            : '';
+    }
     update() {
         const trigger = this.hovered ?? this.focused;
         if (trigger === this.shown && trigger) {
-            $('source-preview-announcement').textContent =
-                this.focused === trigger
-                    ? $('source-preview-target').textContent +
-                        '、' +
-                        $('source-preview-value').textContent +
-                        '。Enterで移動します。'
-                    : '';
+            this.announce(this.focused === trigger);
             return;
         }
         const target = trigger && this.links.get(trigger);

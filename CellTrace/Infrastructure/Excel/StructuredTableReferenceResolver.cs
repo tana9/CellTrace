@@ -50,16 +50,8 @@ internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet
 
         var row = anchor.First.RowValue;
         var column = anchor.First.ColumnValue;
-        var local = node.Text is null;
-        var matching = local
-            ? _bySheet[formulaSheet].Where(entry => ContainsCell(entry.Table, row, column))
-            : _byName[node.Text!].Where(entry => string.Equals(entry.Sheet, formulaSheet, StringComparison.OrdinalIgnoreCase));
-        using var candidates = matching.GetEnumerator();
-        if (!candidates.MoveNext())
-            return "同じ行の参照先テーブルをこのシートで特定できません";
-        var (tableSheet, table) = candidates.Current;
-        if (candidates.MoveNext())
-            return "同じ行の参照先テーブルを一意に特定できません";
+        if (ThisRowTable(node.Text, formulaSheet, row, column, out var tableSheet, out var table) is { } missing)
+            return missing;
 
         var (firstDataRow, lastDataRow) = DataRows(table);
         if (row < firstDataRow || row > lastDataRow)
@@ -70,6 +62,25 @@ internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet
         sheet = tableSheet;
         area = new ReferenceArea(Point(row, left), Point(row, right));
         return null;
+    }
+
+    /// <summary>
+    /// The one table a this-row reference points at: the named table on the formula's sheet, or the table holding
+    /// the formula cell when no name is written. Returns why it cannot be found, or null.
+    /// </summary>
+    private string? ThisRowTable(string? tableName, string formulaSheet, int row, int column,
+        out string sheet, out TableSnapshot table)
+    {
+        sheet = "";
+        table = default!;
+        var matching = tableName is null
+            ? _bySheet[formulaSheet].Where(entry => ContainsCell(entry.Table, row, column))
+            : _byName[tableName].Where(entry => string.Equals(entry.Sheet, formulaSheet, StringComparison.OrdinalIgnoreCase));
+        using var candidates = matching.GetEnumerator();
+        if (!candidates.MoveNext())
+            return "同じ行の参照先テーブルをこのシートで特定できません";
+        (sheet, table) = candidates.Current;
+        return candidates.MoveNext() ? "同じ行の参照先テーブルを一意に特定できません" : null;
     }
 
     /// <summary>The rows an area of the table covers; (0, 0) when the table has no such row.</summary>

@@ -88,31 +88,33 @@ function renderTraceTree(sheet, p) {
     setScroll($('trace-tree'), nav.traceView.scroll);
 }
 function renderReferenceRows(links, emptyText, previewFrom) {
-    $('links').replaceChildren(...links.map(r => {
-        const tr = el('tr'), td = el('td');
-        if (r.literal != null) {
-            td.textContent = r.alias + '（名前付き定数）';
-            tr.append(td, el('td', r.literal));
-            return tr;
-        }
-        const label = (r.alias ? r.alias + ' → ' : '') + id(r.sheet, r.addr);
-        if (book.reportMode && !sheetKey(r.sheet)) {
-            tr.append(el('td', label), el('td', '出力対象外'));
-            return tr;
-        }
-        const link = button(label, () => go(state(r.sheet, ab(r.c1) + r.r1), { range: r, focusGrid: true }));
-        if (previewFrom !== undefined)
-            sourcePreview.bind(link, r, previewFrom);
-        td.append(link);
-        tr.append(td, el('td', r.r1 === r.r2 && r.c1 === r.c2 ? display(cell(r.sheet, ab(r.c1) + r.r1)) : '範囲'));
+    $('links').replaceChildren(...(links.length ? links.map(r => referenceRow(r, previewFrom)) : [emptyReferenceRow(emptyText)]));
+}
+// A reference and its value. A named constant shows its value; a sheet left out of a report cannot be opened.
+function referenceRow(r, previewFrom) {
+    const tr = el('tr'), td = el('td');
+    if (r.literal != null) {
+        td.textContent = r.alias + '（名前付き定数）';
+        tr.append(td, el('td', r.literal));
         return tr;
-    }));
-    if (!links.length) {
-        const tr = el('tr'), td = el('td', emptyText);
-        td.colSpan = 2;
-        tr.append(td);
-        $('links').append(tr);
     }
+    const label = (r.alias ? r.alias + ' → ' : '') + id(r.sheet, r.addr);
+    if (book.reportMode && !sheetKey(r.sheet)) {
+        tr.append(el('td', label), el('td', '出力対象外'));
+        return tr;
+    }
+    const link = button(label, () => go(state(r.sheet, ab(r.c1) + r.r1), { range: r, focusGrid: true }));
+    if (previewFrom !== undefined)
+        sourcePreview.bind(link, r, previewFrom);
+    td.append(link);
+    tr.append(td, el('td', r.r1 === r.r2 && r.c1 === r.c2 ? display(cell(r.sheet, ab(r.c1) + r.r1)) : '範囲'));
+    return tr;
+}
+function emptyReferenceRow(text) {
+    const tr = el('tr'), td = el('td', text);
+    td.colSpan = 2;
+    tr.append(td);
+    return tr;
 }
 function renderImpactPage(results) {
     const total = results.length;

@@ -18,20 +18,13 @@ internal sealed class ErrorLog(string path) : IErrorLog
 
     public void Write(string context, Exception error)
     {
-        var entry = new StringBuilder()
-            .Append(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")).Append(" CellTrace ").Append(AppInfo.FullVersion)
-            .Append(" — ").AppendLine(context)
-            .AppendLine(error.ToString())
-            .AppendLine()
-            .ToString();
+        var entry = Entry(context, error);
         lock (Gate)
         {
             try
             {
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
-                // Keep one previous file so the log cannot grow without bound.
-                if (File.Exists(Path) && new FileInfo(Path).Length > MaximumBytes)
-                    File.Move(Path, Path + ".old", overwrite: true);
+                RotateWhenFull();
                 File.AppendAllText(Path, entry);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -39,5 +32,19 @@ internal sealed class ErrorLog(string path) : IErrorLog
                 // Logging must never turn into a second failure.
             }
         }
+    }
+
+    private static string Entry(string context, Exception error) => new StringBuilder()
+        .Append(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")).Append(" CellTrace ").Append(AppInfo.FullVersion)
+        .Append(" — ").AppendLine(context)
+        .AppendLine(error.ToString())
+        .AppendLine()
+        .ToString();
+
+    // Keep one previous file so the log cannot grow without bound.
+    private void RotateWhenFull()
+    {
+        if (File.Exists(Path) && new FileInfo(Path).Length > MaximumBytes)
+            File.Move(Path, Path + ".old", overwrite: true);
     }
 }

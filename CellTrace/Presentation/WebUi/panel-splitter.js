@@ -26,11 +26,25 @@ function detailWidthStore() {
         },
     };
 }
+const detailWidths = { initial: 330, min: 260, max: 720 };
+// The saved width when it is usable, capped at the maximum; otherwise the initial width.
+function startingDetailWidth(saved) {
+    return Number.isFinite(saved) && saved >= detailWidths.min ? Math.min(saved, detailWidths.max) : detailWidths.initial;
+}
+// The width a splitter key asks for, or undefined for other keys. Left widens the detail panel.
+function splitterKeyWidth(key, width, limit) {
+    const keyWidths = {
+        ArrowLeft: width + 24,
+        ArrowRight: width - 24,
+        Home: detailWidths.min,
+        End: limit,
+    };
+    return keyWidths[key];
+}
 function installPanelSplitter(layout, handle, detail) {
-    const initialWidth = 330, minWidth = 260, maxWidth = 720, minSheetWidth = 345, gutter = 16;
+    const { initial: initialWidth, min: minWidth, max: maxWidth } = detailWidths, minSheetWidth = 345, gutter = 16;
     const store = detailWidthStore();
-    const saved = store.load();
-    let preferred = Number.isFinite(saved) && saved >= minWidth ? Math.min(saved, maxWidth) : initialWidth;
+    let preferred = startingDetailWidth(store.load());
     // The stylesheet also clamps the width to the window, so a saved width can be applied before layout.
     if (preferred !== initialWidth)
         layout.style.setProperty('--detail-width', preferred + 'px');
@@ -74,14 +88,7 @@ function installPanelSplitter(layout, handle, detail) {
         });
     handle.addEventListener('dblclick', () => setWidth(initialWidth));
     handle.addEventListener('keydown', e => {
-        const width = detail.getBoundingClientRect().width;
-        const keyWidths = {
-            ArrowLeft: width + 24,
-            ArrowRight: width - 24,
-            Home: minWidth,
-            End: limit(),
-        };
-        const next = keyWidths[e.key];
+        const next = splitterKeyWidth(e.key, detail.getBoundingClientRect().width, limit());
         if (next === undefined)
             return;
         e.preventDefault();

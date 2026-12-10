@@ -125,27 +125,34 @@ function formulaListIssues(row) {
         flags.push('数式のずれ');
     return flags;
 }
+/** The filters as the list's controls are set now. */
+function formulaListFilter() {
+    return {
+        sheet: formulaSheetSelect.value,
+        column: Number(formulaColumnSelect.value),
+        query: foldFormulaQuery(formulaQuery.value.trim()),
+        warningsOnly: formulaOnlyWarnings.checked,
+    };
+}
 /** The rows that pass the sheet, column, text and warnings filters. */
-function matchingFormulaRows() {
-    const query = foldFormulaQuery(formulaQuery.value.trim());
-    const sheet = formulaList.inventory?.sheets.get(formulaSheetSelect.value);
-    const column = Number(formulaColumnSelect.value);
-    const groups = sheet ? [sheet] : (formulaList.inventory?.sheets.values() ?? []);
+function matchingFormulaRows(inventory, filter) {
+    const sheet = inventory?.sheets.get(filter.sheet);
+    const groups = sheet ? [sheet] : (inventory?.sheets.values() ?? []);
     const rows = [];
     for (const group of groups)
         for (const row of group.rows) {
-            if (column && row.column !== column)
+            if (filter.column && row.column !== filter.column)
                 continue;
-            if (query && !row.searchText.includes(query))
+            if (filter.query && !row.searchText.includes(filter.query))
                 continue;
-            if (formulaOnlyWarnings.checked && !formulaListIssues(row).length)
+            if (filter.warningsOnly && !formulaListIssues(row).length)
                 continue;
             rows.push(row);
         }
     return rows;
 }
 function filterFormulaList(keep) {
-    const rows = (formulaList.rows = matchingFormulaRows());
+    const rows = (formulaList.rows = matchingFormulaRows(formulaList.inventory, formulaListFilter()));
     const match = keep ? rows.findIndex(row => row.sheet === keep.sheet && row.addr === keep.addr) : -1;
     formulaList.selected = match < 0 ? (rows.length ? 0 : -1) : match;
     formulaList.page = Math.max(0, Math.floor(formulaList.selected / formulaListPageSize));

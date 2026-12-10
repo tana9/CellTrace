@@ -70,38 +70,43 @@ function buildGrid(s, frame) {
         tr.append(th);
         for (let j = c0; j <= cN; j++) {
             const m = mergeAt[(i - r0) * columns + (j - c0)];
-            let ra = i, ca = j;
-            if (m) {
-                if (i !== Math.max(r0, m.r1) || j !== Math.max(c0, m.c1))
-                    continue;
-                ra = m.r1;
-                ca = m.c1;
-            }
-            const label = ab(ca) + ra, item = cell(s.name, label), td = el('td');
-            if (m) {
-                td.colSpan = Math.min(cN, m.c2) - j + 1;
-                td.rowSpan = Math.min(rN, m.r2) - i + 1;
-                td.className = 'merged';
-            }
-            else if (item?.formula)
-                td.className = 'sum';
-            const b = button(item ? display(item) : '', () => go(state(s.name, label), { focusGrid: true, record: false }));
-            cells.push({
-                button: b,
-                r: i,
-                c: j,
-                label,
-                merge: m,
-                item,
-                title: id(s.name, label) + (item ? ': ' + display(item) : ''),
-            });
-            td.append(b);
-            tr.append(td);
+            // A merged area is drawn once, from its first cell inside the window.
+            if (m && (i !== Math.max(r0, m.r1) || j !== Math.max(c0, m.c1)))
+                continue;
+            const gridCell = gridCellAt(s.name, i, j, m);
+            cells.push(gridCell);
+            tr.append(gridCellElement(gridCell, rN, cN));
         }
         body.append(tr);
     }
     table.replaceChildren(colgroup, head, body);
     return { sheet: s, r0, c0, rows, columns, cells, rowHeads, columnHeads };
+}
+// The cell drawn at row r, column c; a merged area shows its top-left cell.
+function gridCellAt(sheet, r, c, merge) {
+    const label = ab(merge ? merge.c1 : c) + (merge ? merge.r1 : r), item = cell(sheet, label);
+    return {
+        button: button(item ? display(item) : '', () => go(state(sheet, label), { focusGrid: true, record: false })),
+        r,
+        c,
+        label,
+        merge,
+        item,
+        title: id(sheet, label) + (item ? ': ' + display(item) : ''),
+    };
+}
+// The table cell holding the cell's button; a merged area spans up to the window's last row and column.
+function gridCellElement(gridCell, lastRow, lastColumn) {
+    const td = el('td'), m = gridCell.merge;
+    if (m) {
+        td.colSpan = Math.min(lastColumn, m.c2) - gridCell.c + 1;
+        td.rowSpan = Math.min(lastRow, m.r2) - gridCell.r + 1;
+        td.className = 'merged';
+    }
+    else if (gridCell.item?.formula)
+        td.className = 'sum';
+    td.append(gridCell.button);
+    return td;
 }
 // Selection, highlight and review marks: everything that changes when the user moves within the window.
 function decorateGrid(view, p, addr, refs) {

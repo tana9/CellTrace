@@ -259,10 +259,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         string fileName, string? path)
     {
         using var cancel = new CancellationTokenSource();
-        _loading = cancel;
-        IsBusy = true;
-        LoadError = null;
-        SetLoadProgress(new(fileName));
+        BeginLoading(cancel, fileName);
         WorkbookChangeTracker.Candidate? nextWatch = null;
         try
         {
@@ -293,10 +290,23 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         finally
         {
             nextWatch?.Dispose();
-            _loading = null;
-            LoadingWorkbook = null;
-            IsBusy = false;
+            EndLoading();
         }
+    }
+
+    private void BeginLoading(CancellationTokenSource cancel, string fileName)
+    {
+        _loading = cancel;
+        IsBusy = true;
+        LoadError = null;
+        SetLoadProgress(new(fileName));
+    }
+
+    private void EndLoading()
+    {
+        _loading = null;
+        LoadingWorkbook = null;
+        IsBusy = false;
     }
 
     /// <summary>Opens the newest workbook requested while the last load was running.</summary>

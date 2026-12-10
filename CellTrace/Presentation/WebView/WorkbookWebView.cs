@@ -147,9 +147,14 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
         if (_disposed || requestedRevision != _revision || !ReferenceEquals(_workbook, source))
             return;
 
+        await SendReviewAsync(requestedRevision, payload);
+    }
+
+    private async Task SendReviewAsync(int revision, string payload)
+    {
         try
         {
-            await control.CoreWebView2.ExecuteScriptAsync($"window.receiveFormulaReview({requestedRevision},{payload})");
+            await control.CoreWebView2.ExecuteScriptAsync($"window.receiveFormulaReview({revision},{payload})");
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {

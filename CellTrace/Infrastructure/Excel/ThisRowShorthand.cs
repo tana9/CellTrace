@@ -22,17 +22,16 @@ internal static class ThisRowShorthand
         if (start < 0 || end <= start || end > formula.Length)
             return node;
 
-        var token = formula.AsSpan(start, end - start);
-        var bracket = token.IndexOf('[');
-        if (bracket < 0 || !token[bracket..].StartsWith("[@", StringComparison.Ordinal))
+        if (ColumnStart(formula.AsSpan(start, end - start)) is not { } columnStart)
             return node;
 
-        var columnToken = token[(bracket + 2)..];
+        // The parser's span stops before the closing bracket of an escaped name such as [@[Unit Price]].
+        var columnToken = formula.AsSpan(start + columnStart, end - start - columnStart);
         if (columnToken.StartsWith("[", StringComparison.Ordinal) && !columnToken.EndsWith("]]", StringComparison.Ordinal)
             && end < formula.Length && formula[end] == ']')
         {
             end++;
-            columnToken = formula.AsSpan(start + bracket + 2, end - start - bracket - 2);
+            columnToken = formula.AsSpan(start + columnStart, end - start - columnStart);
         }
 
         if (ColumnName(columnToken) is not { } column)
@@ -44,6 +43,13 @@ internal static class ThisRowShorthand
             LastColumn = column,
             Span = new SymbolRange(node.Span.Start, end - offset)
         };
+    }
+
+    /// <summary>Where the column part begins, just after "[@"; null when the token has no "[@".</summary>
+    private static int? ColumnStart(ReadOnlySpan<char> token)
+    {
+        var bracket = token.IndexOf('[');
+        return bracket >= 0 && token[bracket..].StartsWith("[@", StringComparison.Ordinal) ? bracket + 2 : null;
     }
 
     /// <summary>The column name after "[@", as Column] or [Column]]; null when it is not a single plain name.</summary>

@@ -32,20 +32,26 @@ function go(next: CellKey, { range = null, setOrigin = false, focusGrid = false,
   const changed = id(next.sheet, next.addr) !== id(from.sheet, from.addr);
   const rangeChanged = (range?.addr ?? null) !== (nav.emphasis?.addr ?? null);
   const addHistory = record && (changed || rangeChanged);
-  if (addHistory) pushHistory(nav.back, snapshot());
-  else saveTraceScroll();
-  // Grid clicks and arrow moves don't add entries, but can still fork the journey.
-  if (changed || addHistory) nav.forward = [];
+  recordMove(addHistory, changed);
   if (setOrigin) nav.origin = next;
-  if (changed) {
-    nav.traceView = newTraceView();
-    nav.impactPage = 0;
-    nav.impactCache = null;
-  }
+  if (changed) resetCellDetail();
   nav.current = next;
   nav.emphasis = range;
   closeCellSearch();
   render(focusGrid, null, focusGrid && (addHistory || (record && fromFormulaList)));
+}
+// Keeps the place being left in the back history, or only its trace scroll when the move is not recorded.
+function recordMove(addHistory: boolean, changed: boolean) {
+  if (addHistory) pushHistory(nav.back, snapshot());
+  else saveTraceScroll();
+  // Grid clicks and arrow moves don't add entries, but can still fork the journey.
+  if (changed || addHistory) nav.forward = [];
+}
+// A new cell starts with a closed trace and the first page of its impact.
+function resetCellDetail() {
+  nav.traceView = newTraceView();
+  nav.impactPage = 0;
+  nav.impactCache = null;
 }
 function navigateHistory(from: NavigationSnapshot[], to: NavigationSnapshot[], steps = 1) {
   if (steps < 1 || steps > from.length) return;
