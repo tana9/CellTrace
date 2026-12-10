@@ -11,6 +11,34 @@
  <!-- The app puts WindowPlacementStore and FormulaReview in its resources before this window is created. -->
  <b:Interaction.Behaviors>
   <behaviors:WindowPlacementBehavior Store="{StaticResource WindowPlacementStore}"/>
+  <!-- In a contrast theme, each color below becomes the system color named here. -->
+  <behaviors:ContrastPaletteBehavior>
+   <behaviors:ContrastPaletteBehavior.Palette>
+    <ResourceDictionary>
+     <x:Static x:Key="OpenButtonBackground" Member="SystemColors.ControlBrushKey"/>
+     <x:Static x:Key="DropOutline" Member="SystemColors.WindowTextBrushKey"/>
+     <x:Static x:Key="DropOutlineActive" Member="SystemColors.HighlightBrushKey"/>
+     <x:Static x:Key="ErrorBackground" Member="SystemColors.WindowBrushKey"/>
+     <x:Static x:Key="ErrorBorder" Member="SystemColors.WindowTextBrushKey"/>
+     <x:Static x:Key="ErrorTitleText" Member="SystemColors.WindowTextBrushKey"/>
+     <x:Static x:Key="ErrorText" Member="SystemColors.WindowTextBrushKey"/>
+     <x:Static x:Key="NoticeBackground" Member="SystemColors.WindowBrushKey"/>
+     <x:Static x:Key="NoticeBorder" Member="SystemColors.WindowTextBrushKey"/>
+     <x:Static x:Key="NoticeText" Member="SystemColors.WindowTextBrushKey"/>
+     <x:Static x:Key="LoadingBackground" Member="SystemColors.WindowBrushKey"/>
+     <x:Static x:Key="LoadingCardBackground" Member="SystemColors.WindowBrushKey"/>
+     <x:Static x:Key="LoadingCardBorder" Member="SystemColors.WindowTextBrushKey"/>
+     <x:Static x:Key="LoadingTitleText" Member="SystemColors.WindowTextBrushKey"/>
+     <x:Static x:Key="LoadingText" Member="SystemColors.WindowTextBrushKey"/>
+     <x:Static x:Key="LoadingDetailText" Member="SystemColors.WindowTextBrushKey"/>
+     <x:Static x:Key="LoadingProgress" Member="SystemColors.HighlightBrushKey"/>
+     <x:Static x:Key="DropCueBorder" Member="SystemColors.HighlightBrushKey"/>
+     <SolidColorBrush x:Key="DropCueFill" Color="Transparent"/>
+     <x:Static x:Key="DropCueLabelBackground" Member="SystemColors.HighlightBrushKey"/>
+     <x:Static x:Key="DropCueLabelText" Member="SystemColors.HighlightTextBrushKey"/>
+    </ResourceDictionary>
+   </behaviors:ContrastPaletteBehavior.Palette>
+  </behaviors:ContrastPaletteBehavior>
   <behaviors:FileDropBehavior Target="{Binding Drop}"/>
  </b:Interaction.Behaviors>
  <b:Interaction.Triggers>
@@ -27,6 +55,27 @@
  </Window.InputBindings>
  <Window.Resources>
   <BooleanToVisibilityConverter x:Key="BooleanVisibility"/>
+  <SolidColorBrush x:Key="OpenButtonBackground" Color="#EEF7F2"/>
+  <SolidColorBrush x:Key="DropOutline" Color="#58957C"/>
+  <SolidColorBrush x:Key="DropOutlineActive" Color="DodgerBlue"/>
+  <SolidColorBrush x:Key="ErrorBackground" Color="#FFF4E8"/>
+  <SolidColorBrush x:Key="ErrorBorder" Color="#E5AB70"/>
+  <SolidColorBrush x:Key="ErrorTitleText" Color="#713D15"/>
+  <SolidColorBrush x:Key="ErrorText" Color="#553821"/>
+  <SolidColorBrush x:Key="NoticeBackground" Color="#EAF3FB"/>
+  <SolidColorBrush x:Key="NoticeBorder" Color="#8DB8DD"/>
+  <SolidColorBrush x:Key="NoticeText" Color="#1F4566"/>
+  <SolidColorBrush x:Key="LoadingBackground" Color="#F3F8F5"/>
+  <SolidColorBrush x:Key="LoadingCardBackground" Color="White"/>
+  <SolidColorBrush x:Key="LoadingCardBorder" Color="#C8DAD0"/>
+  <SolidColorBrush x:Key="LoadingTitleText" Color="#16362A"/>
+  <SolidColorBrush x:Key="LoadingText" Color="#305748"/>
+  <SolidColorBrush x:Key="LoadingDetailText" Color="#3A5750"/>
+  <SolidColorBrush x:Key="LoadingProgress" Color="#19815B"/>
+  <SolidColorBrush x:Key="DropCueBorder" Color="#2789CD"/>
+  <SolidColorBrush x:Key="DropCueFill" Color="#182789CD"/>
+  <SolidColorBrush x:Key="DropCueLabelBackground" Color="#145A89"/>
+  <SolidColorBrush x:Key="DropCueLabelText" Color="White"/>
  </Window.Resources>
  <Grid Background="Transparent">
  <DockPanel Background="Transparent">
@@ -37,7 +86,7 @@
              AutomationProperties.Name="Excelを開く" AutomationProperties.HelpText="クリックして選択、または .xlsx / .xlsm をドロップ"
              AutomationProperties.AcceleratorKey="Ctrl+O" ToolTip="Excelブックを開く (Ctrl+O)"
              Command="{Binding OpenCommand}" Padding="13,7" MinHeight="38"
-             FontWeight="SemiBold" BorderThickness="0" Background="#EEF7F2">
+             FontWeight="SemiBold" BorderThickness="0" Background="{DynamicResource OpenButtonBackground}">
       <StackPanel Orientation="Horizontal">
        <Path Width="17" Height="15" Stretch="Uniform" Data="M1,4 L1,12 L14,12 L17,6 L5,6 L4,9 M1,4 L1,2 L6,2 L8,4 L15,4 L15,6"
              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3"
@@ -48,11 +97,11 @@
      <Rectangle x:Name="OpenDropOutline" Margin="1" StrokeDashArray="3 2" RadiusX="6" RadiusY="6" IsHitTestVisible="False">
       <Rectangle.Style>
        <Style TargetType="Rectangle">
-        <Setter Property="Stroke" Value="#58957C"/>
+        <Setter Property="Stroke" Value="{DynamicResource DropOutline}"/>
         <Setter Property="StrokeThickness" Value="1.2"/>
         <Style.Triggers>
          <DataTrigger Binding="{Binding Drop.IsCueVisible}" Value="True">
-          <Setter Property="Stroke" Value="DodgerBlue"/>
+          <Setter Property="Stroke" Value="{DynamicResource DropOutlineActive}"/>
           <Setter Property="StrokeThickness" Value="2"/>
          </DataTrigger>
         </Style.Triggers>
@@ -63,7 +112,7 @@
     <Button x:Name="RecentButton" DockPanel.Dock="Left" AutomationProperties.AutomationId="RecentButton"
             AutomationProperties.Name="最近開いたブック" ToolTip="最近開いたブック"
             IsEnabled="{Binding CanOpenWorkbook}" Margin="0,0,12,0"
-            MinHeight="38" Width="30" BorderThickness="0" Background="#EEF7F2">
+            MinHeight="38" Width="30" BorderThickness="0" Background="{DynamicResource OpenButtonBackground}">
      <Path Data="M0,0 L8,0 L4,5 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
      <b:Interaction.Behaviors>
       <behaviors:ContextMenuOnClickBehavior/>
@@ -128,13 +177,18 @@
                 Text="{Binding WorkbookName}" ToolTip="{Binding WorkbookName}" TextTrimming="CharacterEllipsis"
                 FontSize="13" FontWeight="SemiBold"/>
      <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="StatusText" Text="{Binding Status}"
-                ToolTip="{Binding Status}" TextTrimming="CharacterEllipsis" FontSize="11"/>
+                ToolTip="{Binding Status}" TextTrimming="CharacterEllipsis" FontSize="11" AutomationProperties.LiveSetting="Polite">
+      <b:Interaction.Behaviors>
+       <!-- The loading card reads its own title; the progress counts here would be read on every step. -->
+       <behaviors:LiveRegionBehavior IsPaused="{Binding IsLoadingWorkbook}"/>
+      </b:Interaction.Behaviors>
+     </TextBlock>
     </StackPanel>
    </DockPanel>
   </Border>
   <Border x:Name="WorkbookLoadErrorBanner" DockPanel.Dock="Top" Margin="18,0,18,8" Padding="14,10"
           Visibility="{Binding HasLoadError, Converter={StaticResource BooleanVisibility}}"
-          Background="#FFF4E8" BorderBrush="#E5AB70" BorderThickness="1" CornerRadius="8"
+          Background="{DynamicResource ErrorBackground}" BorderBrush="{DynamicResource ErrorBorder}" BorderThickness="1" CornerRadius="8"
           AutomationProperties.Name="{Binding LoadError.Title}">
    <DockPanel LastChildFill="True">
     <Button x:Name="DismissLoadErrorButton" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0"
@@ -145,30 +199,39 @@
             Visibility="{Binding LoadError.IsLogged, Converter={StaticResource BooleanVisibility}, FallbackValue=Collapsed}"
             Padding="10,4" Command="{Binding OpenErrorLogCommand}"/>
     <StackPanel>
-     <TextBlock x:Name="WorkbookLoadErrorTitle" FontWeight="SemiBold" FontSize="15" Foreground="#713D15"
+     <TextBlock x:Name="WorkbookLoadErrorTitle" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource ErrorTitleText}"
                 Text="{Binding LoadError.Title}" ToolTip="{Binding LoadError.Title}"
-                TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Assertive"/>
-     <TextBlock x:Name="WorkbookLoadErrorCurrentView" Margin="0,3,0,0" FontWeight="SemiBold" Foreground="#553821"
+                TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Assertive">
+      <b:Interaction.Behaviors>
+       <behaviors:LiveRegionBehavior/>
+      </b:Interaction.Behaviors>
+     </TextBlock>
+     <TextBlock x:Name="WorkbookLoadErrorCurrentView" Margin="0,3,0,0" FontWeight="SemiBold" Foreground="{DynamicResource ErrorText}"
                 Text="{Binding LoadError.CurrentView}" ToolTip="{Binding LoadError.CurrentView}" TextTrimming="CharacterEllipsis"/>
-     <TextBlock Margin="0,3,0,0" Foreground="#553821" MaxHeight="52" TextWrapping="Wrap"
+     <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource ErrorText}" MaxHeight="52" TextWrapping="Wrap"
                 Text="{Binding LoadError.Detail}" ToolTip="{Binding LoadError.Detail}"/>
     </StackPanel>
    </DockPanel>
   </Border>
   <Border x:Name="WorkbookOutdatedBanner" DockPanel.Dock="Top" Margin="18,0,18,8" Padding="14,8"
           Visibility="{Binding IsWorkbookOutdated, Converter={StaticResource BooleanVisibility}}"
-          Background="#EAF3FB" BorderBrush="#8DB8DD" BorderThickness="1" CornerRadius="8">
+          Background="{DynamicResource NoticeBackground}" BorderBrush="{DynamicResource NoticeBorder}" BorderThickness="1" CornerRadius="8">
    <DockPanel LastChildFill="True">
     <Button x:Name="ReloadButton" DockPanel.Dock="Right" AutomationProperties.AutomationId="ReloadButton"
             Content="再読み込み (F5)" Command="{Binding ReloadCommand}" Padding="10,4" Margin="12,0,0,0"/>
-    <TextBlock VerticalAlignment="Center" Foreground="#1F4566" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-               Text="このブックのファイルが更新されました。表示は読み込んだ時点の内容です。"/>
+    <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource NoticeText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+               Text="このブックのファイルが更新されました。表示は読み込んだ時点の内容です。">
+     <b:Interaction.Behaviors>
+      <behaviors:LiveRegionBehavior/>
+     </b:Interaction.Behaviors>
+    </TextBlock>
    </DockPanel>
   </Border>
   <Grid>
    <wv:WebView2 x:Name="Preview">
     <b:Interaction.Behaviors>
      <viewer:WorkbookViewerBehavior Host="{Binding}" Review="{StaticResource FormulaReview}"/>
+     <behaviors:ZoomKeysBehavior/>
     </b:Interaction.Behaviors>
     <wv:WebView2.Style>
      <!-- WebView2 is a separate native surface. Hide it while the WPF loading card is shown. -->
@@ -188,22 +251,26 @@
    </wv:WebView2>
    <Border x:Name="WorkbookLoadingPanel" AutomationProperties.AutomationId="WorkbookLoadingPanel"
            Visibility="{Binding IsLoadingWorkbook, Converter={StaticResource BooleanVisibility}}"
-           Background="#F3F8F5" AutomationProperties.Name="Excelの読み込み状況">
+           Background="{DynamicResource LoadingBackground}" AutomationProperties.Name="Excelの読み込み状況">
     <Border Width="448" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
-            Padding="28,24" Background="White" BorderBrush="#C8DAD0" BorderThickness="1" CornerRadius="12">
+            Padding="28,24" Background="{DynamicResource LoadingCardBackground}" BorderBrush="{DynamicResource LoadingCardBorder}" BorderThickness="1" CornerRadius="12">
      <StackPanel>
       <TextBlock x:Name="WorkbookLoadingTitle" Text="{Binding LoadingWorkbook.Title, TargetNullValue=''}"
-                 FontSize="23" FontWeight="SemiBold" Foreground="#16362A" AutomationProperties.LiveSetting="Polite"/>
+                 FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource LoadingTitleText}" AutomationProperties.LiveSetting="Polite">
+       <b:Interaction.Behaviors>
+        <behaviors:LiveRegionBehavior/>
+       </b:Interaction.Behaviors>
+      </TextBlock>
       <TextBlock Text="{Binding LoadingWorkbook.FileName, TargetNullValue=''}"
-                 Margin="0,7,0,0" Foreground="#305748" TextTrimming="CharacterEllipsis"
+                 Margin="0,7,0,0" Foreground="{DynamicResource LoadingText}" TextTrimming="CharacterEllipsis"
                  ToolTip="{Binding LoadingWorkbook.FileName}"/>
       <ProgressBar x:Name="WorkbookLoadProgressBar" Margin="0,18,0,12" Height="8"
                    Minimum="0" Maximum="100" Value="{Binding LoadingWorkbook.Percent, Mode=OneWay, FallbackValue=0}"
                    IsIndeterminate="{Binding LoadingWorkbook.IsIndeterminate, Mode=OneWay, FallbackValue=True}"
-                   Foreground="#19815B" AutomationProperties.Name="Excelの読み込み進捗"
+                   Foreground="{DynamicResource LoadingProgress}" AutomationProperties.Name="Excelの読み込み進捗"
                    AutomationProperties.ItemStatus="{Binding LoadingWorkbook.Detail}"/>
       <TextBlock x:Name="WorkbookLoadingDetail" Text="{Binding LoadingWorkbook.Detail, TargetNullValue=''}"
-                 TextWrapping="Wrap" Foreground="#3A5750" FontSize="13"/>
+                 TextWrapping="Wrap" Foreground="{DynamicResource LoadingDetailText}" FontSize="13"/>
       <Button x:Name="CancelLoadingButton" AutomationProperties.AutomationId="CancelLoadingButton"
               Content="キャンセル" Command="{Binding CancelLoadingCommand}" IsCancel="True"
               HorizontalAlignment="Right" Margin="0,16,0,0" Padding="14,5"
@@ -215,10 +282,10 @@
  </DockPanel>
  <Border x:Name="DropCue" Visibility="{Binding Drop.IsCueVisible, Converter={StaticResource BooleanVisibility}}"
          IsHitTestVisible="False" Margin="8"
-         CornerRadius="10" BorderBrush="#2789CD" BorderThickness="2" Background="#182789CD">
+         CornerRadius="10" BorderBrush="{DynamicResource DropCueBorder}" BorderThickness="2" Background="{DynamicResource DropCueFill}">
   <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,65,12,0" Padding="15,8"
-          CornerRadius="7" Background="#145A89">
-   <TextBlock x:Name="DropCueText" Text="{Binding Drop.CueText}" Foreground="White" FontWeight="SemiBold"/>
+          CornerRadius="7" Background="{DynamicResource DropCueLabelBackground}">
+   <TextBlock x:Name="DropCueText" Text="{Binding Drop.CueText}" Foreground="{DynamicResource DropCueLabelText}" FontWeight="SemiBold"/>
   </Border>
  </Border>
  </Grid>
