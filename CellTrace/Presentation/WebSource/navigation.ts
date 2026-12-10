@@ -55,14 +55,17 @@ function navigateHistory(from: NavigationSnapshot[], to: NavigationSnapshot[], s
   // Carry intermediate entries to the opposite stack without rendering each intermediate cell.
   for (let passed = 1; passed < steps; passed++) pushHistory(to, from.pop()!);
   const target = from.pop()!;
+  restoreSnapshot(target);
+  closeCellSearch();
+  render(true, target, true);
+}
+function restoreSnapshot(target: NavigationSnapshot) {
   nav.current = target.current;
   nav.origin = target.origin;
   nav.mode = target.mode;
   nav.emphasis = target.emphasis;
   nav.traceView = target.traceView;
   nav.impactPage = target.impactPage;
-  closeCellSearch();
-  render(true, target, true);
 }
 function renderHistoryControls() {
   $('back').disabled = !nav.back.length;
@@ -99,11 +102,13 @@ function historyGroup(label: string, from: NavigationSnapshot[], to: NavigationS
 }
 
 $('history-toggle').addEventListener('click', () => {
+  if (!$('history-panel').hidden) closeNavigationHistory(true);
+  else openNavigationHistory();
+});
+
+/** Lists where back and forward lead, nearest first, and focuses the first entry. */
+function openNavigationHistory() {
   const panel = $('history-panel');
-  if (!panel.hidden) {
-    closeNavigationHistory(true);
-    return;
-  }
   if (!nav.back.length && !nav.forward.length) return;
   const groups = [
     ...(nav.back.length ? [historyGroup('戻る先', nav.back, nav.forward)] : []),
@@ -113,7 +118,7 @@ $('history-toggle').addEventListener('click', () => {
   panel.hidden = false;
   $('history-toggle').setAttribute('aria-expanded', 'true');
   groups[0]?.first?.focus({ preventScroll: true });
-});
+}
 
 function dismissHistoryOutside(target: EventTarget | null) {
   if (!$('history-panel').hidden && target instanceof HTMLElement && !$('history-controls').contains(target)) {
@@ -142,37 +147,41 @@ function switchSheet(step: number) {
   openSheet(target, true);
   return true;
 }
+/** Ctrl+G (Excel's Go To) and Ctrl+F (Find) both lead to the address and search box. */
+function focusSearchField(goTo: boolean) {
+  if (formulaListIsOpen() && goTo) {
+    hideFormulaList();
+    render();
+  }
+  const field = (formulaListIsOpen() ? $('formula-list-search') : $('address')) as HTMLInputElement;
+  field.focus();
+  field.select();
+}
+/** Page-wide shortcuts; returns whether the key was handled. */
+function handleViewerShortcut(e: KeyboardEvent): boolean {
+  if (e.key === 'Escape' && !$('history-panel').hidden) {
+    closeNavigationHistory(true);
+    return true;
+  }
+  if (!nav.current || e.altKey || e.metaKey) return false;
+  if (e.key === 'F3' && !e.ctrlKey && searchNavigation.active) {
+    searchNavigation.move(e.shiftKey ? -1 : 1);
+    return true;
+  }
+  if (!e.ctrlKey || e.shiftKey) return false;
+  const key = e.key.toLowerCase();
+  if (key === 'g' || key === 'f') {
+    focusSearchField(key === 'g');
+    return true;
+  }
+  if (e.key !== 'PageUp' && e.key !== 'PageDown') return false;
+  switchSheet(e.key === 'PageUp' ? -1 : 1);
+  return true;
+}
 document.addEventListener(
   'keydown',
   e => {
-    if (e.isComposing) return;
-    if (e.key === 'Escape' && !$('history-panel').hidden) {
-      closeNavigationHistory(true);
-      e.preventDefault();
-      return;
-    }
-    if (!nav.current || e.altKey || e.metaKey) return;
-    if (e.key === 'F3' && !e.ctrlKey && searchNavigation.active) {
-      e.preventDefault();
-      searchNavigation.move(e.shiftKey ? -1 : 1);
-      return;
-    }
-    if (!e.ctrlKey || e.shiftKey) return;
-    // Ctrl+G (Excel's Go To) and Ctrl+F (Find) both lead to the address and search box.
-    if (e.key === 'g' || e.key === 'G' || e.key === 'f' || e.key === 'F') {
-      e.preventDefault();
-      if (formulaListIsOpen() && e.key.toLowerCase() === 'g') {
-        hideFormulaList();
-        render();
-      }
-      const field = (formulaListIsOpen() ? $('formula-list-search') : $('address')) as HTMLInputElement;
-      field.focus();
-      field.select();
-      return;
-    }
-    if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
-    e.preventDefault();
-    switchSheet(e.key === 'PageUp' ? -1 : 1);
+    if (!e.isComposing && handleViewerShortcut(e)) e.preventDefault();
   },
   true,
 );

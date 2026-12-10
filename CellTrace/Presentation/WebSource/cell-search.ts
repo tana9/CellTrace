@@ -25,12 +25,9 @@ function searchWorkbookCells(
 ): SearchResult {
   const needle = foldSearchText(query).trim();
   if (!needle) return { matches: [], count: 0, formulaCount: 0 };
-  const order = [...orderedSheets];
-  const first = order.findIndex(sheet => sheet.name === preferredSheet);
-  if (first > 0) order.unshift(...order.splice(first, 1));
   const matches: SearchMatch[] = [];
   let formulaCount = 0;
-  for (const sheet of order)
+  for (const sheet of preferredSheetFirst(orderedSheets, preferredSheet))
     for (const cell of sheet.cells) {
       const inValue = valueMatches(cell, needle, showValue);
       // Formulas match their text, so "VLOOKUP" or a sheet or defined name finds the cells that use it.
@@ -47,6 +44,14 @@ function searchWorkbookCells(
   return { matches, count: matches.length, formulaCount };
 }
 
+/** The sheets in workbook order, but starting with the current one. */
+function preferredSheetFirst(sheets: Iterable<SheetDto>, preferred: string): SheetDto[] {
+  const order = [...sheets];
+  const first = order.findIndex(sheet => sheet.name === preferred);
+  if (first > 0) order.unshift(...order.splice(first, 1));
+  return order;
+}
+
 function valueMatches(cell: CellDto, needle: string, showValue: (cell: CellDto) => string) {
   if (cell.value == null || cell.valueState === 'missingCache') return false;
   const shown = showValue(cell);
@@ -61,15 +66,17 @@ function startCellSearch(query: string, result: SearchResult) {
   searchNavigation.render();
 }
 
-function renderCellSearch(query: string, result: SearchResult) {
-  const { count, formulaCount } = result;
-  const matches = result.matches.slice(0, cellSearchListLimit);
-  const kept = count > matches.length ? '先頭' + matches.length.toLocaleString('ja-JP') + '件まで表示' : '';
+function cellSearchSummary(query: string, { count, formulaCount }: SearchResult, listed: number): string {
+  if (!count) return '「' + query + '」に一致するセルはありません。';
+  const kept = count > listed ? '先頭' + listed.toLocaleString('ja-JP') + '件まで表示' : '';
   const inFormula = formulaCount ? 'うち数式 ' + formulaCount.toLocaleString('ja-JP') + '件' : '';
   const details = [inFormula, kept].filter(Boolean).join('、');
-  $('search-summary').textContent = count
-    ? '「' + query + '」 ' + count.toLocaleString('ja-JP') + '件' + (details ? '（' + details + '）' : '')
-    : '「' + query + '」に一致するセルはありません。';
+  return '「' + query + '」 ' + count.toLocaleString('ja-JP') + '件' + (details ? '（' + details + '）' : '');
+}
+
+function renderCellSearch(query: string, result: SearchResult) {
+  const matches = result.matches.slice(0, cellSearchListLimit);
+  $('search-summary').textContent = cellSearchSummary(query, result, matches.length);
 
   const rows: HTMLLIElement[] = [];
   const moreRow = el('li');

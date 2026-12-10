@@ -33,6 +33,12 @@ internal sealed class FormulaReferenceAnalyzer
         }
 
         var source = new Source(formula, offset, sheet, formulaAddress);
+        return ToAnalysis(source, root, Walk(source, root));
+    }
+
+    /// <summary>Visits every node in formula order and collects what each one refers to.</summary>
+    private Findings Walk(Source source, FormulaNode root)
+    {
         var found = new Findings();
         var stack = new Stack<(FormulaNode Node, bool CanSubstitute, bool AcceptsText)>();
         // "=A1" on its own shows A1's value whatever its type.
@@ -51,7 +57,12 @@ internal sealed class FormulaReferenceAnalyzer
                     stack.Push((children[i], canSubstitute, childrenAcceptText));
             }
         }
+        return found;
+    }
 
+    /// <summary>The analysis the viewer receives: distinct references, warnings and operands.</summary>
+    private static FormulaAnalysis ToAnalysis(Source source, FormulaNode root, Findings found)
+    {
         var references = found.References;
         var warnings = found.Warnings;
         var isStaticSum = IsStaticSum(source, root, references, warnings);
@@ -77,19 +88,12 @@ internal sealed class FormulaReferenceAnalyzer
                 _names.Add(node.Text!, node.Sheet ?? source.Sheet, found.References, found.Warnings);
                 break;
             case FormulaNodeKind.StructuredColumn:
-                node = StructuredTableReferenceResolver.NormalizeThisRowShorthand(source.Formula, source.Offset, node);
-                if (_tableResolver.Resolve(node, source.Sheet, source.Address, out var tableSheet, out var tableArea) is not { } issue)
-                    _areas.Add(tableSheet, tableArea, TableLabel(source, node), found.References, found.Warnings);
-                else
-                    found.Warnings.Add(issue);
-
+                node = ResolveTable(source, node, found);
                 // Only same-row single-cell references can be shown as scalar values.
                 canSubstitute &= node.StructuredArea == StructuredReferenceArea.ThisRow;
                 break;
             case FormulaNodeKind.Function:
-                if (FormulaOperands.Indirect(source.Formula, source.Offset, node, source.Sheet, acceptsText, _areas) is { } indirect)
-                    found.Operands.Add(indirect with { LinkOnly = !canSubstitute });
-                found.Conditional |= CheckFunction(node.Text!, found.Warnings);
+                ResolveFunction(source, node, canSubstitute, acceptsText, found);
                 canSubstitute &= ExcelFunctions.UsesOnlyValues(ExcelFunctions.ShortName(node.Text!));
                 break;
             case FormulaNodeKind.Unsupported:
@@ -98,6 +102,25 @@ internal sealed class FormulaReferenceAnalyzer
                 break;
         }
         return node;
+    }
+
+    /// <summary>Adds the cells a table reference covers, or why they cannot be found; returns the node as read.</summary>
+    private FormulaNode ResolveTable(Source source, FormulaNode node, Findings found)
+    {
+        node = ThisRowShorthand.Normalize(source.Formula, source.Offset, node);
+        if (_tableResolver.Resolve(node, source.Sheet, source.Address, out var tableSheet, out var tableArea) is { } issue)
+            found.Warnings.Add(issue);
+        else
+            _areas.Add(tableSheet, tableArea, TableLabel(source, node), found.References, found.Warnings);
+        return node;
+    }
+
+    /// <summary>Adds the saved targets of an INDIRECT call and the warnings a function's kind calls for.</summary>
+    private void ResolveFunction(Source source, FormulaNode node, bool canSubstitute, bool acceptsText, Findings found)
+    {
+        if (FormulaOperands.Indirect(source.Formula, source.Offset, node, source.Sheet, acceptsText, _areas) is { } indirect)
+            found.Operands.Add(indirect with { LinkOnly = !canSubstitute });
+        found.Conditional |= CheckFunction(node.Text!, found.Warnings);
     }
 
     /// <summary>The table reference as written, such as SalesDetails[小計], to label the range it resolved to.</summary>
@@ -149,7 +172,7 @@ internal sealed class FormulaReferenceAnalyzer
         && root.Children is { Count: > 0 } arguments
         && arguments.All(arg => arg.Kind is FormulaNodeKind.Reference or FormulaNodeKind.Name
             || (arg.Kind == FormulaNodeKind.StructuredColumn
-                && StructuredTableReferenceResolver.NormalizeThisRowShorthand(source.Formula, source.Offset, arg).StructuredArea
+                && ThisRowShorthand.Normalize(source.Formula, source.Offset, arg).StructuredArea
                     is StructuredReferenceArea.None or StructuredReferenceArea.Data))
         && warnings.Count == 0
         && references.Count == arguments.Count

@@ -67,13 +67,7 @@ internal sealed class SingleInstance : IDisposable
         {
             try
             {
-                await using var pipe = new NamedPipeServerStream(_pipeName, PipeDirection.In, 1,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await pipe.WaitForConnectionAsync(cancellationToken);
-                using var reader = new StreamReader(pipe, Encoding.UTF8);
-                var buffer = new char[MaximumMessageLength];
-                var length = await reader.ReadBlockAsync(buffer, cancellationToken);
-                received(new string(buffer, 0, length).Trim());
+                received(await ReceiveOneAsync(cancellationToken));
             }
             catch (OperationCanceledException)
             {
@@ -84,6 +78,18 @@ internal sealed class SingleInstance : IDisposable
                 // A launch that disconnected early; wait for the next one.
             }
         }
+    }
+
+    /// <summary>Waits for the next launch to connect and reads the path it sends.</summary>
+    private async Task<string> ReceiveOneAsync(CancellationToken cancellationToken)
+    {
+        await using var pipe = new NamedPipeServerStream(_pipeName, PipeDirection.In, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await pipe.WaitForConnectionAsync(cancellationToken);
+        using var reader = new StreamReader(pipe, Encoding.UTF8);
+        var buffer = new char[MaximumMessageLength];
+        var length = await reader.ReadBlockAsync(buffer, cancellationToken);
+        return new string(buffer, 0, length).Trim();
     }
 
     public void Dispose()

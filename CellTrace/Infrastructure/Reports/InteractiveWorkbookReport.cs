@@ -30,7 +30,24 @@ internal static partial class InteractiveWorkbookReport
         var hashes = new List<string>();
         var styleHashes = new List<string>();
         var shell = ReadAsset("Viewer.html").Replace("<html lang=\"ja\">", "<html lang=\"ja\" class=\"celltrace-report\">", StringComparison.Ordinal);
-        var body = AssetTags().Replace(shell, match =>
+        var body = InlineAssets(shell, hashes, styleHashes);
+        var bootstrap = InlineAsset("report-bootstrap.js", "script", hashes);
+        var csp = ContentSecurityPolicy(hashes, styleHashes);
+        body = ShowNoScriptNotice(PolicyTag().Replace(body, _ => csp));
+        var closing = body.LastIndexOf("</html>", StringComparison.Ordinal);
+        if (closing < 0 || !body.Contains(csp, StringComparison.Ordinal))
+            throw new IOException("操作できるHTMLのテンプレートが見つかりません。");
+
+        return (Encoding.UTF8.GetBytes(body[..closing] + $"<script type=\"application/json\" id=\"{DataId}\">"),
+            Encoding.UTF8.GetBytes("</script>" + bootstrap + body[closing..]));
+    }
+
+    /// <summary>
+    /// Puts each stylesheet and script into the page itself. The app-only scripts for dropping and receiving
+    /// a workbook are left out: a report carries its workbook.
+    /// </summary>
+    private static string InlineAssets(string shell, List<string> hashes, List<string> styleHashes) =>
+        AssetTags().Replace(shell, match =>
         {
             if (match.Groups["css"].Success)
                 return InlineAsset(match.Groups["css"].Value, "style", styleHashes);
@@ -39,19 +56,15 @@ internal static partial class InteractiveWorkbookReport
             return script is "workbook-drop.js" or "workbook-transfer.js" ? "" : InlineAsset(script, "script", hashes);
         });
 
-        var bootstrap = InlineAsset("report-bootstrap.js", "script", hashes);
-        var csp = $"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src {string.Join(' ', styleHashes)}; script-src {string.Join(' ', hashes)}; img-src data:; base-uri 'none'; form-action 'none'\">";
-        body = PolicyTag().Replace(body, _ => csp);
-        body = body.Replace("<section id=\"welcome\" class=\"panel welcome\">",
+    /// <summary>A policy that runs only the inlined scripts and styles and loads nothing from outside.</summary>
+    private static string ContentSecurityPolicy(List<string> hashes, List<string> styleHashes) =>
+        $"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src {string.Join(' ', styleHashes)}; script-src {string.Join(' ', hashes)}; img-src data:; base-uri 'none'; form-action 'none'\">";
+
+    /// <summary>Hides the app's welcome screen and explains instead that the report needs JavaScript.</summary>
+    private static string ShowNoScriptNotice(string body) =>
+        body.Replace("<section id=\"welcome\" class=\"panel welcome\">",
             "<noscript><p>操作できるHTMLを表示するにはJavaScriptを有効にしてください。</p></noscript>" +
             "<section id=\"welcome\" class=\"panel welcome\" hidden>", StringComparison.Ordinal);
-        var closing = body.LastIndexOf("</html>", StringComparison.Ordinal);
-        if (closing < 0 || !body.Contains(csp, StringComparison.Ordinal))
-            throw new IOException("操作できるHTMLのテンプレートが見つかりません。");
-
-        return (Encoding.UTF8.GetBytes(body[..closing] + $"<script type=\"application/json\" id=\"{DataId}\">"),
-            Encoding.UTF8.GetBytes("</script>" + bootstrap + body[closing..]));
-    }
 
     private static string InlineAsset(string name, string tag, List<string> hashes)
     {

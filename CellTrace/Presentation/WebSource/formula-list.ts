@@ -1,31 +1,12 @@
 'use strict';
-// Formula inventory: workbook/sheet/column counts with a bounded review table.
+// Formula list: the workbook/sheet/column filters and a bounded review table. The rows come from formula-inventory.
 
-interface FormulaListRow extends CellKey {
-  item: CellDto;
-  column: number;
-  row: number;
-  searchText: string;
-}
-interface FormulaColumnCount {
-  count: number;
-  first: number;
-  last: number;
-}
-interface FormulaSheetRows {
-  name: string;
-  hidden: boolean;
-  rows: FormulaListRow[];
-  columns: Map<number, FormulaColumnCount>;
-}
 const formulaListPageSize = 100;
 const formulaListFormatter = new Intl.NumberFormat('ja-JP');
 let sheetDetail: Pick<typeof nav, 'mode' | 'traceView' | 'impactPage' | 'impactCache'> | null = null;
 const formulaList = {
   open: false,
-  sheets: null as Map<string, FormulaSheetRows> | null,
-  allColumns: new Map<number, FormulaColumnCount>(),
-  total: 0,
+  inventory: null as FormulaInventory | null,
   rows: [] as FormulaListRow[],
   selected: -1,
   page: 0,
@@ -56,65 +37,24 @@ function hideFormulaList(): void {
   if (!formulaList.open) return;
   formulaList.scroll = readScroll($('formula-list-scroll'));
   setFormulaListVisible(false);
-  if (sheetDetail) Object.assign(nav, sheetDetail);
-  sheetDetail = null;
+  restoreSheetDetail();
 }
 function resetFormulaList(): void {
   setFormulaListVisible(false);
   sheetDetail = null;
-  formulaList.sheets = null;
-  formulaList.allColumns.clear();
-  formulaList.total = 0;
+  formulaList.inventory = null;
   formulaList.rows = [];
   formulaList.selected = -1;
   formulaList.page = 0;
   formulaList.scroll = { top: 0, left: 0 };
   formulaList.buttons = [];
+  formulaList.revealOnReturn = false;
   formulaOnlyWarnings.checked = false;
   formulaQuery.value = '';
   formulaSheetSelect.replaceChildren();
   formulaColumnSelect.replaceChildren();
   $('formula-list-rows').replaceChildren();
-  formulaList.revealOnReturn = false;
   searchNavigation.render();
-}
-function countFormulaColumn(columns: Map<number, FormulaColumnCount>, row: FormulaListRow) {
-  const item = columns.get(row.column);
-  if (item) {
-    item.count++;
-    item.first = Math.min(item.first, row.row);
-    item.last = Math.max(item.last, row.row);
-  } else columns.set(row.column, { count: 1, first: row.row, last: row.row });
-}
-function buildFormulaInventory(): Map<string, FormulaSheetRows> {
-  const inventory = new Map<string, FormulaSheetRows>();
-  for (const sheet of book.sheets.values()) {
-    const rows: FormulaListRow[] = [];
-    const columns = new Map<number, FormulaColumnCount>();
-    for (const item of sheet.cells) {
-      if (!item.formula) continue;
-      const position = pt(item.address);
-      if (!position) continue;
-      const row = {
-        sheet: sheet.name,
-        addr: position.addr,
-        item,
-        column: position.c,
-        row: position.r,
-        searchText: foldFormulaQuery(item.formula),
-      };
-      rows.push(row);
-      countFormulaColumn(columns, row);
-      countFormulaColumn(formulaList.allColumns, row);
-    }
-    rows.sort((a, b) => a.row - b.row || a.column - b.column);
-    formulaList.total += rows.length;
-    inventory.set(sheet.name, { name: sheet.name, hidden: sheet.isHidden === true, rows, columns });
-  }
-  return inventory;
-}
-function foldFormulaQuery(text: string): string {
-  return text.normalize('NFKC').toLowerCase();
 }
 function formulaCountText(count: number): string {
   return formulaListFormatter.format(count);
@@ -124,9 +64,21 @@ function formulaListOption(value: string, label: string): HTMLOptionElement {
   option.value = value;
   return option;
 }
+function refreshFormulaSheets(inventory: FormulaInventory) {
+  formulaSheetSelect.replaceChildren(
+    formulaListOption('', '全シート（' + formulaCountText(inventory.total) + '件）'),
+    ...[...inventory.sheets.values()].map(sheet =>
+      formulaListOption(
+        sheet.name,
+        sheet.name + (sheet.hidden ? '［非表示］' : '') + '（' + formulaCountText(sheet.rows.length) + '件）',
+      ),
+    ),
+  );
+  formulaSheetSelect.value = '';
+}
 function refreshFormulaColumns() {
-  const sheet = formulaList.sheets?.get(formulaSheetSelect.value);
-  const columns = sheet?.columns ?? formulaList.allColumns;
+  const sheet = formulaList.inventory?.sheets.get(formulaSheetSelect.value);
+  const columns = sheet?.columns ?? formulaList.inventory?.allColumns ?? new Map<number, FormulaColumnCount>();
   formulaColumnSelect.replaceChildren(
     formulaListOption('', '全列'),
     ...[...columns]
@@ -139,26 +91,25 @@ function refreshFormulaColumns() {
   );
   formulaColumnSelect.value = '';
 }
-function showFormulaList(): void {
-  if (!nav.current || formulaList.open) return;
-  clearCellSearch();
+/** Keeps the sheet view's reference panel to restore when the list closes; the list starts on sources. */
+function saveSheetDetail() {
   saveTraceScroll();
   sheetDetail = { mode: nav.mode, traceView: nav.traceView, impactPage: nav.impactPage, impactCache: nav.impactCache };
   nav.mode = 'src';
   resetFormulaDetailNavigation();
+}
+function restoreSheetDetail() {
+  if (sheetDetail) Object.assign(nav, sheetDetail);
+  sheetDetail = null;
+}
+function showFormulaList(): void {
+  if (!nav.current || formulaList.open) return;
+  clearCellSearch();
+  saveSheetDetail();
   setFormulaListVisible(true);
-  if (!formulaList.sheets) {
-    const inventory = (formulaList.sheets = buildFormulaInventory());
-    formulaSheetSelect.replaceChildren(
-      formulaListOption('', '全シート（' + formulaCountText(formulaList.total) + '件）'),
-      ...[...inventory.values()].map(sheet =>
-        formulaListOption(
-          sheet.name,
-          sheet.name + (sheet.hidden ? '［非表示］' : '') + '（' + formulaCountText(sheet.rows.length) + '件）',
-        ),
-      ),
-    );
-    formulaSheetSelect.value = '';
+  if (!formulaList.inventory) {
+    // Built on first open: a workbook that never shows the list never pays for it.
+    refreshFormulaSheets((formulaList.inventory = buildFormulaInventory(book.sheets.values())));
     refreshFormulaColumns();
     filterFormulaList(here());
   } else {
@@ -179,11 +130,12 @@ function formulaListIssues(row: FormulaListRow): string[] {
   if (review.enabled && book.sheets.get(norm(row.sheet))?.reviewByAddress.has(row.addr)) flags.push('数式のずれ');
   return flags;
 }
-function filterFormulaList(keep?: CellKey) {
+/** The rows that pass the sheet, column, text and warnings filters. */
+function matchingFormulaRows(): FormulaListRow[] {
   const query = foldFormulaQuery(formulaQuery.value.trim());
-  const sheet = formulaList.sheets?.get(formulaSheetSelect.value);
+  const sheet = formulaList.inventory?.sheets.get(formulaSheetSelect.value);
   const column = Number(formulaColumnSelect.value);
-  const groups = sheet ? [sheet] : (formulaList.sheets?.values() ?? []);
+  const groups = sheet ? [sheet] : (formulaList.inventory?.sheets.values() ?? []);
   const rows: FormulaListRow[] = [];
   for (const group of groups)
     for (const row of group.rows) {
@@ -192,7 +144,10 @@ function filterFormulaList(keep?: CellKey) {
       if (formulaOnlyWarnings.checked && !formulaListIssues(row).length) continue;
       rows.push(row);
     }
-  formulaList.rows = rows;
+  return rows;
+}
+function filterFormulaList(keep?: CellKey) {
+  const rows = (formulaList.rows = matchingFormulaRows());
   const match = keep ? rows.findIndex(row => row.sheet === keep.sheet && row.addr === keep.addr) : -1;
   formulaList.selected = match < 0 ? (rows.length ? 0 : -1) : match;
   formulaList.page = Math.max(0, Math.floor(formulaList.selected / formulaListPageSize));
@@ -216,7 +171,7 @@ function updateFormulaListReviewStatus() {
         : '';
 }
 function refreshFormulaListReview() {
-  if (!formulaList.sheets) return;
+  if (!formulaList.inventory) return;
   if (!formulaList.open) {
     if (formulaOnlyWarnings.checked) filterFormulaList(formulaList.rows[formulaList.selected]);
     return;
@@ -235,17 +190,20 @@ function renderFormulaListPage() {
   const fragment = formulaList.rows.slice(start, end).map((row, i) => formulaListTableRow(row, start + i));
   $('formula-list-rows').replaceChildren(...fragment);
   markFormulaListRow();
+  renderFormulaListPager(start, end);
+  setScroll($('formula-list-scroll'), formulaList.scroll);
+}
+function renderFormulaListPager(start: number, end: number) {
   const total = formulaList.rows.length;
   $('formula-list-count').textContent = total
     ? formulaCountText(start + 1) + '〜' + formulaCountText(end) + '件 / ' + formulaCountText(total) + '件'
     : '0件';
   $('formula-list-empty').hidden = total > 0;
-  $('formula-list-empty').textContent = formulaList.total
+  $('formula-list-empty').textContent = formulaList.inventory?.total
     ? '条件に一致する数式はありません。'
     : 'このブックに数式はありません。';
   ($('formula-list-prev') as HTMLButtonElement).disabled = start === 0;
   ($('formula-list-next') as HTMLButtonElement).disabled = end >= total;
-  setScroll($('formula-list-scroll'), formulaList.scroll);
 }
 function formulaListTableRow(row: FormulaListRow, index: number): HTMLTableRowElement {
   const tr = el('tr');
@@ -255,33 +213,40 @@ function formulaListTableRow(row: FormulaListRow, index: number): HTMLTableRowEl
   tr.addEventListener('click', e => {
     if (e.target !== select) chooseFormulaListRow(index, true);
   });
-  select.addEventListener('keydown', e => {
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      e.preventDefault();
-      chooseFormulaListRow(index + (e.key === 'ArrowDown' ? 1 : -1), true);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      go(state(row.sheet, row.addr), { focusGrid: true });
-    }
-  });
+  select.addEventListener('keydown', e => handleFormulaListKey(e, row, index));
   const address = el('td');
   address.append(select);
-  const sheet = el('td', row.sheet);
-  sheet.title = row.sheet;
-  const formula = el('td', row.item.formula!);
-  formula.title = formula.textContent!;
-  formula.className = 'formula-list-equation';
-  const value = el('td', display(row.item));
-  value.title = value.textContent!;
-  value.className = 'formula-list-value';
+  tr.append(textCell(row.sheet), address, ...formulaListDetailCells(row));
+  return tr;
+}
+/** Up and Down move through the list; Enter opens the cell on its sheet. */
+function handleFormulaListKey(e: KeyboardEvent, row: FormulaListRow, index: number) {
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    chooseFormulaListRow(index + (e.key === 'ArrowDown' ? 1 : -1), true);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    go(state(row.sheet, row.addr), { focusGrid: true });
+  }
+}
+/** The formula, its saved value and what needs checking. */
+function formulaListDetailCells(row: FormulaListRow): HTMLTableCellElement[] {
+  const formula = textCell(row.item.formula!, 'formula-list-equation');
+  const value = textCell(display(row.item), 'formula-list-value');
   const issues = formulaListIssues(row);
   const status = el('td', issues.join('・'));
   if (issues.length) {
     status.className = 'formula-list-warning';
     status.title = status.textContent!;
   }
-  tr.append(sheet, address, formula, value, status);
-  return tr;
+  return [formula, value, status];
+}
+/** A cell whose full text shows as a tooltip when it is cut off. */
+function textCell(text: string, className?: string): HTMLTableCellElement {
+  const td = el('td', text);
+  td.title = text;
+  if (className) td.className = className;
+  return td;
 }
 function markFormulaListRow() {
   const active = formulaList.selected - formulaList.page * formulaListPageSize;
@@ -323,7 +288,7 @@ function revealFormulaListRow() {
 }
 function hasFormulaMatchSearch(): boolean {
   return (
-    !!formulaList.sheets &&
+    !!formulaList.inventory &&
     (!!formulaQuery.value.trim() ||
       !!formulaSheetSelect.value ||
       !!formulaColumnSelect.value ||

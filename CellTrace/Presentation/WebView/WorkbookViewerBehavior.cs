@@ -52,27 +52,38 @@ internal sealed class WorkbookViewerBehavior : Behavior<WebView2>
 
         _window = Window.GetWindow(AssociatedObject);
         _window?.Closed += Release;
-        var started = new WorkbookWebView(AssociatedObject, new FormulaReviewCache(review));
+        var started = CreateViewer(host, review);
         _viewer = started;
-        started.Messages.WorkbookDropped += path => _ = host.OpenAsync(path);
-        started.Messages.InvalidDrop += host.Drop.ReportInvalid;
+        if (await TryInitializeAsync(started, host) && !_closed)
+            await host.AttachViewAsync(started);
+    }
+
+    /// <summary>The viewer for this control, with the page's drops forwarded to the view model.</summary>
+    private WorkbookWebView CreateViewer(MainWindowViewModel host, ReviewWorkbook review)
+    {
+        var viewer = new WorkbookWebView(AssociatedObject, new FormulaReviewCache(review));
+        viewer.Messages.WorkbookDropped += path => _ = host.OpenAsync(path);
+        viewer.Messages.InvalidDrop += host.Drop.ReportInvalid;
+        return viewer;
+    }
+
+    /// <summary>Starts the viewer page; when it cannot start, tells the view model why and returns false.</summary>
+    private static async Task<bool> TryInitializeAsync(WorkbookWebView viewer, MainWindowViewModel host)
+    {
         try
         {
-            await started.InitializeAsync();
+            await viewer.InitializeAsync();
+            return true;
         }
         catch (WebView2RuntimeNotFoundException)
         {
             host.ReportViewUnavailable("Microsoft Edge WebView2 Runtime が必要です。");
-            return;
         }
         catch (Exception ex)
         {
             host.ReportViewFailed(ex);
-            return;
         }
-
-        if (!_closed)
-            await host.AttachViewAsync(started);
+        return false;
     }
 
     private void Release(object? sender, EventArgs e)

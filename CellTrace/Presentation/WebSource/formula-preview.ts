@@ -27,34 +27,38 @@ function formulaValueParts(
     const end = operand.start + operand.length;
     if (operand.start < cursor || operand.length <= 0 || end > formula.length) continue;
     const original = formula.slice(operand.start, end);
-    if (operand.indirect) {
-      const replacement = indirectParts(original, operand, lookup, context);
-      // Leave unresolved calls intact and still link any ordinary arguments inside.
-      if (!replacement) continue;
-      parts.push({ text: formula.slice(cursor, operand.start) }, ...replacement);
-      cursor = end;
-      continue;
-    }
-    const source = operand.sheet && operand.address ? lookup(operand.sheet, operand.address) : null;
-    const raw =
-      operand.literal != null ? numberLiteral(operand.literal) : previewLiteral(source, operand.acceptsText === true);
-    // Every cell operand links to its cell, also when its value is not shown (blank, unsaved, text in SUM),
-    // so the cause of an error or a missing result can be followed from here.
-    const link = operand.sheet && operand.address ? { sheet: operand.sheet, address: operand.address } : {};
-    parts.push({ text: formula.slice(cursor, operand.start) });
-    if (operand.linkOnly) parts.push({ text: original, ...link, range: operand.range ?? null });
-    else if (source?.valueState === 'missingCache') parts.push({ text: '〔未取得〕', ...link });
-    else if (raw === null) parts.push({ text: original, ...link });
-    else {
-      const signed = /^[+-]/.test(raw);
-      if (signed) parts.push({ text: '(' });
-      parts.push({ text: raw, ...link });
-      if (signed) parts.push({ text: ')' });
-    }
+    const replacement = operand.indirect
+      ? indirectParts(original, operand, lookup, context)
+      : operandParts(original, operand, lookup);
+    // Leave unresolved INDIRECT calls intact and still link any ordinary arguments inside.
+    if (!replacement) continue;
+    parts.push({ text: formula.slice(cursor, operand.start) }, ...replacement);
     cursor = end;
   }
   parts.push({ text: formula.slice(cursor) });
   return parts.filter(part => part.text);
+}
+
+/** A cell, name or constant operand: its saved value where it can be shown, otherwise the text as written. */
+function operandParts(
+  original: string,
+  operand: FormulaOperandDto,
+  lookup: (sheet: string, address: string) => CellDto | undefined,
+): FormulaValuePart[] {
+  const source = operand.sheet && operand.address ? lookup(operand.sheet, operand.address) : null;
+  // Every cell operand links to its cell, also when its value is not shown (blank, unsaved, text in SUM),
+  // so the cause of an error or a missing result can be followed from here.
+  const link = operand.sheet && operand.address ? { sheet: operand.sheet, address: operand.address } : {};
+  if (operand.linkOnly) return [{ text: original, ...link, range: operand.range ?? null }];
+  if (source?.valueState === 'missingCache') return [{ text: '〔未取得〕', ...link }];
+  const raw =
+    operand.literal != null ? numberLiteral(operand.literal) : previewLiteral(source, operand.acceptsText === true);
+  return raw === null ? [{ text: original, ...link }] : valueParts(raw, link);
+}
+
+/** A value in place of its reference; a signed number goes in parentheses so "-5" reads right after an operator. */
+function valueParts(raw: string, link: Pick<FormulaValuePart, 'sheet' | 'address'>): FormulaValuePart[] {
+  return /^[+-]/.test(raw) ? [{ text: '(' }, { text: raw, ...link }, { text: ')' }] : [{ text: raw, ...link }];
 }
 
 /**
@@ -78,8 +82,7 @@ function indirectParts(
   const source = lookup(target.sheet, target.address);
   if (source?.valueState === 'missingCache') return [{ text: '〔未取得〕', ...link }];
   const raw = previewLiteral(source, operand.acceptsText === true);
-  if (raw === null) return [{ text: written, ...link }];
-  return /^[+-]/.test(raw) ? [{ text: '(' }, { text: raw, ...link }, { text: ')' }] : [{ text: raw, ...link }];
+  return raw === null ? [{ text: written, ...link }] : valueParts(raw, link);
 }
 
 function indirectTarget(
@@ -87,6 +90,16 @@ function indirectTarget(
   lookup: (sheet: string, address: string) => CellDto | undefined,
   context: FormulaPreviewContext,
 ): { sheet: string; address: string; range: string } | null {
+  const text = indirectText(pieces, lookup, context);
+  return text === null ? null : parseIndirectAddress(text, context);
+}
+
+/** The address text INDIRECT received: its text pieces joined with the saved values of its cells. */
+function indirectText(
+  pieces: NonNullable<FormulaOperandDto['indirect']>,
+  lookup: (sheet: string, address: string) => CellDto | undefined,
+  context: FormulaPreviewContext,
+): string | null {
   let text = '';
   for (const piece of pieces) {
     if (piece.text != null) {
@@ -101,6 +114,14 @@ function indirectTarget(
     if (!source || source.valueState === 'blank' || source.value == null) continue;
     text += source.valueType === 'Boolean' ? source.value.toUpperCase() : source.value;
   }
+  return text;
+}
+
+/** An A1 address or range, optionally after a sheet name, on a sheet of this workbook. */
+function parseIndirectAddress(
+  text: string,
+  context: FormulaPreviewContext,
+): { sheet: string; address: string; range: string } | null {
   const match = /^(?:(?:'((?:[^']|'')+)'|([^!'"]+))!)?(\$?[A-Z]{1,3}\$?\d+)(?::(\$?[A-Z]{1,3}\$?\d+))?$/i.exec(
     text.trim(),
   );

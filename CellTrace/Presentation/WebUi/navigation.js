@@ -62,14 +62,17 @@ function navigateHistory(from, to, steps = 1) {
     for (let passed = 1; passed < steps; passed++)
         pushHistory(to, from.pop());
     const target = from.pop();
+    restoreSnapshot(target);
+    closeCellSearch();
+    render(true, target, true);
+}
+function restoreSnapshot(target) {
     nav.current = target.current;
     nav.origin = target.origin;
     nav.mode = target.mode;
     nav.emphasis = target.emphasis;
     nav.traceView = target.traceView;
     nav.impactPage = target.impactPage;
-    closeCellSearch();
-    render(true, target, true);
 }
 function renderHistoryControls() {
     $('back').disabled = !nav.back.length;
@@ -105,11 +108,14 @@ function historyGroup(label, from, to) {
     return { group, first: entries[0] };
 }
 $('history-toggle').addEventListener('click', () => {
-    const panel = $('history-panel');
-    if (!panel.hidden) {
+    if (!$('history-panel').hidden)
         closeNavigationHistory(true);
-        return;
-    }
+    else
+        openNavigationHistory();
+});
+/** Lists where back and forward lead, nearest first, and focuses the first entry. */
+function openNavigationHistory() {
+    const panel = $('history-panel');
     if (!nav.back.length && !nav.forward.length)
         return;
     const groups = [
@@ -120,7 +126,7 @@ $('history-toggle').addEventListener('click', () => {
     panel.hidden = false;
     $('history-toggle').setAttribute('aria-expanded', 'true');
     groups[0]?.first?.focus({ preventScroll: true });
-});
+}
 function dismissHistoryOutside(target) {
     if (!$('history-panel').hidden && target instanceof HTMLElement && !$('history-controls').contains(target)) {
         closeNavigationHistory();
@@ -149,37 +155,41 @@ function switchSheet(step) {
     openSheet(target, true);
     return true;
 }
-document.addEventListener('keydown', e => {
-    if (e.isComposing)
-        return;
+/** Ctrl+G (Excel's Go To) and Ctrl+F (Find) both lead to the address and search box. */
+function focusSearchField(goTo) {
+    if (formulaListIsOpen() && goTo) {
+        hideFormulaList();
+        render();
+    }
+    const field = (formulaListIsOpen() ? $('formula-list-search') : $('address'));
+    field.focus();
+    field.select();
+}
+/** Page-wide shortcuts; returns whether the key was handled. */
+function handleViewerShortcut(e) {
     if (e.key === 'Escape' && !$('history-panel').hidden) {
         closeNavigationHistory(true);
-        e.preventDefault();
-        return;
+        return true;
     }
     if (!nav.current || e.altKey || e.metaKey)
-        return;
+        return false;
     if (e.key === 'F3' && !e.ctrlKey && searchNavigation.active) {
-        e.preventDefault();
         searchNavigation.move(e.shiftKey ? -1 : 1);
-        return;
+        return true;
     }
     if (!e.ctrlKey || e.shiftKey)
-        return;
-    // Ctrl+G (Excel's Go To) and Ctrl+F (Find) both lead to the address and search box.
-    if (e.key === 'g' || e.key === 'G' || e.key === 'f' || e.key === 'F') {
-        e.preventDefault();
-        if (formulaListIsOpen() && e.key.toLowerCase() === 'g') {
-            hideFormulaList();
-            render();
-        }
-        const field = (formulaListIsOpen() ? $('formula-list-search') : $('address'));
-        field.focus();
-        field.select();
-        return;
+        return false;
+    const key = e.key.toLowerCase();
+    if (key === 'g' || key === 'f') {
+        focusSearchField(key === 'g');
+        return true;
     }
     if (e.key !== 'PageUp' && e.key !== 'PageDown')
-        return;
-    e.preventDefault();
+        return false;
     switchSheet(e.key === 'PageUp' ? -1 : 1);
+    return true;
+}
+document.addEventListener('keydown', e => {
+    if (!e.isComposing && handleViewerShortcut(e))
+        e.preventDefault();
 }, true);

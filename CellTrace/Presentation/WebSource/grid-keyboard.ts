@@ -1,6 +1,6 @@
 'use strict';
-const rowHeadingWidth = 41;
-const defaultColumnWidth = 92;
+// Where the keyboard moves the selection in the grid, as in Excel: arrows, Ctrl+arrows, Home, Ctrl+End, PgUp/PgDn.
+
 type GridStep = readonly [number, number];
 const arrowSteps = new Map<string, GridStep>([
   ['ArrowUp', [-1, 0]],
@@ -59,25 +59,46 @@ function dataEdgeAddress(point: CellPosition, step: GridStep, sheet: KeyboardShe
     return p ? nextGridAddress(p, step, sheet.merges) : null;
   };
   const start = selectionAddress(point.addr, sheet.merges);
-  let candidate = next(start);
+  const candidate = next(start);
   if (!candidate) return null;
-  if (isFilledCell(sheet, start) && isFilledCell(sheet, candidate)) {
-    for (let after = next(candidate); after && isFilledCell(sheet, after); after = next(candidate)) candidate = after;
-    return candidate;
-  }
+  if (isFilledCell(sheet, start) && isFilledCell(sheet, candidate)) return runEndAddress(candidate, next, sheet);
+  return nextFilledAddress(candidate, step, next, sheet) ?? emptyEdgeAddress(point, step, sheet);
+}
+
+/** The last filled cell of the run that starts at the given one. */
+function runEndAddress(from: string, next: (from: string) => string | null, sheet: KeyboardSheet): string {
+  let candidate = from;
+  for (let after = next(candidate); after && isFilledCell(sheet, after); after = next(candidate)) candidate = after;
+  return candidate;
+}
+
+/** The first filled cell ahead within the used range, the sheet's edge if reached first, or null when none. */
+function nextFilledAddress(
+  from: string,
+  step: GridStep,
+  next: (from: string) => string | null,
+  sheet: KeyboardSheet,
+): string | null {
   const used = usedBounds(sheet);
   const [dr, dc] = step;
   const pastUsed = (address: string) => {
     const p = pt(address);
     return !p || !used || (dr > 0 && p.r > used.r2) || (dc > 0 && p.c > used.c2);
   };
+  let candidate = from;
   while (!pastUsed(candidate)) {
     if (isFilledCell(sheet, candidate)) return candidate;
     const after = next(candidate);
     if (!after) return candidate;
     candidate = after;
   }
-  // Nothing filled ahead: the used range's edge if it is still ahead, else the sheet's edge.
+  return null;
+}
+
+/** Nothing filled ahead: the used range's edge if it is still ahead, else the sheet's edge. */
+function emptyEdgeAddress(point: CellPosition, step: GridStep, sheet: KeyboardSheet): string {
+  const used = usedBounds(sheet);
+  const [dr, dc] = step;
   const usedEdge = used && (dr > 0 ? used.r2 > point.r : used.c2 > point.c);
   const row = dr > 0 ? (usedEdge ? used.r2 : 1048576) : point.r;
   const column = dc > 0 ? (usedEdge ? used.c2 : 16384) : point.c;
@@ -103,56 +124,4 @@ function keyboardTargetAddress(
     return at(point.r + (key === 'PageUp' ? -pageRows : pageRows), point.c);
   const step = arrowSteps.get(key);
   return step && ctrl ? dataEdgeAddress(point, step, sheet) : null;
-}
-
-function keepCellVisible(scroller: HTMLElement, grid: HTMLTableElement, button: HTMLButtonElement) {
-  const area = scroller.getBoundingClientRect();
-  const target = button.getBoundingClientRect();
-  const left = area.left + rowHeadingWidth;
-  const top = area.top + (grid.tHead?.offsetHeight ?? 0);
-  const right = area.left + scroller.clientWidth;
-  const bottom = area.top + scroller.clientHeight;
-  if (target.left < left || target.width > right - left) scroller.scrollLeft += target.left - left;
-  else if (target.right > right) scroller.scrollLeft += target.right - right;
-  if (!book.reportMode) {
-    if (target.top < top || target.height > bottom - top) scroller.scrollTop += target.top - top;
-    else if (target.bottom > bottom) scroller.scrollTop += target.bottom - bottom;
-  }
-
-  // Opening the check list or using a short window can push the sheet below the browser viewport.
-  // Re-read the cell bounds after moving the sheet so the outer page also reveals the actual destination.
-  const page = document.scrollingElement;
-  if (!page) return;
-  const cell = button.getBoundingClientRect();
-  const height = document.documentElement.clientHeight;
-  const margin = 12;
-  if (cell.top < 0 || cell.height > height) page.scrollTop += Math.floor(cell.top - margin);
-  else if (cell.bottom > height) page.scrollTop += Math.ceil(cell.bottom - height + margin);
-}
-
-function attachColumnResizer(
-  handle: HTMLElement,
-  currentWidth: () => number,
-  applyWidth: (value: number) => void,
-  scroller: HTMLElement,
-) {
-  let drag: { id: number; x: number; width: number } | null = null;
-  handle.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || e.button !== 0) return;
-    e.preventDefault();
-    drag = { id: e.pointerId, x: e.clientX + scroller.scrollLeft, width: currentWidth() };
-    handle.setPointerCapture(e.pointerId);
-    scroller.classList.add('resizing');
-  });
-  handle.addEventListener('pointermove', e => {
-    if (e.pointerId !== drag?.id) return;
-    applyWidth(Math.min(640, Math.max(48, Math.round(drag.width + e.clientX + scroller.scrollLeft - drag.x))));
-  });
-  const end = (e: PointerEvent) => {
-    if (e.pointerId !== drag?.id) return;
-    drag = null;
-    scroller.classList.remove('resizing');
-  };
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) handle.addEventListener(type, end);
-  handle.addEventListener('dblclick', () => applyWidth(defaultColumnWidth));
 }

@@ -5,7 +5,7 @@
 <div class="layout" id="workspace" hidden><section class="panel" aria-label="ブックの表示">
 <div class="workbook-toolbar">
 <div class="workbook-views" role="group" aria-label="表示モード"><button type="button" id="workbook-view-sheet" aria-pressed="true" aria-controls="sheet-view">シート</button><button type="button" id="workbook-view-formulas" aria-pressed="false" aria-controls="formula-list-panel">数式一覧</button></div>
-<div class="sheet-tools"><button id="formula-results-open" class="check-trigger" type="button" aria-controls="formula-results-panel" aria-expanded="false">チェック結果</button><details class="sheet-legend"><summary aria-label="セルの色の凡例">凡例</summary><div class="legend"><span><i class="swatch" aria-hidden="true"></i>選択セル</span><span><i class="swatch ref" aria-hidden="true"></i>直接の参照元・移動先の範囲</span></div></details></div>
+<div class="sheet-tools"><button id="formula-results-open" class="check-trigger" type="button" aria-controls="formula-results-panel" aria-expanded="false">チェック結果</button><details class="sheet-legend"><summary aria-label="セルの色と印の凡例">凡例</summary><div class="legend"><span><i class="swatch" aria-hidden="true"></i>選択セル</span><span><i class="swatch ref" aria-hidden="true"></i>直接の参照元・移動先の範囲</span><span><i class="swatch review" aria-hidden="true"></i>数式のずれ</span><span><i class="swatch note" aria-hidden="true"></i>メモ・コメント</span></div></details></div>
 </div>
 <div class="formula-match-nav" id="formula-match-nav" role="group" aria-label="検索結果を前後に移動" hidden>
 <span class="formula-match-label" id="match-label">数式検索</span><span id="formula-match-query" class="formula-match-query"></span>
@@ -31,12 +31,12 @@
 <button id="formula-result-pattern" type="button" aria-pressed="false">数式のずれ</button>
 </div>
 <details class="inline-help" id="formula-result-help" hidden><summary>この分類について</summary><p id="formula-result-note"></p></details><p id="formula-result-count" role="status"></p>
-<div id="formula-result-groups" class="formula-result-groups" tabindex="0" aria-label="該当セル一覧"></div>
+<div id="formula-result-groups" class="formula-result-groups" tabindex="0" role="region" aria-label="該当セル一覧"></div>
 <button id="formula-result-more" type="button" hidden>さらに50件表示</button>
 </section>
 <div class="bar"><form id="jump" class="actions"><div id="history-controls" class="history-controls"><button type="button" id="back" class="icon-button history-back" aria-label="前のセル表示に戻る" title="前のセル表示に戻る"></button><button type="button" id="forward" class="icon-button history-forward" aria-label="元のセル表示に進む" title="元のセル表示に進む"></button><button type="button" id="history-toggle" class="icon-button history-toggle" aria-label="移動履歴" title="移動履歴" aria-expanded="false" aria-controls="history-panel" disabled></button><div id="history-panel" role="group" aria-label="移動履歴" hidden></div></div><button type="button" id="origin">最初のセルへ</button><input id="address" required autocomplete="off" aria-label="セル番地・検索" aria-keyshortcuts="Control+G Control+F" title="番地または値・数式を入力（Ctrl＋G／Ctrl＋F）" value="" placeholder="番地またはキーワード"><button>移動・検索</button></form>
 <section id="cell-search" class="cell-search" aria-label="セル検索結果" hidden><div class="search-header"><strong id="search-summary" role="status"></strong><button type="button" id="close-search" aria-label="検索結果を閉じる">×</button></div><ul id="search-results"></ul></section></div>
-<div id="sheet-scroll" class="scroll"><table id="grid" class="grid" aria-labelledby="sheet-title"></table></div><div class="sheet-foot"><div class="sheet-row"><button type="button" id="sheet-list-toggle" class="sheet-list-toggle icon-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-list" aria-label="シート一覧" title="シート一覧：すべてのシートから選んで移動（シート見出しの右クリックでも開きます）"></button><div id="tabs" class="tabs" aria-label="シート見出し" title="Ctrl＋Page Up：前のシート ／ Ctrl＋Page Down：次のシート ／ 右クリック：シート一覧"></div></div><div id="sheet-list" class="sheet-list" role="dialog" aria-label="シート一覧" hidden><input id="sheet-list-filter" type="search" autocomplete="off" placeholder="シート名で絞り込み" aria-label="シート名で絞り込み" aria-controls="sheet-list-items"><div id="sheet-list-items" class="sheet-list-items" role="listbox" aria-label="シート"></div></div><div id="status" class="status" role="status"></div></div></div>
+<div id="sheet-scroll" class="scroll"><table id="grid" class="grid" aria-labelledby="sheet-title"></table></div><div class="sheet-foot"><div class="sheet-row"><button type="button" id="sheet-list-toggle" class="sheet-list-toggle icon-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet-list" aria-label="シート一覧" title="シート一覧：すべてのシートから選んで移動（シート見出しの右クリックでも開きます）"></button><div id="tabs" class="tabs" role="group" aria-label="シート見出し" title="Ctrl＋Page Up：前のシート ／ Ctrl＋Page Down：次のシート ／ 右クリック：シート一覧"></div></div><div id="sheet-list" class="sheet-list" role="dialog" aria-label="シート一覧" hidden><input id="sheet-list-filter" type="search" autocomplete="off" placeholder="シート名で絞り込み" aria-label="シート名で絞り込み" aria-controls="sheet-list-items"><div id="sheet-list-items" class="sheet-list-items" role="group" aria-label="シート"></div></div><div id="status" class="status"></div><span id="status-announcement" class="sr-only" role="status"></span></div></div>
 <section id="formula-list-panel" aria-label="数式一覧" hidden>
 <div class="formula-list-filters">
 <label>シート <select id="formula-list-sheet"></select></label>
@@ -61,15 +61,15 @@
 <section id="pinned-panel" class="pinned-panel" aria-labelledby="pinned-count" hidden>
 <h3 id="pinned-count">ピン留めしたセル</h3><ul id="pinned-list"></ul>
 </section>
-<strong class="section-label">セルの数式</strong><div class="formula"><code id="formula"></code></div>
+<h3 class="section-label">セルの数式</h3><div class="formula"><code id="formula"></code></div>
 <div id="formula-preview-panel" hidden>
-<strong class="section-label">参照値を入れた式</strong>
+<h3 class="section-label">参照値を入れた式</h3>
 <div class="formula formula-preview"><code id="formula-preview"></code></div>
 <details id="formula-preview-help" class="inline-help"><summary>表示ルール</summary><p>下線付きの値・参照から参照元へ移動できます。参照先のエラー（#DIV/0! など）はそのまま表示します。文字とTRUE/FALSEは、比較・文字の連結（&amp;）・IFなどの条件の中だけ値に置き換えます。範囲は展開せず、範囲全体を開始セルへのリンクにします（移動先で範囲を強調）。VLOOKUPなど値に置き換えない関数の中の番地もリンクにします。INDIRECTは保存値から参照先を求めて値に置き換えます。その他の未確定の参照は展開せず、再計算はしません。</p></details>
 </div>
 <section id="review-detail" class="review-detail" aria-label="このセルの要確認理由" hidden></section>
 <section id="annotations-panel" class="annotations" aria-labelledby="annotations-title" hidden>
-<strong class="section-label" id="annotations-title">セルのメモ・コメント</strong>
+<h3 class="section-label" id="annotations-title">セルのメモ・コメント</h3>
 <div id="annotations-list"></div>
 </section>
 <div class="segment" role="group" aria-label="参照関係"><button id="sources">参照元<span id="sources-count" class="tab-count" aria-hidden="true"></span></button><button id="trace" title="＋で参照を展開。未確定の参照や実際に使われた分岐は保証しません。">参照ツリー</button><button id="impact" title="直接の参照のみ。保存値から特定できた参照も含みます。">影響先<span id="impact-count" class="tab-count" aria-hidden="true"></span></button></div>
@@ -85,4 +85,4 @@
 <h3>別シートの参照元 · 保存時の値</h3><strong id="source-preview-target"></strong><p id="source-preview-value"></p><table id="source-preview-grid" aria-label="参照元周辺のセル"></table>
 </section>
 <footer title="Excelの起動、数式の再計算、外部参照の更新は行いません。">読み取り専用 · 再計算なし</footer></main>
-<script src="references.js"></script><script src="sheet-interactions.js"></script><script src="formula-preview.js"></script><script src="reference-tree.js"></script><script src="cell-search.js"></script><script src="panel-splitter.js"></script><script src="formula-review.js"></script><script src="formula-results.js"></script><script src="source-preview.js"></script><script src="cell-copy.js"></script><script src="viewer-state.js"></script><script src="viewer-navigation.js"></script><script src="viewer-grid.js"></script><script src="viewer-references.js"></script><script src="sheet-list.js"></script><script src="formula-list.js"></script><script src="search-navigation.js"></script><script src="viewer.js"></script><script src="workbook-transfer.js"></script><script src="workbook-drop.js"></script></html>
+<script src="viewer-dom.js"></script><script src="cell-address.js"></script><script src="grid-layout.js"></script><script src="grid-keyboard.js"></script><script src="formula-preview.js"></script><script src="reference-tree.js"></script><script src="cell-search.js"></script><script src="panel-splitter.js"></script><script src="checks-review-detail.js"></script><script src="checks-panel.js"></script><script src="source-preview.js"></script><script src="cell-copy.js"></script><script src="viewer-state.js"></script><script src="navigation.js"></script><script src="grid.js"></script><script src="dependent-index.js"></script><script src="references-panel.js"></script><script src="sheet-list.js"></script><script src="formula-inventory.js"></script><script src="formula-list.js"></script><script src="search-navigation.js"></script><script src="pinned-cells.js"></script><script src="cell-inspector.js"></script><script src="checks-review.js"></script><script src="address-jump.js"></script><script src="viewer.js"></script><script src="workbook-transfer.js"></script><script src="workbook-drop.js"></script></html>

@@ -28,33 +28,10 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
         bool keepPosition = false, CancellationToken cancellationToken = default)
     {
         var nextRevision = _revision + 1;
-        var header = await Task.Run(() => WorkbookTransfer.CreateHeader(workbook));
-        var total = workbook.Sheets.Sum(sheet => sheet.Cells.Length);
-        var sent = 0;
-
         _transferring = true;
         try
         {
-            await ExecuteTransferStepAsync($"window.beginWorkbookTransfer({header},{nextRevision})");
-            progress?.Invoke(0, total);
-            for (var sheet = 0; sheet < workbook.Sheets.Length; sheet++)
-            {
-                var cells = workbook.Sheets[sheet].Cells;
-                for (var offset = 0; offset < cells.Length;)
-                {
-                    // Between chunks the previous workbook is still on screen, so a cancel can stop cleanly here.
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var start = offset;
-                    var (json, count) = await Task.Run(() => WorkbookTransfer.CreateChunk(cells, start));
-                    await ExecuteTransferStepAsync($"window.appendWorkbookCells({nextRevision},{sheet},{start},{json})");
-                    offset += count;
-                    sent += count;
-                    progress?.Invoke(sent, total);
-                }
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            await ExecuteTransferStepAsync($"window.finishWorkbookTransfer({nextRevision},{(keepPosition ? "true" : "false")})");
+            await TransferAsync(workbook, nextRevision, progress, keepPosition, cancellationToken);
             _workbook = workbook;
             _revision = nextRevision;
         }
@@ -66,12 +43,47 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
         finally
         {
             _transferring = false;
-            if (_reviewDeferred)
+            AnswerDeferredReview();
+        }
+    }
+
+    /// <summary>Sends the workbook to the page: its header, its cells in chunks, then the request to show it.</summary>
+    private async Task TransferAsync(WorkbookSnapshot workbook, int revision, Action<int, int>? progress,
+        bool keepPosition, CancellationToken cancellationToken)
+    {
+        var header = await Task.Run(() => WorkbookTransfer.CreateHeader(workbook));
+        var total = workbook.Sheets.Sum(sheet => sheet.Cells.Length);
+        var sent = 0;
+
+        await ExecuteTransferStepAsync($"window.beginWorkbookTransfer({header},{revision})");
+        progress?.Invoke(0, total);
+        for (var sheet = 0; sheet < workbook.Sheets.Length; sheet++)
+        {
+            var cells = workbook.Sheets[sheet].Cells;
+            for (var offset = 0; offset < cells.Length;)
             {
-                _reviewDeferred = false;
-                _ = ShowReviewAsync();
+                // Between chunks the previous workbook is still on screen, so a cancel can stop cleanly here.
+                cancellationToken.ThrowIfCancellationRequested();
+                var start = offset;
+                var (json, count) = await Task.Run(() => WorkbookTransfer.CreateChunk(cells, start));
+                await ExecuteTransferStepAsync($"window.appendWorkbookCells({revision},{sheet},{start},{json})");
+                offset += count;
+                sent += count;
+                progress?.Invoke(sent, total);
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await ExecuteTransferStepAsync($"window.finishWorkbookTransfer({revision},{(keepPosition ? "true" : "false")})");
+    }
+
+    /// <summary>Answers a review request that arrived during the transfer, now that the revision is settled.</summary>
+    private void AnswerDeferredReview()
+    {
+        if (!_reviewDeferred)
+            return;
+        _reviewDeferred = false;
+        _ = ShowReviewAsync();
     }
 
     private async Task ExecuteTransferStepAsync(string script)

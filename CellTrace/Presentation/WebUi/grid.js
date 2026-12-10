@@ -33,23 +33,31 @@ function drawCurrentGrid(sheet, point, relationship) {
         grid.rows !== frame.rows ||
         grid.columns !== frame.columns)
         grid = buildGrid(sheet, frame);
-    const rN = frame.r0 + frame.rows - 1, cN = frame.c0 + frame.columns - 1;
-    $('status').textContent = '表示範囲 ' + ab(frame.c0) + frame.r0 + '〜' + ab(cN) + rN;
+    showGridRange(frame);
     const refs = relationship.refs.filter((r) => r.literal == null && r.sheet === name);
     return decorateGrid(grid, point, addr, refs);
 }
-function buildGrid(s, { r0, c0, rows, columns }) {
+function showGridRange({ r0, c0, rows, columns }) {
+    $('status').textContent = '表示範囲 ' + ab(c0) + r0 + '〜' + ab(c0 + columns - 1) + (r0 + rows - 1);
+}
+/** The merge covering each cell of the window, looked up once instead of scanning every merge for every cell. */
+function mergesInWindow(merges, { r0, c0, rows, columns }) {
     const rN = r0 + rows - 1, cN = c0 + columns - 1;
-    const table = $('grid'), scroll = $('sheet-scroll');
-    // Look up merges once per window instead of scanning every merge for every cell.
     const mergeAt = new Array(rows * columns);
-    for (const m of s.merges) {
+    for (const m of merges) {
         if (m.r2 < r0 || m.r1 > rN || m.c2 < c0 || m.c1 > cN)
             continue;
         for (let r = Math.max(r0, m.r1); r <= Math.min(rN, m.r2); r++)
             for (let c = Math.max(c0, m.c1); c <= Math.min(cN, m.c2); c++)
                 mergeAt[(r - r0) * columns + (c - c0)] = m;
     }
+    return mergeAt;
+}
+function buildGrid(s, frame) {
+    const { r0, c0, rows, columns } = frame;
+    const rN = r0 + rows - 1, cN = c0 + columns - 1;
+    const table = $('grid'), scroll = $('sheet-scroll');
+    const mergeAt = mergesInWindow(s.merges, frame);
     const { columns: colgroup, head, columnHeads } = renderColumnHeaders(s.widths, c0, cN, table, scroll);
     const body = el('tbody');
     const cells = [];
@@ -98,29 +106,10 @@ function buildGrid(s, { r0, c0, rows, columns }) {
 // Selection, highlight and review marks: everything that changes when the user moves within the window.
 function decorateGrid(view, p, addr, refs) {
     let selection = null;
-    for (const { button: b, r, c, label, merge, item, title } of view.cells) {
-        const highlighted = isHighlightedCell(r, c, merge, refs, nav.emphasis);
-        const selected = label === addr || Boolean(merge && includes(merge, p));
-        let className = 'cell' +
-            (item?.valueType === 'Number' ? ' number' : '') +
-            (selected ? ' selected' : '') +
-            (highlighted ? ' ref' : '');
-        let text = title;
-        let labelled = false;
-        if (item?.annotations?.length) {
-            className += ' has-annotation';
-            text += '（メモ・コメントあり）';
-            labelled = true;
-        }
-        if (review.enabled && view.sheet.reviewByAddress.has(label)) {
-            className += ' needs-review';
-            text += '（数式の要確認候補）';
-            labelled = true;
-        }
-        if (highlighted) {
-            text += '（参照元または移動先の範囲）';
-            labelled = true;
-        }
+    for (const gridCell of view.cells) {
+        const b = gridCell.button;
+        const selected = gridCell.label === addr || Boolean(gridCell.merge && includes(gridCell.merge, p));
+        const { className, text, labelled } = cellDecoration(view.sheet, gridCell, selected, refs);
         b.className = className;
         b.title = text;
         if (labelled)
@@ -137,6 +126,32 @@ function decorateGrid(view, p, addr, refs) {
     for (const [column, th] of view.columnHeads)
         th.className = column === p.c ? 'active-head' : '';
     return selection;
+}
+/** A cell's classes and tooltip; the tooltip becomes its label when it says more than the address and value. */
+function cellDecoration(sheet, gridCell, selected, refs) {
+    const { r, c, label, merge, item, title } = gridCell;
+    const highlighted = isHighlightedCell(r, c, merge, refs, nav.emphasis);
+    let className = 'cell' +
+        (item?.valueType === 'Number' ? ' number' : '') +
+        (selected ? ' selected' : '') +
+        (highlighted ? ' ref' : '');
+    let text = title;
+    let labelled = false;
+    if (item?.annotations?.length) {
+        className += ' has-annotation';
+        text += '（メモ・コメントあり）';
+        labelled = true;
+    }
+    if (review.enabled && sheet.reviewByAddress.has(label)) {
+        className += ' needs-review';
+        text += '（数式の要確認候補）';
+        labelled = true;
+    }
+    if (highlighted) {
+        text += '（参照元または移動先の範囲）';
+        labelled = true;
+    }
+    return { className, text, labelled };
 }
 function renderColumnHeaders(widths, first, last, table, scroll) {
     const columns = el('colgroup'), gutter = el('col');
@@ -200,10 +215,7 @@ $('grid').addEventListener('keydown', e => {
     }
     if (!(e.target instanceof HTMLElement) || !e.target.classList.contains('cell') || e.altKey || e.metaKey || e.shiftKey)
         return;
-    const step = arrowSteps.get(e.key);
-    // Ctrl+PgUp/PgDn switch sheets elsewhere; End alone is Excel's end mode, which is not supported.
-    const page = e.key === 'PageUp' || e.key === 'PageDown';
-    if (!step && e.key !== 'Home' && !(e.key === 'End' && e.ctrlKey) && !(page && !e.ctrlKey))
+    if (!isGridMoveKey(e))
         return;
     e.preventDefault();
     const { sheet: name, addr } = here();
@@ -211,12 +223,23 @@ $('grid').addEventListener('keydown', e => {
     const point = pt(addr);
     if (!point || !sheet)
         return;
-    const address = step && !e.ctrlKey
-        ? nextGridAddress(point, step, sheet.merges)
-        : keyboardTargetAddress(e.key, e.ctrlKey, point, sheet, gridCapacity.rows);
+    const address = gridKeyTarget(e, point, sheet);
     if (address && address !== selectionAddress(addr, sheet.merges))
         go(state(name, address), { focusGrid: true, record: false });
 });
+/** Arrows, Home, Ctrl+End and PgUp/PgDn move in the grid. */
+function isGridMoveKey(e) {
+    // Ctrl+PgUp/PgDn switch sheets elsewhere; End alone is Excel's end mode, which is not supported.
+    const page = e.key === 'PageUp' || e.key === 'PageDown';
+    return arrowSteps.has(e.key) || e.key === 'Home' || (e.key === 'End' && e.ctrlKey) || (page && !e.ctrlKey);
+}
+/** Where a move key takes the selection from the given cell. */
+function gridKeyTarget(e, point, sheet) {
+    const step = arrowSteps.get(e.key);
+    return step && !e.ctrlKey
+        ? nextGridAddress(point, step, sheet.merges)
+        : keyboardTargetAddress(e.key, e.ctrlKey, point, sheet, gridCapacity.rows);
+}
 function isHighlightedCell(r, c, merge, refs, jumpedRange) {
     const bounds = merge ?? { r1: r, r2: r, c1: c, c2: c };
     const intersects = (range) => range.r1 <= bounds.r2 && range.r2 >= bounds.r1 && range.c1 <= bounds.c2 && range.c2 >= bounds.c1;

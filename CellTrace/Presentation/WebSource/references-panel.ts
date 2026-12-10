@@ -3,76 +3,6 @@
 
 // ---- References panel -----------------------------------------------------------------------
 
-// Store each distinct rectangle once, no matter how many columns it spans. The row tree puts a rectangle
-// at the first midpoint it crosses, so a point query only visits one branch. Equal rectangles share owners.
-interface DependentEntry {
-  range: Bounds;
-  owners: IndexedFormula[];
-}
-interface DependentRowNode {
-  left?: DependentRowNode;
-  right?: DependentRowNode;
-  entries?: DependentEntry[];
-}
-type DependentIndex = Map<string, DependentRowNode>;
-const lastExcelRow = 1_048_576;
-
-function addDependent(node: DependentRowNode, entry: DependentEntry, low = 1, high = lastExcelRow): void {
-  const middle = (low + high) >>> 1;
-  if (entry.range.r2 < middle) addDependent((node.left ??= {}), entry, low, middle - 1);
-  else if (entry.range.r1 > middle) addDependent((node.right ??= {}), entry, middle + 1, high);
-  else (node.entries ??= []).push(entry);
-}
-
-function dependentIndex(): DependentIndex {
-  if (book.dependents) return book.dependents;
-  const sheets = new Map<string, Map<string, DependentEntry>>();
-  for (const owner of book.index.values())
-    for (const ref of owner.refs) {
-      if (ref.literal != null || ref.r1 < 1 || ref.r2 > lastExcelRow || ref.r1 > ref.r2) continue;
-      let entries = sheets.get(ref.sheet);
-      if (!entries) sheets.set(ref.sheet, (entries = new Map()));
-      const geometry = ref.r1 + ':' + ref.r2 + ':' + ref.c1 + ':' + ref.c2;
-      const entry = entries.get(geometry);
-      if (!entry) entries.set(geometry, { range: ref, owners: [owner] });
-      else if (entry.owners.at(-1) !== owner) entry.owners.push(owner);
-    }
-
-  const index: DependentIndex = new Map();
-  for (const [sheet, entries] of sheets) {
-    const root: DependentRowNode = {};
-    for (const entry of entries.values()) addDependent(root, entry);
-    index.set(sheet, root);
-  }
-  return (book.dependents = index);
-}
-
-function matchingOwners(sheet: string, p: CellPosition): readonly IndexedFormula[] {
-  let node = dependentIndex().get(sheet);
-  let first: readonly IndexedFormula[] = [];
-  let unique: Set<IndexedFormula> | undefined;
-  for (let low = 1, high = lastExcelRow; node;) {
-    const middle = (low + high) >>> 1;
-    for (const { range, owners } of node.entries ?? []) {
-      if (!includes(range, p)) continue;
-      if (!first.length) first = owners;
-      else {
-        unique ??= new Set(first);
-        for (const owner of owners) unique.add(owner);
-      }
-    }
-    if (p.r === middle) break;
-    if (p.r < middle) {
-      high = middle - 1;
-      node = node.left;
-    } else {
-      low = middle + 1;
-      node = node.right;
-    }
-  }
-  return unique ? [...unique] : first;
-}
-
 function impactMatch(sheet: string, p: CellPosition) {
   const key = id(sheet, p.addr);
   if (nav.impactCache?.key !== key) nav.impactCache = { key, owners: matchingOwners(sheet, p), results: null };
@@ -99,12 +29,19 @@ function updateImpactCount(sheet: string, p: CellPosition) {
     return;
   }
 
+  showImpactCountPending();
+  if (pendingImpactCount?.index === book.index && pendingImpactCount.key === key) return;
+  scheduleImpactCount(sheet, p, key);
+}
+
+function showImpactCountPending() {
   const badge = $('impact-count');
   badge.textContent = '…';
   badge.className = 'tab-count';
   $('impact').setAttribute('aria-label', '影響先（集計中）');
-  if (pendingImpactCount?.index === book.index && pendingImpactCount.key === key) return;
+}
 
+function scheduleImpactCount(sheet: string, p: CellPosition, key: string) {
   const request = { index: book.index, key };
   pendingImpactCount = request;
   // Let the workbook or newly selected cell paint before doing the count. A later selection or workbook wins.
@@ -131,38 +68,35 @@ function renderReferences(sheet: string, p: CellPosition, a: FormulaAnalysisDto)
   $('trace-panel').hidden = !trace;
   $('links-table').hidden = trace;
   if (nav.mode !== 'impact') $('impact-pager').hidden = true;
-  if (trace) {
-    $('trace-tree').replaceChildren(
-      createReferenceTree(
-        state(sheet, p.addr),
-        {
-          lookup: cell,
-          refs: (s, a) => book.index.get(id(s, a))?.refs,
-          display,
-          sheet: name => book.sheets.get(norm(name)),
-          preview: (link, target) => sourcePreview.bind(link, target, sheet),
-          unavailableLabel: book.reportMode ? '出力対象外' : undefined,
-          open: ref =>
-            go(state(ref.sheet, ref.c1 && ref.r1 ? ab(ref.c1) + ref.r1 : ref.addr), {
-              range: hasBounds(ref) ? ref : null,
-              focusGrid: true,
-            }),
-        },
-        nav.traceView,
-      ),
-    );
-    setScroll($('trace-tree'), nav.traceView.scroll);
-    $('notice').textContent = a.warnings.join(' ／ ');
-    return;
+  if (trace) renderTraceTree(sheet, p);
+  else {
+    $('trace-tree').replaceChildren();
+    if (nav.mode === 'impact') renderImpactPage(impactResults(sheet, p));
+    else renderReferenceRows(a.refs, a.warnings.length ? '確定できた参照元なし' : '検出した参照元なし', sheet);
   }
-  $('trace-tree').replaceChildren();
-  if (nav.mode === 'impact') {
-    renderImpactPage(impactResults(sheet, p));
-    $('notice').textContent = '';
-  } else {
-    renderReferenceRows(a.refs, a.warnings.length ? '確定できた参照元なし' : '検出した参照元なし', sheet);
-    $('notice').textContent = a.warnings.join(' ／ ');
-  }
+  $('notice').textContent = nav.mode === 'impact' ? '' : a.warnings.join(' ／ ');
+}
+function renderTraceTree(sheet: string, p: CellPosition) {
+  $('trace-tree').replaceChildren(
+    createReferenceTree(
+      state(sheet, p.addr),
+      {
+        lookup: cell,
+        refs: (s, a) => book.index.get(id(s, a))?.refs,
+        display,
+        sheet: name => book.sheets.get(norm(name)),
+        preview: (link, target) => sourcePreview.bind(link, target, sheet),
+        unavailableLabel: book.reportMode ? '出力対象外' : undefined,
+        open: ref =>
+          go(state(ref.sheet, ref.c1 && ref.r1 ? ab(ref.c1) + ref.r1 : ref.addr), {
+            range: hasBounds(ref) ? ref : null,
+            focusGrid: true,
+          }),
+      },
+      nav.traceView,
+    ),
+  );
+  setScroll($('trace-tree'), nav.traceView.scroll);
 }
 function renderReferenceRows(links: readonly FormulaReferenceDto[], emptyText: string, previewFrom?: string) {
   $('links').replaceChildren(

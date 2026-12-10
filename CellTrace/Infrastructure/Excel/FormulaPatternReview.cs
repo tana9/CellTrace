@@ -20,35 +20,49 @@ internal sealed class FormulaPatternReview : IFormulaReview
         var findings = new List<FormulaReviewFinding>();
         foreach (var (location, candidate) in positions)
         {
+            if (Review(location, candidate) is { } finding)
+                findings.Add(finding);
+        }
+        return [.. findings];
+
+        // A finding when the cells above and below share a formula pattern that this cell breaks.
+        FormulaReviewFinding? Review((int Row, int Column) location, CellSnapshot candidate)
+        {
             var isInput = candidate.Formula is null;
             if (isInput && candidate is not { ValueType: CellValueType.Number, Value: not null, ValueState: CellValueState.Input })
-                continue;
+                return null;
             var above = (location.Row - 1, location.Column);
             var below = (location.Row + 1, location.Column);
             if (!positions.TryGetValue(above, out var top) || !positions.TryGetValue(below, out var bottom))
-                continue;
+                return null;
             if (NormalizeAt(above, top) is not { } pattern || NormalizeAt(below, bottom) != pattern)
-                continue;
+                return null;
             if (!isInput && (NormalizeAt(location, candidate) is not { } actual || actual == pattern))
-                continue;
+                return null;
 
-            try
-            {
-                var expected = "=" + FormulaConverter.ToA1(pattern, location.Row, location.Column);
-                findings.Add(new(candidate.Address, isInput ? FormulaReviewKind.ManualNumber : FormulaReviewKind.FormulaMismatch,
-                    expected, top.Address, bottom.Address));
-            }
-            catch (Exception ex) when (ex is ParsingException or ArgumentException or FormatException or InvalidOperationException)
-            {
-                // Skip a sample formula that cannot be translated reliably for this cell.
-            }
+            return ExpectedFormula(pattern, location.Row, location.Column) is { } expected
+                ? new(candidate.Address, isInput ? FormulaReviewKind.ManualNumber : FormulaReviewKind.FormulaMismatch,
+                    expected, top.Address, bottom.Address)
+                : null;
         }
-        return [.. findings];
 
         string? NormalizeAt((int Row, int Column) point, CellSnapshot cell)
         {
             if (normalized.TryGetValue(point, out var saved)) return saved;
             return normalized[point] = NormalizeFormula(sheet, point.Row, point.Column, cell);
+        }
+    }
+
+    /// <summary>The pattern written as an A1 formula for this cell; null when it cannot be translated reliably.</summary>
+    private static string? ExpectedFormula(string pattern, int row, int column)
+    {
+        try
+        {
+            return "=" + FormulaConverter.ToA1(pattern, row, column);
+        }
+        catch (Exception ex) when (ex is ParsingException or ArgumentException or FormatException or InvalidOperationException)
+        {
+            return null;
         }
     }
 

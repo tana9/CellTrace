@@ -81,14 +81,7 @@ class FormulaResultsPanel {
         if (!this.findings) {
             const all = [...sheets];
             this.findings = collectFormulaResults(all);
-            const option = (name, value) => {
-                const element = el('option', name);
-                element.value = value;
-                return element;
-            };
-            const select = $('formula-result-sheet');
-            select.replaceChildren(option('すべてのシート', ''), ...all.map(s => option(s.name, s.name)));
-            select.value = this.sheet;
+            this.renderSheetOptions(all);
         }
         $('formula-results-panel').hidden = false;
         $('formula-results-open').setAttribute('aria-expanded', 'true');
@@ -122,10 +115,32 @@ class FormulaResultsPanel {
         if ($('formula-result-more').hidden)
             $('formula-results-title').focus();
     }
+    renderSheetOptions(sheets) {
+        const option = (name, value) => {
+            const element = el('option', name);
+            element.value = value;
+            return element;
+        };
+        const select = $('formula-result-sheet');
+        select.replaceChildren(option('すべてのシート', ''), ...sheets.map(s => option(s.name, s.name)));
+        select.value = this.sheet;
+    }
     render() {
         if (!this.findings || $('formula-results-panel').hidden)
             return;
         const entries = { ...this.findings, pattern: this.patterns };
+        const total = this.renderKindButtons(entries);
+        const { groups, shown } = this.visibleGroups(entries);
+        this.renderNote();
+        const matching = this.kind === 'all' ? total : entries[this.kind].filter(e => !this.sheet || e.sheet === this.sheet).length;
+        $('formula-result-count').textContent = matching
+            ? shown.toLocaleString('ja-JP') + ' / ' + matching.toLocaleString('ja-JP') + '件を表示'
+            : '該当する結果はありません。';
+        this.renderGroups(groups);
+        $('formula-result-more').hidden = shown >= matching;
+    }
+    /** Each kind's button with its count in the chosen sheet; returns the count of all kinds. */
+    renderKindButtons(entries) {
         const total = checkKinds.reduce((count, kind) => {
             const countForSheet = this.sheet
                 ? entries[kind].filter(row => row.sheet === this.sheet).length
@@ -136,6 +151,10 @@ class FormulaResultsPanel {
         }, 0);
         $(checkButtons.all).textContent = 'すべて ' + total.toLocaleString('ja-JP');
         $(checkButtons.all).setAttribute('aria-pressed', String(this.kind === 'all'));
+        return total;
+    }
+    /** The entries to show, up to the shown count, grouped by sheet. */
+    visibleGroups(entries) {
         const active = this.kind === 'all' ? checkKinds : [this.kind];
         const groups = new Map();
         let shown = 0;
@@ -152,6 +171,10 @@ class FormulaResultsPanel {
                 shown++;
             }
         }
+        return { groups, shown };
+    }
+    /** Explains what the chosen kind means. */
+    renderNote() {
         const notes = {
             all: '数式のずれはオンにしたときに追加されます。',
             error: 'ファイルにエラーが保存された数式です。再計算はしていません。',
@@ -163,10 +186,8 @@ class FormulaResultsPanel {
         };
         $('formula-result-help').hidden = this.kind === 'all';
         $('formula-result-note').textContent = notes[this.kind];
-        const matching = this.kind === 'all' ? total : entries[this.kind].filter(e => !this.sheet || e.sheet === this.sheet).length;
-        $('formula-result-count').textContent = matching
-            ? shown.toLocaleString('ja-JP') + ' / ' + matching.toLocaleString('ja-JP') + '件を表示'
-            : '該当する結果はありません。';
+    }
+    renderGroups(groups) {
         $('formula-result-groups').replaceChildren(...[...groups].map(([sheet, rows]) => {
             const group = el('section'), list = el('ul');
             group.append(el('h3', sheet), list);
@@ -179,6 +200,5 @@ class FormulaResultsPanel {
             }
             return group;
         }));
-        $('formula-result-more').hidden = shown >= matching;
     }
 }

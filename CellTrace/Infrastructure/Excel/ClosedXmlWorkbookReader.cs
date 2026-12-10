@@ -35,66 +35,55 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         using var workbook = new XLWorkbook(input);
         cancellationToken.ThrowIfCancellationRequested();
         // Stop before formula analysis and formatting, the costly part of a huge workbook.
-        if (workbook.Worksheets.Sum(sheet => (long)sheet.CellsUsed(XLCellsUsedOptions.Contents).Count())
-            > WorkbookLimits.MaximumCellCount)
-            throw WorkbookLimits.TooManyCells();
+        EnsureWithinCellLimit(workbook);
 
         var names = ReadNames(workbook);
-        var tables = workbook.Worksheets.ToDictionary(sheet => sheet.Name, ReadTables, StringComparer.OrdinalIgnoreCase);
+        var tables = workbook.Worksheets.ToDictionary(sheet => sheet.Name, WorksheetTables.Read, StringComparer.OrdinalIgnoreCase);
         var analyzer = new FormulaReferenceAnalyzer(workbook.Worksheets.Select(sheet => sheet.Name), names,
             tables.SelectMany(entry => (entry.Value ?? []).Select(table => (entry.Key, table))));
-        var formatter = new ExcelCellFormatter(CultureInfo.GetCultureInfo("ja-JP"), workbook.Use1904DateSystem);
+        var cellReader = new ExcelCellReader(analyzer,
+            new ExcelCellFormatter(CultureInfo.GetCultureInfo("ja-JP"), workbook.Use1904DateSystem));
         using var annotationInput = new MemoryStream(content, writable: false);
         var annotations = WorkbookAnnotations.Read(annotationInput);
         var sheets = workbook.Worksheets.Select(sheet =>
-            ReadSheet(sheet, analyzer, formatter, annotations[sheet.Name], tables[sheet.Name], cancellationToken)).ToArray();
+            ReadSheet(sheet, cellReader, annotations[sheet.Name], tables[sheet.Name], cancellationToken)).ToArray();
         return new WorkbookSnapshot(fileName, sheets, names);
     }
 
-    private static SheetSnapshot ReadSheet(IXLWorksheet sheet, FormulaReferenceAnalyzer analyzer,
-        ExcelCellFormatter formatter, IEnumerable<SheetAnnotation> annotations, TableSnapshot[]? tables,
-        CancellationToken cancellationToken)
+    private static void EnsureWithinCellLimit(XLWorkbook workbook)
     {
-        var byAddress = annotations.ToLookup(a => a.Address, a => a.Content, StringComparer.OrdinalIgnoreCase);
+        if (workbook.Worksheets.Sum(sheet => (long)sheet.CellsUsed(XLCellsUsedOptions.Contents).Count())
+            > WorkbookLimits.MaximumCellCount)
+            throw WorkbookLimits.TooManyCells();
+    }
+
+    private static SheetSnapshot ReadSheet(IXLWorksheet sheet, ExcelCellReader cellReader,
+        IEnumerable<SheetAnnotation> annotations, TableSnapshot[]? tables, CancellationToken cancellationToken)
+    {
         var cells = sheet.CellsUsed(XLCellsUsedOptions.Contents)
             .Select(cell =>
             {
                 // Formula analysis dominates a large sheet; a pending cancel stops it within one cell.
                 cancellationToken.ThrowIfCancellationRequested();
-                return ReadCell(cell, sheet.Name, analyzer, formatter);
+                return cellReader.Read(cell, sheet.Name);
             })
             .ToDictionary(cell => cell.Address, StringComparer.OrdinalIgnoreCase);
-        foreach (var group in byAddress)
+        AttachAnnotations(cells, annotations);
+        return new(sheet.Name, [.. cells.Values],
+            [.. sheet.MergedRanges.Select(range => range.RangeAddress.ToString()!)],
+            IsHidden: sheet.Visibility != XLWorksheetVisibility.Visible, Tables: tables);
+    }
+
+    /// <summary>Puts each note and comment on its cell, adding a blank cell where the cell itself is empty.</summary>
+    private static void AttachAnnotations(Dictionary<string, CellSnapshot> cells, IEnumerable<SheetAnnotation> annotations)
+    {
+        foreach (var group in annotations.ToLookup(a => a.Address, a => a.Content, StringComparer.OrdinalIgnoreCase))
         {
             if (cells.TryGetValue(group.Key, out var existing))
                 cells[group.Key] = existing with { Annotations = [.. group] };
             else
                 cells.Add(group.Key, new CellSnapshot(group.Key, null, null, CellValueType.Blank, CellValueState.Blank, "", 0, Annotations: [.. group]));
         }
-        return new(sheet.Name, [.. cells.Values],
-            [.. sheet.MergedRanges.Select(range => range.RangeAddress.ToString()!)],
-            IsHidden: sheet.Visibility != XLWorksheetVisibility.Visible, Tables: tables);
-    }
-
-    private static TableSnapshot[]? ReadTables(IXLWorksheet sheet)
-    {
-        var tables = new List<TableSnapshot>();
-        foreach (var table in sheet.Tables)
-        {
-            var address = table.RangeAddress;
-            var first = address.FirstAddress.RowNumber + (table.ShowHeaderRow ? 1 : 0);
-            var last = address.LastAddress.RowNumber - (table.ShowTotalsRow ? 1 : 0);
-            var columns = table.Fields.Select((field, offset) =>
-            {
-                var column = address.FirstAddress.ColumnNumber + offset;
-                var range = last >= first ? sheet.Range(first, column, last, column).RangeAddress.ToString() : null;
-                return new TableColumnSnapshot(field.Name, range);
-            }).ToArray();
-            if (columns.Length > 0)
-                tables.Add(new TableSnapshot(table.Name, columns, address.FirstAddress.RowNumber,
-                    address.LastAddress.RowNumber, address.FirstAddress.ColumnNumber, table.ShowHeaderRow, table.ShowTotalsRow));
-        }
-        return tables.Count == 0 ? null : [.. tables];
     }
 
     private static NameSnapshot[] ReadNames(XLWorkbook workbook) =>
@@ -103,33 +92,4 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
             .. workbook.Worksheets.SelectMany(sheet =>
                 sheet.DefinedNames.Select(name => new NameSnapshot(name.Name, sheet.Name, name.RefersTo))),
         ];
-
-    private static CellValueType ValueTypeOf(XLDataType type) => type switch
-    {
-        XLDataType.Blank => CellValueType.Blank,
-        XLDataType.Boolean => CellValueType.Boolean,
-        XLDataType.Number => CellValueType.Number,
-        XLDataType.Text => CellValueType.Text,
-        XLDataType.Error => CellValueType.Error,
-        XLDataType.DateTime => CellValueType.DateTime,
-        XLDataType.TimeSpan => CellValueType.TimeSpan,
-        _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
-    };
-
-    private static CellSnapshot ReadCell(IXLCell cell, string sheet, FormulaReferenceAnalyzer analyzer, ExcelCellFormatter formatter)
-    {
-        var formula = cell.HasFormula ? "=" + cell.FormulaA1 : null;
-        // Never use Value for a formula; it can evaluate instead of returning the saved cache.
-        var value = formula is null ? cell.Value : cell.CachedValue;
-        var state = formula is null ? CellValueState.Input : value.IsBlank ? CellValueState.MissingCache : CellValueState.Cached;
-        var style = cell.Style.NumberFormat;
-        var raw = value.IsBlank ? null : value.ToString(CultureInfo.InvariantCulture);
-        var formatted = formatter.Format(value, style.Format, style.NumberFormatId);
-        var address = cell.Address.ToString()!;
-        return new CellSnapshot(address, formula,
-            raw,
-            ValueTypeOf(value.Type), state, style.Format, style.NumberFormatId,
-            formatted == raw ? null : formatted,
-            formula is null ? null : analyzer.Analyze(formula, sheet, address));
-    }
 }

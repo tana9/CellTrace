@@ -22,6 +22,23 @@ internal static class WorkbookContractGenerator
 
         var output = Path.GetFullPath(args[0]);
         var declarations = Generate();
+        if (ReportUnexpected(output, declarations))
+        {
+            return 1;
+        }
+
+        if (args.Length == 1)
+        {
+            Write(output, declarations);
+            return 0;
+        }
+
+        return Check(output, declarations) ? 0 : 1;
+    }
+
+    /// <summary>Reports declaration files that nothing generates any more; returns whether there were any.</summary>
+    private static bool ReportUnexpected(string output, Dictionary<string, string> declarations)
+    {
         var existing = Directory.Exists(output) ? Directory.GetFiles(output, "*.d.ts") : [];
         var unexpected = existing.Where(file => !declarations.ContainsKey(Path.GetFileName(file))).ToArray();
         foreach (var file in unexpected)
@@ -29,22 +46,21 @@ internal static class WorkbookContractGenerator
             Console.Error.WriteLine($"Unexpected declaration: {file}");
         }
 
-        if (unexpected.Length > 0)
+        return unexpected.Length > 0;
+    }
+
+    private static void Write(string output, Dictionary<string, string> declarations)
+    {
+        Directory.CreateDirectory(output);
+        foreach (var (name, content) in declarations)
         {
-            return 1;
+            File.WriteAllText(Path.Combine(output, name), content);
         }
+    }
 
-        if (args.Length == 1)
-        {
-            Directory.CreateDirectory(output);
-            foreach (var (name, content) in declarations)
-            {
-                File.WriteAllText(Path.Combine(output, name), content);
-            }
-
-            return 0;
-        }
-
+    /// <summary>Whether every declaration on disk matches what would be generated; reports each one that does not.</summary>
+    private static bool Check(string output, Dictionary<string, string> declarations)
+    {
         var upToDate = true;
         foreach (var (name, content) in declarations)
         {
@@ -56,7 +72,7 @@ internal static class WorkbookContractGenerator
             }
         }
 
-        return upToDate ? 0 : 1;
+        return upToDate;
     }
 
     private static Dictionary<string, string> Generate()

@@ -1,3 +1,4 @@
+// The detail shown for a cell the formula pattern review flagged.
 function reviewKind(finding: FormulaReviewDto): string {
   return finding.kind === 'manualNumber' ? '数式ではなく数値' : '前後と数式が違う';
 }

@@ -10,7 +10,7 @@ p{margin:0;color:var(--sub)}
 .panel-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;justify-content:space-between;padding:13px 15px;border-bottom:1px solid var(--line)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .legend{color:var(--sub);font-size:11px;display:grid;gap:6px}.legend span{display:inline-flex;align-items:center;gap:5px}
-.swatch{width:9px;height:9px;border:1px solid #178262;border-radius:2px;background:var(--accent-bg)}.swatch.ref{border-color:#3683bd;background:var(--link-bg)}
+.swatch{width:9px;height:9px;border:1px solid #178262;border-radius:2px;background:var(--accent-bg)}.swatch.ref{border-color:#3683bd;background:var(--link-bg)}.swatch.review{border-color:#d9e3de;background:#fff;box-shadow:inset 3px 0 #ca801c}.swatch.note{position:relative;border-color:#d9e3de;background:#fff}.swatch.note::after{content:"";position:absolute;top:-1px;right:-1px;border-top:6px solid #7455a7;border-left:6px solid transparent}
 .bar{padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}.actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.actions label{font-size:11px;color:var(--sub);font-weight:650;margin-left:4px}
 button,input{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #cad9d1;background:white;border-radius:7px;padding:5px 9px;line-height:1.4}button:hover{background:#f1f8f4}button:focus-visible,input:focus-visible{outline:2px solid #087354;outline-offset:2px}button:disabled{opacity:.48;cursor:default}input{padding:5px 8px;border:1px solid #b9ccc1;border-radius:7px;width:124px;font:12px/1.7 Consolas,monospace}input[aria-invalid=true]{border-color:#a23623}
 .scroll{overflow:auto;max-height:max(250px,calc(100vh - 235px));scrollbar-color:#b4c6bd #f4f7f5}
@@ -33,7 +33,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #
 .summary{background:#f5faf7;border-left:3px solid #b7d9ca;border-radius:0 7px 7px 0;padding:5px 10px 7px;margin:0 0 12px}
 .summary[data-state=missingCache]{background:#fff8ea;border-color:#b5731b}
 #selected{font-family:Consolas,"Segoe UI",monospace;color:var(--accent);font-size:14px;overflow-wrap:anywhere}
-.amount{font-variant-numeric:tabular-nums;font-size:clamp(22px,2.5vw,31px);font-weight:700;line-height:1.23;margin:5px 0 2px;overflow-wrap:anywhere}.value-status{color:var(--sub);font-size:11px}.section-label{font-size:12px;font-weight:680;color:#34544a}.formula{margin:4px 0 13px;background:#f4f7f6;border:1px solid #e1e9e5;border-radius:7px;padding:8px 9px;overflow-wrap:anywhere;font:12px/1.6 Consolas,"Segoe UI",monospace;color:#243f36;max-height:130px;overflow:auto}
+.amount{font-variant-numeric:tabular-nums;font-size:clamp(22px,2.5vw,31px);font-weight:700;line-height:1.23;margin:5px 0 2px;overflow-wrap:anywhere}.value-status{color:var(--sub);font-size:11px}.section-label{display:block;margin:0;font-size:12px;font-weight:680;color:#34544a}.formula{margin:4px 0 13px;background:#f4f7f6;border:1px solid #e1e9e5;border-radius:7px;padding:8px 9px;overflow-wrap:anywhere;font:12px/1.6 Consolas,"Segoe UI",monospace;color:#243f36;max-height:130px;overflow:auto}
 .segment{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#edf2ef;border:1px solid #e0e9e3;border-radius:8px;padding:3px}.segment button{background:transparent;border-color:transparent;color:#466357;font-size:12px}.segment button[aria-pressed=true]{background:white;color:#075b45;font-weight:700;border-color:#c5ddd1;box-shadow:0 1px 3px #17372b12}
 .impact-pager{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:8px;color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}.impact-pager button{font-size:11px;padding:4px 7px}.impact-pager button+button{margin-left:4px}
 .links{border-collapse:collapse;width:100%;margin:7px 0 0;text-align:left}.links th,.links td{padding:6px 5px;border-bottom:1px solid var(--line);vertical-align:top}.links th{font-size:11px;color:var(--sub)}.links td:last-child{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.links th:last-child{text-align:right}.links td[colspan]{text-align:left;color:var(--sub)}.links button{color:#075e4b;text-align:left;font-size:12px;overflow-wrap:anywhere;max-width:100%;border-color:#d5e7de;background:#f8fcfa}
@@ -73,6 +73,8 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .trace-tree ul{margin:2px 0 4px 9px;padding-left:7px;border-left:1px solid #c9ddd3}
 .trace-row{display:flex;align-items:center;gap:5px;min-height:26px;padding:1px 0}
 .trace-tree button{padding:2px 6px;font-size:11px}
+/* Small buttons keep their look; the clickable area reaches 24px tall. */
+.trace-tree button,.review-detail button{position:relative}.trace-tree button::after,.review-detail button::after{content:"";position:absolute;inset:-2px 0}
 .trace-tree .trace-toggle{min-width:24px;font-weight:750;color:#075e4b}
 .trace-link{color:#075e4b}
 .trace-value{color:var(--sub);font-variant-numeric:tabular-nums;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -155,6 +157,8 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .review-detail{margin:0 0 12px;padding:7px 8px;font-size:12px;overflow-wrap:anywhere}
 .review-detail div{margin-top:4px}.review-detail button+button{margin-left:4px}
 .cell.needs-review{box-shadow:inset 3px 0 #ca801c}.cell.selected.needs-review{box-shadow:inset 0 0 0 2px #087354,inset 5px 0 #ca801c}
+/* Forced colors drop box-shadow, so the review mark becomes a border there. */
+@media(forced-colors:active){.cell.needs-review,.swatch.review{border-inline-start:3px solid CanvasText}}
 
 .check-trigger{font-size:12px;color:var(--accent)}
 .check-trigger[aria-expanded=true]{background:var(--accent-bg);border-color:#a9cfbf}
@@ -190,7 +194,7 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .sheet-list-items{max-height:min(320px,50vh);overflow:auto;display:flex;flex-direction:column;gap:2px}
 .sheet-list-item{text-align:left;border-color:transparent;background:transparent;color:#2f4a40;font-size:12px;overflow-wrap:anywhere}
 .sheet-list-item:hover,.sheet-list-item:focus-visible{background:#eef6f2}
-.sheet-list-item[aria-selected=true]{background:var(--accent-bg);color:#055c44;font-weight:700}
+.sheet-list-item[aria-current=true]{background:var(--accent-bg);color:#055c44;font-weight:700}
 .sheet-list-item.has-reference::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:6px;border-radius:50%;background:var(--link);vertical-align:middle}
 .sheet-list-items p{margin:4px 6px;color:var(--sub);font-size:12px}
 /* A sheet hidden in Excel: an eye with a stroke through it, and muted italic text. */

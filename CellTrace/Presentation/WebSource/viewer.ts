@@ -1,5 +1,5 @@
 'use strict';
-// Loading a workbook, rendering the selected cell, checks and page wiring. Loaded after the other viewer-*.js files.
+// Loading a workbook, rendering the inspected cell and page wiring. Loaded after the other viewer scripts.
 
 const searchNavigation = new SearchNavigation(() => cellSearchNavigation() ?? formulaSearchNavigation());
 
@@ -18,10 +18,8 @@ function loadWorkbook(data: WorkbookDto, revision = 0, report?: { includeReview:
   book.sheets = prepareSheets(data.sheets, report?.includeReview === true);
   book.index = indexFormulas(data.sheets);
   book.dependents = null;
-  selectStartCell(book.sheets.values().next().value!, previous);
-  $('welcome').hidden = true;
-  $('workspace').hidden = false;
-  $('drop-cue-text').textContent = 'ここに Excel ブックをドロップして切り替え';
+  resetNavigation(startCell(book.sheets.values().next().value!, previous));
+  showWorkspace();
   if (review.ready) updateCheckStatus();
   grid = null;
   render();
@@ -34,10 +32,14 @@ function resetSessionUi() {
   reviewOption.checked = false;
   $('check-status').textContent = '';
   $('formula-preview-help').removeAttribute('open');
-  pinnedCells.clear();
-  renderPinnedCells();
+  clearPinnedCells();
   formulaResults.reset();
   clearCellSearch();
+}
+function showWorkspace() {
+  $('welcome').hidden = true;
+  $('workspace').hidden = false;
+  $('drop-cue-text').textContent = 'ここに Excel ブックをドロップして切り替え';
 }
 function prepareSheets(sheets: readonly SheetDto[], includeReview: boolean): Map<string, ViewerSheet> {
   return new Map(
@@ -72,14 +74,16 @@ function indexFormulas(sheets: readonly SheetDto[]): Map<string, IndexedFormula>
     }
   return index;
 }
-function selectStartCell(first: ViewerSheet, previous: CellKey | null) {
+/** The kept cell when reloading the same file; otherwise the first sheet's first formula, or its first cell. */
+function startCell(first: ViewerSheet, previous: CellKey | null): CellKey {
   const kept = previous && book.sheets.get(norm(previous.sheet));
-  if (kept) {
-    nav.current = nav.origin = state(kept.name, selectionAddress(previous.addr, kept.merges));
-  } else {
-    const firstAddress = first.cells.find(c => c.formula)?.address ?? first.cells[0]?.address ?? 'A1';
-    nav.current = nav.origin = state(first.name, selectionAddress(firstAddress, first.merges));
-  }
+  if (kept) return state(kept.name, selectionAddress(previous.addr, kept.merges));
+  const firstAddress = first.cells.find(c => c.formula)?.address ?? first.cells[0]?.address ?? 'A1';
+  return state(first.name, selectionAddress(firstAddress, first.merges));
+}
+/** Starts navigation over at the given cell: no history, no expanded tree, the sources tab. */
+function resetNavigation(start: CellKey) {
+  nav.current = nav.origin = start;
   closeNavigationHistory();
   nav.back = [];
   nav.forward = [];
@@ -117,239 +121,34 @@ function render(focusGrid = false, viewport: NavigationSnapshot | null = null, a
     if (!viewport) keepCellVisible($('sheet-scroll'), $('grid'), selection);
   }
   renderReferences(sheet, point, relationship);
-  if (viewport) {
-    setScroll($('sheet-scroll'), viewport.grid);
-    setScroll(document.scrollingElement, viewport.page);
-  }
+  if (viewport) restoreViewport(viewport);
   if (announceJump && selection) selection.className += ' jump-target';
 }
-
-function renderPinButton() {
-  const pinButton = $('pin-current');
-  const current = inspectedCell();
-  if (!current) return;
-  const { sheet, addr } = current;
-  const pinned = pinnedCells.has(id(sheet, addr));
-  // An icon button: a filled pin when pinned. The label and tooltip carry the words.
-  pinButton.setAttribute('aria-label', pinned ? 'ピン留めを解除' : 'ピン留め');
-  pinButton.title = pinned ? 'このセルのピン留めを解除' : 'このセルをピン留め';
-  pinButton.setAttribute('aria-pressed', String(pinned));
-}
-function renderPinnedCells() {
-  $('pinned-panel').hidden = pinnedCells.size === 0;
-  $('pinned-count').textContent = `ピン留めしたセル（${pinnedCells.size}件）`;
-  $('pinned-list').replaceChildren(
-    ...Array.from(pinnedCells, ([key, target]) => {
-      const row = el('li');
-      const jump = button(key, () => go(target, { focusGrid: true }));
-      jump.className = 'pin-jump';
-      jump.title = key;
-      const remove = button('', () => {
-        pinnedCells.delete(key);
-        renderPinnedCells();
-        renderPinButton();
-        $('pin-current').focus({ preventScroll: true });
-      });
-      remove.className = 'icon-button unpin';
-      remove.title = 'ピン留めを解除';
-      remove.setAttribute('aria-label', `${key}のピン留めを解除`);
-      row.append(jump, remove);
-      return row;
-    }),
-  );
-}
-$('pin-current').addEventListener('click', () => {
-  const current = inspectedCell();
-  if (!current) return;
-  const key = id(current.sheet, current.addr);
-  if (!pinnedCells.delete(key)) pinnedCells.set(key, current);
-  renderPinnedCells();
-  renderPinButton();
-});
-
-const sourcePreview = new SourcePreview(cell, display);
-function renderSelection(sheet: string, addr: string, c: CellDto | undefined, refs: readonly FormulaReferenceDto[]) {
-  sourcePreview.clear();
-  renderPinButton();
-  $('sheet-title').textContent = sheet;
-  $('summary').setAttribute('data-state', c?.valueState ?? 'blank');
-  $('address').value = id(sheet, addr);
-  $('address').removeAttribute('aria-invalid');
-  $('selected').textContent = id(sheet, addr);
-  $('value').textContent = display(c);
-  $('formula').textContent = c?.formula ?? 'なし';
-  renderCopyButtons(c);
-  $('formula-preview-panel').hidden = !c?.formula;
-  renderFormulaValueLinks(sheet, c);
-  renderAnnotations(c?.annotations);
-  $('vstatus').textContent =
-    !c || c.valueState === 'blank'
-      ? '空白セル'
-      : c.valueState === 'cached'
-        ? '保存済みの結果'
-        : c.valueState === 'missingCache'
-          ? '保存値を取得できません'
-          : '入力値';
-  const origin = nav.origin ?? here();
-  $('origin').disabled = id(sheet, addr) === id(origin.sheet, origin.addr);
-  $('sources').setAttribute('aria-pressed', String(nav.mode === 'src'));
-  $('trace').setAttribute('aria-pressed', String(nav.mode === 'trace'));
-  $('impact').setAttribute('aria-pressed', String(nav.mode === 'impact'));
-  setTabCount('sources', '参照元', refs.length);
-  const point = pt(addr);
-  if (point) updateImpactCount(sheet, point);
-  if (formulaListIsOpen()) return;
-  const linkedSheets = new Set(refs.filter(r => r.sheet && r.sheet !== sheet).map(r => r.sheet));
-  $('tabs').replaceChildren(
-    ...[...book.sheets.values()].map(x => {
-      const b = button(x.name, () => openSheet(x));
-      b.setAttribute('aria-current', String(x.name === sheet));
-      markSheetButton(b, { name: x.name, hidden: x.isHidden === true, referenced: linkedSheets.has(x.name) });
-      return b;
-    }),
-  );
-}
-function renderFormulaValueLinks(currentSheet: string, cellSnapshot: CellDto | undefined) {
-  const parts = cellSnapshot?.formula
-    ? formulaValueParts(cellSnapshot.formula, cellSnapshot.analysis?.operands, cell, {
-        sheet: currentSheet,
-        sheetName: name => book.sheets.get(norm(name))?.name ?? null,
-      })
-    : [];
-  $('formula-preview').replaceChildren(
-    ...parts.map(part => {
-      if (!part.sheet || !part.address) return el('span', part.text);
-      const name = id(part.sheet, part.address);
-      const { sheet, address } = part;
-      const range = part.range ? rect(part.range) : null;
-      const link = button(part.text, () => go(state(sheet, address), { focusGrid: true, range }));
-      link.className = 'formula-value-link';
-      link.title = range ? id(sheet, range.addr) : name;
-      link.setAttribute('aria-label', part.text + '：' + link.title + 'へ移動');
-      sourcePreview.bind(link, { sheet, addr: address }, currentSheet);
-      return link;
-    }),
-  );
-}
-function renderAnnotations(annotations: CellDto['annotations']) {
-  $('annotations-panel').hidden = !annotations?.length;
-  $('annotations-list').replaceChildren(
-    ...(annotations ?? []).map(annotation => {
-      const entry = el('article');
-      entry.className = annotation.isReply ? 'annotation reply' : 'annotation';
-      const type = annotation.kind === 'note' ? 'メモ' : annotation.isReply ? '返信' : 'コメント';
-      const head = el('div', type + (annotation.author ? ' · ' + annotation.author : ''));
-      head.className = 'annotation-label';
-      const body = el('p', annotation.text);
-      body.className = 'annotation-text';
-      entry.append(head, body);
-      return entry;
-    }),
-  );
-}
-
-// ---- Checks ---------------------------------------------------------------------------------
-
-function openReviewCell(target: CellKey) {
-  go(target, { focusGrid: true });
-}
-const formulaResults = new FormulaResultsPanel(target => go(state(target.sheet, target.addr), { focusGrid: true }));
-$('formula-results-open').addEventListener('click', () => {
-  if (nav.current) formulaResults.toggle(book.sheets.values());
-});
-$('review-enabled').addEventListener('change', () =>
-  setFormulaReview(($('review-enabled') as HTMLInputElement).checked),
-);
-function setFormulaReview(enabled: boolean): void {
-  if (book.reportMode) return;
-  review.enabled = enabled;
-  if (enabled && !review.ready && !review.pending) {
-    review.pending = true;
-    const bridge =
-      typeof window === 'undefined'
-        ? undefined
-        : (window as unknown as { chrome?: { webview?: ViewerBridge } }).chrome?.webview;
-    if (bridge) bridge.postMessage(ViewerCommand.FormulaReview);
-    else {
-      receiveFormulaReview(book.revision, null);
-      return;
-    }
-  }
-  updateCheckStatus();
-  refreshFormulaListReview();
-  render();
-}
-function receiveFormulaReview(revision: number, response: readonly FormulaReviewResponse[] | null): void {
-  if (revision !== book.revision || !review.pending) return;
-  review.pending = false;
-  if (response === null) {
-    review.enabled = false;
-    formulaResults.updatePatterns(book.sheets.values(), false, false);
-    ($('review-enabled') as HTMLInputElement).checked = false;
-    $('check-status').textContent = 'チェックできませんでした。もう一度お試しください。';
-  } else {
-    for (const { name, findings } of response) {
-      const marks = book.sheets.get(norm(name))?.reviewByAddress;
-      for (const finding of findings) marks?.set(finding.address, finding);
-    }
-    review.ready = true;
-    updateCheckStatus();
-  }
-  refreshFormulaListReview();
-  render();
-}
-function updateCheckStatus(): void {
-  formulaResults.updatePatterns(book.sheets.values(), review.enabled, review.ready);
-  const count = review.ready ? [...book.sheets.values()].reduce((n, s) => n + s.reviewByAddress.size, 0) : 0;
-  $('check-status').textContent = !review.enabled
-    ? ''
-    : review.pending
-      ? 'チェック中…'
-      : count
-        ? '要確認 ' + count + '件'
-        : '数式のずれの候補はありません。';
+function restoreViewport(viewport: NavigationSnapshot) {
+  setScroll($('sheet-scroll'), viewport.grid);
+  setScroll(document.scrollingElement, viewport.page);
 }
 
 // ---- Page wiring ----------------------------------------------------------------------------
 
-installPanelSplitter($('workspace'), $('panel-splitter'), $('detail-panel'));
-const sheetList = installSheetList(
-  $('sheet-list-toggle') as HTMLButtonElement,
-  $('sheet-list'),
-  $('sheet-list-filter') as HTMLInputElement,
-  $('sheet-list-items'),
-  () => {
-    const current = nav.current?.sheet;
-    const referenced = new Set(
-      active()
-        .refs.filter(r => r.sheet && r.sheet !== current)
-        .map(r => r.sheet),
-    );
-    return [...book.sheets.values()].map(sheet => ({
-      name: sheet.name,
-      current: sheet.name === current,
-      referenced: referenced.has(sheet.name),
-      hidden: sheet.isHidden === true,
-    }));
-  },
-  name => {
-    const sheet = book.sheets.get(norm(name));
-    if (sheet) openSheet(sheet, true);
-  },
-);
-// Like Excel's right-click on the sheet navigation, a right-click on the tabs opens the full list.
-$('tabs').addEventListener('contextmenu', e => {
-  e.preventDefault();
-  sheetList.show();
-});
-installCellCopy(
-  () => {
-    const current = inspectedCell();
-    return current ? { ...current, cell: cell(current.sheet, current.addr) } : null;
-  },
-  message => ($('status').textContent = message),
-);
-if (typeof ResizeObserver !== 'undefined') {
+/** The sheet list's entries: every sheet, marking the current one and the ones the current cell refers to. */
+function sheetListEntries() {
+  const current = nav.current?.sheet;
+  const referenced = new Set(
+    active()
+      .refs.filter(r => r.sheet && r.sheet !== current)
+      .map(r => r.sheet),
+  );
+  return [...book.sheets.values()].map(sheet => ({
+    name: sheet.name,
+    current: sheet.name === current,
+    referenced: referenced.has(sheet.name),
+    hidden: sheet.isHidden === true,
+  }));
+}
+/** Redraws the grid at most once a frame when the window or the sheet area changes size. */
+function watchGridSize() {
+  if (typeof ResizeObserver === 'undefined') return;
   let pendingFrame = 0;
   const scheduleGridResize = () => {
     if (pendingFrame) return;
@@ -362,44 +161,29 @@ if (typeof ResizeObserver !== 'undefined') {
   gridObserver.observe($('sheet-scroll'));
   window.addEventListener('resize', scheduleGridResize);
 }
-$('jump').addEventListener('submit', e => {
+
+installPanelSplitter($('workspace'), $('panel-splitter'), $('detail-panel'));
+const sheetList = installSheetList(
+  $('sheet-list-toggle') as HTMLButtonElement,
+  $('sheet-list'),
+  $('sheet-list-filter') as HTMLInputElement,
+  $('sheet-list-items'),
+  sheetListEntries,
+  name => {
+    const sheet = book.sheets.get(norm(name));
+    if (sheet) openSheet(sheet, true);
+  },
+);
+// Like Excel's right-click on the sheet navigation, a right-click on the tabs opens the full list.
+$('tabs').addEventListener('contextmenu', e => {
   e.preventDefault();
-  const query = $('address').value.trim();
-  if (!query || !nav.current) return;
-  const [sh, rest] = split(query.replace('！', '!'));
-  const sheet = sh ? sheetKey(sh) : nav.current.sheet;
-  const addr = pt(rest.trim().normalize('NFKC'));
-  $('address').removeAttribute('aria-invalid');
-  if (sheet && addr) {
-    clearCellSearch();
-    go(state(sheet, addr.addr), { setOrigin: true, focusGrid: true });
-    return;
-  }
-  if (sh && addr) {
-    clearCellSearch();
-    $('address').setAttribute('aria-invalid', 'true');
-    $('status').textContent = 'シートが見つかりません：' + sh;
-    return;
-  }
-  const result = searchWorkbookCells(query, book.sheets.values(), nav.current.sheet, display);
-  startCellSearch(query, result);
+  sheetList.show();
 });
-function dismissSheetSearch() {
-  clearCellSearch();
-  $('address').focus();
-}
-$('close-search').addEventListener('click', dismissSheetSearch);
-$('cell-match-clear').addEventListener('click', dismissSheetSearch);
-$('address').addEventListener('input', () => {
-  clearCellSearch();
-  $('address').removeAttribute('aria-invalid');
-});
-$('address').addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('cell-search').hidden) {
-    e.preventDefault();
-    clearCellSearch();
-  }
-});
+installCellCopy(() => {
+  const current = inspectedCell();
+  return current ? { ...current, cell: cell(current.sheet, current.addr) } : null;
+}, reportStatus);
+watchGridSize();
 $('sources').addEventListener('click', () => setReferenceMode('src'));
 $('trace').addEventListener('click', () => setReferenceMode('trace'));
 $('impact').addEventListener('click', () => setReferenceMode('impact'));

@@ -14,13 +14,11 @@ internal static class FormulaOperands
     public static FormulaOperand? Substitute(string formula, int offset, SymbolRange span, FormulaReference reference,
         bool acceptsText)
     {
-        var start = offset + span.Start;
-        var length = span.Length;
-        if (start < 0 || length <= 0 || start + length > formula.Length
-            || formula.AsSpan(start, length).Contains(':'))
-        {
+        if (TextStart(formula, offset, span) is not { } start)
             return null;
-        }
+        var length = span.Length;
+        if (formula.AsSpan(start, length).Contains(':'))
+            return null;
         if (reference.Literal is { } literal
             && double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
             && double.IsFinite(number))
@@ -38,17 +36,8 @@ internal static class FormulaOperands
     /// </summary>
     public static FormulaOperand? ReferenceLink(string formula, int offset, SymbolRange span, FormulaReference reference)
     {
-        var start = offset + span.Start;
-        if (reference.Sheet is null || start < 0 || span.Length <= 0 || start + span.Length > formula.Length)
-            return null;
-        var text = formula.AsSpan(start, span.Length);
-        // The address follows the last '!'; a sheet name cannot contain ':'.
-        var cells = text[(text.LastIndexOf('!') + 1)..];
-        var colon = cells.IndexOf(':');
-        var written = colon < 0
-            ? CellAddress(cells) is not null
-            : CellAddress(cells[..colon]) is not null && CellAddress(cells[(colon + 1)..]) is not null;
-        if (!written)
+        if (reference.Sheet is null || TextStart(formula, offset, span) is not { } start
+            || !IsWrittenAsCells(formula.AsSpan(start, span.Length)))
             return null;
         var single = reference.R1 == reference.R2 && reference.C1 == reference.C2;
         return new(start, span.Length, reference.Sheet, SheetAreas.Address(reference.R1, reference.C1), null,
@@ -61,9 +50,8 @@ internal static class FormulaOperands
     /// </summary>
     public static FormulaOperand? NamedLink(string formula, int offset, SymbolRange span, FormulaReference reference)
     {
-        var start = offset + span.Start;
         if (reference.Sheet is null || reference.Literal is not null
-            || start < 0 || span.Length <= 0 || start + span.Length > formula.Length
+            || TextStart(formula, offset, span) is not { } start
             || (reference.R1 == 1 && reference.R2 == 1048576) || (reference.C1 == 1 && reference.C2 == 16384))
             return null;
         var single = reference.R1 == reference.R2 && reference.C1 == reference.C2;
@@ -82,8 +70,7 @@ internal static class FormulaOperands
             || node.Children is not { Count: 1 or 2 } args
             || (args.Count == 2 && args[1] is not { Kind: FormulaNodeKind.Literal, Text: "TRUE" }))
             return null;
-        var start = offset + node.Span.Start;
-        if (start < 0 || node.Span.Length <= 0 || start + node.Span.Length > formula.Length)
+        if (TextStart(formula, offset, node.Span) is not { } start)
             return null;
         var parts = new List<IndirectPart>();
         return CollectIndirectParts(args[0], sheet, parts, areas) && parts.Count <= 16
@@ -110,6 +97,24 @@ internal static class FormulaOperands
             default:
                 return false;
         }
+    }
+
+    /// <summary>Where the parsed part starts in the formula text; null when the span lies outside it.</summary>
+    private static int? TextStart(string formula, int offset, SymbolRange span)
+    {
+        var start = offset + span.Start;
+        return start >= 0 && span.Length > 0 && start + span.Length <= formula.Length ? start : null;
+    }
+
+    /// <summary>Whether a reference is written as a cell or cell:cell, not as whole rows or columns.</summary>
+    private static bool IsWrittenAsCells(ReadOnlySpan<char> text)
+    {
+        // The address follows the last '!'; a sheet name cannot contain ':'.
+        var cells = text[(text.LastIndexOf('!') + 1)..];
+        var colon = cells.IndexOf(':');
+        return colon < 0
+            ? CellAddress(cells) is not null
+            : CellAddress(cells[..colon]) is not null && CellAddress(cells[(colon + 1)..]) is not null;
     }
 
     private static string? CellAddress(ReadOnlySpan<char> text)

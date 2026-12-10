@@ -43,18 +43,14 @@ function installSheetList(
 
   function render() {
     shown = filterSheetList(entries(), filter.value);
-    list.replaceChildren(
-      ...(shown.length
-        ? shown.map(entry => {
-            const item = button(entry.name, () => choose(entry.name));
-            item.className = 'sheet-list-item';
-            item.setAttribute('role', 'option');
-            item.setAttribute('aria-selected', String(entry.current));
-            markSheetButton(item, entry);
-            return item;
-          })
-        : [el('p', '一致するシートはありません。')]),
-    );
+    list.replaceChildren(...(shown.length ? shown.map(listItem) : [el('p', '一致するシートはありません。')]));
+  }
+  function listItem(entry: SheetListEntry) {
+    const item = button(entry.name, () => choose(entry.name));
+    item.className = 'sheet-list-item';
+    item.setAttribute('aria-current', String(entry.current));
+    markSheetButton(item, entry);
+    return item;
   }
   function show() {
     filter.value = '';
@@ -79,28 +75,35 @@ function installSheetList(
     all[Math.max(0, Math.min(all.length - 1, from + step))]!.focus();
   }
 
-  toggle.addEventListener('click', () => (panel.hidden ? show() : hide(true)));
-  filter.addEventListener('input', render);
-  panel.addEventListener('keydown', e => {
+  /** Escape closes; arrows, Home and End move through the list; Enter in the filter opens the first match. */
+  function handleKey(e: KeyboardEvent): boolean {
     if (e.key === 'Escape') {
-      e.preventDefault();
       hide(true);
-      return;
+      return true;
     }
     const all = items();
     const index = all.indexOf(e.target as HTMLButtonElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
       // From the filter box, Down enters the list at the first sheet.
       moveFocus(index < 0 ? -1 : index, e.key === 'ArrowDown' ? 1 : -1);
-    } else if (e.key === 'Home' || e.key === 'End') {
-      if (index < 0) return;
-      e.preventDefault();
-      moveFocus(e.key === 'Home' ? 0 : all.length - 1, 0);
-    } else if (e.key === 'Enter' && e.target === filter) {
-      e.preventDefault();
-      if (shown[0]) choose(shown[0].name);
+      return true;
     }
+    if (e.key === 'Home' || e.key === 'End') {
+      if (index < 0) return false;
+      moveFocus(e.key === 'Home' ? 0 : all.length - 1, 0);
+      return true;
+    }
+    if (e.key === 'Enter' && e.target === filter) {
+      if (shown[0]) choose(shown[0].name);
+      return true;
+    }
+    return false;
+  }
+
+  toggle.addEventListener('click', () => (panel.hidden ? show() : hide(true)));
+  filter.addEventListener('input', render);
+  panel.addEventListener('keydown', e => {
+    if (handleKey(e)) e.preventDefault();
   });
   // Close when focus moves elsewhere on the page (a click outside, Tab past the last sheet).
   panel.addEventListener('focusout', e => {

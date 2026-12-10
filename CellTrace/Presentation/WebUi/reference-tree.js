@@ -10,12 +10,9 @@ function createReferenceTree(root, api, view) {
     tree.append(makeCell(root, source, new Set(), 0, 'root', true));
     return tree;
     function makeCell(ref, item, path, depth, branchKey, isRoot = false) {
-        const node = el('li');
+        const { node, row } = traceNode();
         const key = id(ref.sheet, ref.addr);
         node.className = 'trace-node';
-        const row = el('div');
-        row.className = 'trace-row';
-        node.append(row);
         const label = cellLabel(ref, isRoot);
         const value = el('span', api.display(item));
         value.className = 'trace-value';
@@ -26,15 +23,7 @@ function createReferenceTree(root, api, view) {
         if (!cycle && depth < traceDepthLimit && (refs.length || warnings.length)) {
             const branch = new Set(path);
             branch.add(key);
-            setBranch(node, row, key, branchKey, () => {
-                const children = el('ul');
-                refs.forEach((child, i) => children.append(makeReference(child, branch, depth + 1, branchKey + '/r' + i)));
-                for (const warning of warnings)
-                    children.append(message(warning));
-                if (!refs.length)
-                    children.append(message('確定できた参照元なし'));
-                return children;
-            }, isRoot);
+            setBranch(node, row, key, branchKey, () => referenceList(refs, warnings, branch, depth, branchKey), isRoot);
         }
         else if (cycle || (depth >= traceDepthLimit && (refs.length || warnings.length))) {
             row.append(el('span', cycle ? '循環参照' : 'ここから先はセルを開いて表示'));
@@ -46,80 +35,87 @@ function createReferenceTree(root, api, view) {
         row.append(label, value);
         return node;
     }
+    /** A cell's children: each reference, then the warnings. */
+    function referenceList(refs, warnings, path, depth, branchKey) {
+        const children = el('ul');
+        refs.forEach((child, i) => children.append(makeReference(child, path, depth + 1, branchKey + '/r' + i)));
+        for (const warning of warnings)
+            children.append(message(warning));
+        if (!refs.length)
+            children.append(message('確定できた参照元なし'));
+        return children;
+    }
     function makeReference(ref, path, depth, branchKey) {
-        if (ref.literal != null) {
-            const node = el('li');
-            const row = el('div');
-            row.className = 'trace-row';
-            row.append(el('span', ref.alias + '（定数）'), el('span', ref.literal));
-            node.append(row);
-            return node;
-        }
-        if (api.unavailableLabel && !api.sheet(ref.sheet)) {
-            const node = el('li'), row = el('div');
-            row.className = 'trace-row';
-            row.append(el('span', (ref.alias ? ref.alias + ' → ' : '') + id(ref.sheet, ref.addr)), el('span', api.unavailableLabel));
-            node.append(row);
-            return node;
-        }
+        if (ref.literal != null)
+            return textRow(ref.alias + '（定数）', ref.literal);
+        if (api.unavailableLabel && !api.sheet(ref.sheet))
+            return textRow((ref.alias ? ref.alias + ' → ' : '') + id(ref.sheet, ref.addr), api.unavailableLabel);
         if (ref.r1 === ref.r2 && ref.c1 === ref.c2) {
             const addr = ab(ref.c1) + ref.r1;
             return makeCell({ ...ref, addr }, api.lookup(ref.sheet, addr), path, depth, branchKey);
         }
-        const node = el('li'), row = el('div');
-        row.className = 'trace-row';
-        node.append(row);
+        return makeRange(ref, path, depth, branchKey);
+    }
+    function makeRange(ref, path, depth, branchKey) {
+        const { node, row } = traceNode();
         if (depth < traceDepthLimit)
-            setBranch(node, row, id(ref.sheet, ref.addr), branchKey, () => {
-                const list = el('ul');
-                const items = rangeCells(ref);
-                let next = items.next();
-                const load = () => {
-                    let firstNew = null;
-                    for (let i = 0; i < rangePageSize && !next.done; i++) {
-                        const item = next.value;
-                        const row = makeCell({ sheet: ref.sheet, addr: item.address }, item, path, depth + 1, branchKey + '/c' + item.address);
-                        firstNew ??= row;
-                        list.insertBefore(row, loadRow);
-                        next = items.next();
-                    }
-                    loadRow.hidden = next.done === true;
-                    return firstNew;
-                };
-                if (next.done) {
-                    list.append(message('この範囲に表示できる値・数式なし'));
-                    return list;
-                }
-                const loadRow = el('li');
-                const more = button('次の' + rangePageSize + '件を表示', () => {
-                    view.pages.set(branchKey, (view.pages.get(branchKey) ?? 1) + 1);
-                    const firstNew = load();
-                    if (loadRow.hidden)
-                        firstNew?.children[0]?.children[0]?.focus();
-                });
-                loadRow.append(more);
-                list.append(loadRow);
-                const pageCount = view.pages.get(branchKey) ?? 1;
-                for (let page = 0; page < pageCount && !next.done; page++)
-                    load();
-                return list;
-            }, false);
+            setBranch(node, row, id(ref.sheet, ref.addr), branchKey, () => rangeList(ref, path, depth, branchKey), false);
         row.append(cellLabel(ref, false), el('span', '範囲'));
         return node;
     }
-    function* rangeCells(ref) {
-        const sheet = api.sheet(ref.sheet);
-        if (!sheet)
-            return;
-        if (!rowCache.has(sheet)) {
-            const points = sheet.cells.flatMap(item => {
+    /** A range's cells with values or formulas, shown a page at a time; the pages shown are remembered. */
+    function rangeList(ref, path, depth, branchKey) {
+        const list = el('ul');
+        const items = rangeCells(ref);
+        let next = items.next();
+        if (next.done) {
+            list.append(message('この範囲に表示できる値・数式なし'));
+            return list;
+        }
+        const loadRow = el('li');
+        const load = () => {
+            let firstNew = null;
+            for (let i = 0; i < rangePageSize && !next.done; i++) {
+                const item = next.value;
+                const row = makeCell({ sheet: ref.sheet, addr: item.address }, item, path, depth + 1, branchKey + '/c' + item.address);
+                firstNew ??= row;
+                list.insertBefore(row, loadRow);
+                next = items.next();
+            }
+            loadRow.hidden = next.done === true;
+            return firstNew;
+        };
+        const more = button('次の' + rangePageSize + '件を表示', () => {
+            view.pages.set(branchKey, (view.pages.get(branchKey) ?? 1) + 1);
+            const firstNew = load();
+            if (loadRow.hidden)
+                firstNew?.children[0]?.children[0]?.focus();
+        });
+        loadRow.append(more);
+        list.append(loadRow);
+        const pageCount = view.pages.get(branchKey) ?? 1;
+        for (let page = 0; page < pageCount && !next.done; page++)
+            load();
+        return list;
+    }
+    /** The sheet's cells with values or formulas, sorted by row then column; built once per sheet. */
+    function sortedValueCells(sheet) {
+        let points = rowCache.get(sheet);
+        if (!points) {
+            points = sheet.cells.flatMap(item => {
                 const point = pt(item.address);
                 return point && (item.value != null || item.formula) ? [{ item, ...point }] : [];
             });
             points.sort((a, b) => a.r - b.r || a.c - b.c);
             rowCache.set(sheet, points);
         }
-        const points = rowCache.get(sheet) ?? [];
+        return points;
+    }
+    function* rangeCells(ref) {
+        const sheet = api.sheet(ref.sheet);
+        if (!sheet)
+            return;
+        const points = sortedValueCells(sheet);
         let lo = 0, hi = points.length;
         while (lo < hi) {
             const mid = (lo + hi) >>> 1;
@@ -165,6 +161,18 @@ function createReferenceTree(root, api, view) {
         b.title = name;
         api.preview?.(b, ref);
         return b;
+    }
+    function traceNode() {
+        const node = el('li'), row = el('div');
+        row.className = 'trace-row';
+        node.append(row);
+        return { node, row };
+    }
+    /** A row that only shows text, such as a named constant or a sheet left out of the report. */
+    function textRow(label, value) {
+        const { node, row } = traceNode();
+        row.append(el('span', label), el('span', value));
+        return node;
     }
     function message(text, tag = 'li') {
         const node = el(tag, text);

@@ -18,6 +18,16 @@ function sourcePreviewViewport(anchor) {
     const c1 = Math.max(1, Math.min(16384 - sourcePreviewColumns + 1, anchor.c - 1));
     return { r1, r2: r1 + sourcePreviewRows - 1, c1, c2: c1 + sourcePreviewColumns - 1 };
 }
+function inTargetRange(target, r, c) {
+    return (target.r1 !== undefined &&
+        target.r2 !== undefined &&
+        target.c1 !== undefined &&
+        target.c2 !== undefined &&
+        r >= target.r1 &&
+        r <= target.r2 &&
+        c >= target.c1 &&
+        c <= target.c2);
+}
 class SourcePreview {
     read;
     value;
@@ -87,17 +97,26 @@ class SourcePreview {
             return;
         }
         this.shown = trigger;
-        const bounds = sourcePreviewViewport(anchor);
-        const cellValue = this.read(target.sheet, anchor.addr);
-        const saved = this.value(cellValue);
+        this.renderSummary(target, anchor, this.focused === trigger);
+        this.renderGrid(target, anchor);
+        const card = $('source-preview');
+        card.hidden = false;
+        this.place(card, trigger);
+    }
+    /** The target's name and saved value; a focused link also has them read out. */
+    renderSummary(target, anchor, announce) {
+        const saved = this.value(this.read(target.sheet, anchor.addr));
         const title = id(target.sheet, target.addr);
         const isRange = anchor.addr !== target.addr;
         $('source-preview-target').textContent = title;
         $('source-preview-value').textContent = (isRange ? anchor.addr + '（範囲の先頭）: ' : '保存値: ') + saved;
-        const label = $('source-preview-announcement');
-        label.textContent =
-            this.focused === trigger ? title + '、' + (isRange ? '範囲の先頭、' : '') + saved + '。Enterで移動します。' : '';
-        const table = $('source-preview-grid');
+        $('source-preview-announcement').textContent = announce
+            ? title + '、' + (isRange ? '範囲の先頭、' : '') + saved + '。Enterで移動します。'
+            : '';
+    }
+    /** The cells around the anchor, marking the anchor and the rest of the target range. */
+    renderGrid(target, anchor) {
+        const bounds = sourcePreviewViewport(anchor);
         const header = el('thead'), headings = el('tr');
         headings.append(el('th', ''));
         for (let c = bounds.c1; c <= bounds.c2; c++) {
@@ -111,30 +130,22 @@ class SourcePreview {
             const row = el('tr'), rowHead = el('th', String(r));
             rowHead.scope = 'row';
             row.append(rowHead);
-            for (let c = bounds.c1; c <= bounds.c2; c++) {
-                const addr = ab(c) + r, item = this.read(target.sheet, addr);
-                const text = item ? this.value(item) : '';
-                const td = el('td', text);
-                td.title = text;
-                if (addr === anchor.addr)
-                    td.className = 'source-preview-anchor';
-                else if (target.r1 !== undefined &&
-                    target.r2 !== undefined &&
-                    target.c1 !== undefined &&
-                    target.c2 !== undefined &&
-                    r >= target.r1 &&
-                    r <= target.r2 &&
-                    c >= target.c1 &&
-                    c <= target.c2)
-                    td.className = 'source-preview-range';
-                row.append(td);
-            }
+            for (let c = bounds.c1; c <= bounds.c2; c++)
+                row.append(this.gridCell(target, anchor, r, c));
             tbody.append(row);
         }
-        table.replaceChildren(header, tbody);
-        const card = $('source-preview');
-        card.hidden = false;
-        this.place(card, trigger);
+        $('source-preview-grid').replaceChildren(header, tbody);
+    }
+    gridCell(target, anchor, r, c) {
+        const addr = ab(c) + r, item = this.read(target.sheet, addr);
+        const text = item ? this.value(item) : '';
+        const td = el('td', text);
+        td.title = text;
+        if (addr === anchor.addr)
+            td.className = 'source-preview-anchor';
+        else if (inTargetRange(target, r, c))
+            td.className = 'source-preview-range';
+        return td;
     }
     place(card, trigger) {
         const at = trigger.getBoundingClientRect();

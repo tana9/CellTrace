@@ -1,3 +1,4 @@
+// Cell addresses: column letters, A1 parsing, ranges, sheet-qualified names and merged-cell selection.
 // Match C#'s OrdinalIgnoreCase: upper-case one character at a time and keep any character whose
 // upper case is longer (toUpperCase turns ß into SS, which C# never treats as equal).
 const norm = (s: string) =>

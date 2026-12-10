@@ -3,6 +3,7 @@ using ClosedXML.Parser;
 
 namespace CellTrace.Infrastructure.Excel;
 
+/// <summary>Turns a structured table reference into the cells it covers; returns why when it cannot.</summary>
 internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet, TableSnapshot Table)> tables)
 {
     private readonly ILookup<string, (string Sheet, TableSnapshot Table)> _byName =
@@ -30,24 +31,9 @@ internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet
         if (!TryColumns(table, node.FirstColumn, node.LastColumn, out var left, out var right))
             return "テーブルの列を特定できません: " + tableName;
 
-        var (top, bottom) = node.StructuredArea switch
-        {
-            StructuredReferenceArea.All => (table.FirstRow, table.LastRow),
-            StructuredReferenceArea.Headers when table.HasHeader => (table.FirstRow, table.FirstRow),
-            StructuredReferenceArea.Totals when table.HasTotals => (table.LastRow, table.LastRow),
-            StructuredReferenceArea.Headers or StructuredReferenceArea.Totals => (0, 0),
-            _ => (table.FirstRow + (table.HasHeader ? 1 : 0), table.LastRow - (table.HasTotals ? 1 : 0))
-        };
+        var (top, bottom) = Rows(table, node.StructuredArea);
         if (top <= 0 || bottom < top)
-        {
-            var reason = node.StructuredArea switch
-            {
-                StructuredReferenceArea.Headers => "見出し行なし",
-                StructuredReferenceArea.Totals => "集計行なし",
-                _ => "データ行なし"
-            };
-            return reason + ": " + tableName;
-        }
+            return MissingRows(node.StructuredArea) + ": " + tableName;
 
         sheet = tableSheet;
         area = new ReferenceArea(Point(top, left), Point(bottom, right));
@@ -75,8 +61,7 @@ internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet
         if (candidates.MoveNext())
             return "同じ行の参照先テーブルを一意に特定できません";
 
-        var firstDataRow = table.FirstRow + (table.HasHeader ? 1 : 0);
-        var lastDataRow = table.LastRow - (table.HasTotals ? 1 : 0);
+        var (firstDataRow, lastDataRow) = DataRows(table);
         if (row < firstDataRow || row > lastDataRow)
             return "数式の行はテーブルのデータ行ではありません: " + table.Name;
         if (!TryColumns(table, node.FirstColumn, node.LastColumn, out var left, out var right))
@@ -87,53 +72,25 @@ internal sealed class StructuredTableReferenceResolver(IEnumerable<(string Sheet
         return null;
     }
 
-    /// <summary>
-    /// Reads Table[@Column] (this row's cell of a column) from the formula text: the parser reports it as a column
-    /// whose name starts with @. Other nodes are returned unchanged.
-    /// </summary>
-    internal static FormulaNode NormalizeThisRowShorthand(string formula, int offset, FormulaNode node)
+    /// <summary>The rows an area of the table covers; (0, 0) when the table has no such row.</summary>
+    private static (int Top, int Bottom) Rows(TableSnapshot table, StructuredReferenceArea area) => area switch
     {
-        if (node.StructuredArea != StructuredReferenceArea.None || node.FirstColumn is not { } first
-            || !first.StartsWith('@'))
-            return node;
+        StructuredReferenceArea.All => (table.FirstRow, table.LastRow),
+        StructuredReferenceArea.Headers when table.HasHeader => (table.FirstRow, table.FirstRow),
+        StructuredReferenceArea.Totals when table.HasTotals => (table.LastRow, table.LastRow),
+        StructuredReferenceArea.Headers or StructuredReferenceArea.Totals => (0, 0),
+        _ => DataRows(table)
+    };
 
-        // The parser represents [@Column] as a column whose name starts with @.
-        // Check the source token so an escaped literal column such as ['@Column] is not mistaken for a row selector.
-        var start = offset + node.Span.Start;
-        var end = start + node.Span.Length;
-        if (start < 0 || end <= start || end > formula.Length)
-            return node;
+    private static (int First, int Last) DataRows(TableSnapshot table) =>
+        (table.FirstRow + (table.HasHeader ? 1 : 0), table.LastRow - (table.HasTotals ? 1 : 0));
 
-        var token = formula.AsSpan(start, end - start);
-        var bracket = token.IndexOf('[');
-        if (bracket < 0 || !token[bracket..].StartsWith("[@", StringComparison.Ordinal))
-            return node;
-
-        var columnToken = token[(bracket + 2)..];
-        if (columnToken.StartsWith("[", StringComparison.Ordinal) && !columnToken.EndsWith("]]", StringComparison.Ordinal)
-            && end < formula.Length && formula[end] == ']')
-        {
-            end++;
-            columnToken = formula.AsSpan(start + bracket + 2, end - start - bracket - 2);
-        }
-        if (columnToken.StartsWith("[", StringComparison.Ordinal) && columnToken.EndsWith("]]", StringComparison.Ordinal))
-            columnToken = columnToken[1..^2];
-        else if (columnToken.EndsWith("]", StringComparison.Ordinal))
-            columnToken = columnToken[..^1];
-        else
-            return node with { StructuredArea = StructuredReferenceArea.ThisRow, FirstColumn = "" };
-
-        if (columnToken.IsEmpty || columnToken.Contains('[') || columnToken.Contains(']'))
-            return node with { StructuredArea = StructuredReferenceArea.ThisRow, FirstColumn = "" };
-        var column = columnToken.ToString();
-        return node with
-        {
-            StructuredArea = StructuredReferenceArea.ThisRow,
-            FirstColumn = column,
-            LastColumn = column,
-            Span = new SymbolRange(node.Span.Start, end - offset)
-        };
-    }
+    private static string MissingRows(StructuredReferenceArea area) => area switch
+    {
+        StructuredReferenceArea.Headers => "見出し行なし",
+        StructuredReferenceArea.Totals => "集計行なし",
+        _ => "データ行なし"
+    };
 
     private static bool ContainsCell(TableSnapshot table, int row, int column) =>
         table.FirstRow <= row && row <= table.LastRow &&

@@ -1,13 +1,11 @@
 'use strict';
 
-function installPanelSplitter(layout: HTMLElement, handle: HTMLElement, detail: HTMLElement) {
-  const initialWidth = 330,
-    minWidth = 260,
-    maxWidth = 720,
-    minSheetWidth = 345,
-    gutter = 16;
+/**
+ * The detail panel's width kept between visits. Storage can be missing or blocked (a saved report opened from
+ * a file); the width then just resets.
+ */
+function detailWidthStore() {
   const storageKey = 'celltrace.detailWidth';
-  // Storage can be missing or blocked (a saved report opened from a file); the width then just resets.
   const storage = (() => {
     try {
       return globalThis.localStorage ?? null;
@@ -15,7 +13,26 @@ function installPanelSplitter(layout: HTMLElement, handle: HTMLElement, detail: 
       return null;
     }
   })();
-  const saved = Number(storage?.getItem(storageKey));
+  return {
+    load: () => Number(storage?.getItem(storageKey)),
+    save(width: number) {
+      try {
+        storage?.setItem(storageKey, String(width));
+      } catch {
+        /* full or blocked storage: keep the width for this session only */
+      }
+    },
+  };
+}
+
+function installPanelSplitter(layout: HTMLElement, handle: HTMLElement, detail: HTMLElement) {
+  const initialWidth = 330,
+    minWidth = 260,
+    maxWidth = 720,
+    minSheetWidth = 345,
+    gutter = 16;
+  const store = detailWidthStore();
+  const saved = store.load();
   let preferred = Number.isFinite(saved) && saved >= minWidth ? Math.min(saved, maxWidth) : initialWidth;
   // The stylesheet also clamps the width to the window, so a saved width can be applied before layout.
   if (preferred !== initialWidth) layout.style.setProperty('--detail-width', preferred + 'px');
@@ -29,11 +46,7 @@ function installPanelSplitter(layout: HTMLElement, handle: HTMLElement, detail: 
     if (!drag) save();
   }
   function save() {
-    try {
-      storage?.setItem(storageKey, String(preferred));
-    } catch {
-      /* full or blocked storage: keep the width for this session only */
-    }
+    store.save(preferred);
   }
   function refreshAria() {
     handle.setAttribute('aria-valuemax', String(limit()));

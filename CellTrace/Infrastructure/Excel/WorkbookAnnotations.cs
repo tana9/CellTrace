@@ -30,7 +30,16 @@ internal static class WorkbookAnnotations
     private static IEnumerable<SheetAnnotation> ReadSheet(
         string sheet, WorksheetPart part, ILookup<string, Threads.Person> people)
     {
-        var threaded = part.WorksheetThreadedCommentsParts
+        var threaded = ReadThreadedComments(sheet, part, people);
+        // Modern Excel can store a compatibility note for a threaded comment at the same address.
+        var threadedAddresses = threaded.Select(c => c.Address).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. threaded, .. ReadNotes(sheet, part).Where(note => !threadedAddresses.Contains(note.Address))];
+    }
+
+    /// <summary>The sheet's threaded comments, each thread's first comment before its replies.</summary>
+    private static SheetAnnotation[] ReadThreadedComments(
+        string sheet, WorksheetPart part, ILookup<string, Threads.Person> people) =>
+        [.. part.WorksheetThreadedCommentsParts
             .SelectMany(p => p.ThreadedComments?.Elements<Threads.ThreadedComment>() ?? [])
             .Select(comment => new
             {
@@ -41,18 +50,17 @@ internal static class WorkbookAnnotations
             })
             .Where(c => c.Address is not null && c.Body is not null)
             .OrderBy(c => c.IsReply)
-            .ToArray();
-        foreach (var comment in threaded)
-            yield return new(sheet, comment.Address!, new(AnnotationKind.Comment, comment.Author, comment.Body!, comment.IsReply));
+            .Select(c => new SheetAnnotation(sheet, c.Address!, new(AnnotationKind.Comment, c.Author, c.Body!, c.IsReply)))];
 
-        // Modern Excel can store a compatibility note for a threaded comment at the same address.
-        var threadedAddresses = threaded.Select(c => c.Address).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The sheet's notes (Excel's older comments).</summary>
+    private static IEnumerable<SheetAnnotation> ReadNotes(string sheet, WorksheetPart part)
+    {
         if (part.WorksheetCommentsPart?.Comments is not { } legacy) yield break;
         var authors = legacy.Authors?.Elements<Author>().Select(a => a.InnerText).ToArray() ?? [];
         foreach (var note in legacy.CommentList?.Elements<Comment>() ?? [])
         {
             var address = NormalizeAddress(note.Reference?.Value);
-            if (address is null || threadedAddresses.Contains(address) || note.CommentText?.InnerText is not { } body)
+            if (address is null || note.CommentText?.InnerText is not { } body)
                 continue;
             var author = note.AuthorId?.Value is { } index && index < authors.Length ? authors[index] : null;
             yield return new(sheet, address, new(AnnotationKind.Note, author, body));

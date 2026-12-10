@@ -97,10 +97,16 @@ public partial class App : System.Windows.Application
         var message = "予期しないエラーが発生しました。\n" + e.Exception.Message
             + "\n\n原因調査用に記録しました: " + _log?.Path
             + "\n記録の場所を開きますか？";
+        if (AskError(message) && _log is not null)
+            _explorer?.Reveal(_log.Path);
+    }
+
+    /// <summary>Shows an error with Yes and No, over the main window once it is shown; returns whether Yes was chosen.</summary>
+    private bool AskError(string message)
+    {
         var answer = MainWindow is { IsLoaded: true } owner
             ? MessageBox.Show(owner, message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No)
             : MessageBox.Show(message, "CellTrace", MessageBoxButton.YesNo, MessageBoxImage.Error, MessageBoxResult.No);
-        if (answer == MessageBoxResult.Yes && _log is not null)
-            _explorer?.Reveal(_log.Path);
+        return answer == MessageBoxResult.Yes;
     }
 }

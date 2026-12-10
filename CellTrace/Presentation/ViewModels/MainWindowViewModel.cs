@@ -250,6 +250,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         if (!CanOpenWorkbook || _closed || _view is null)
             return;
 
+        await LoadOnceAsync(_view, load, fileName, path);
+        await OpenQueuedAsync();
+    }
+
+    /// <summary>Reads and shows one workbook; on failure or cancel the previous one stays.</summary>
+    private async Task LoadOnceAsync(IWorkbookView view, Func<CancellationToken, Task<WorkbookSnapshot>> load,
+        string fileName, string? path)
+    {
         using var cancel = new CancellationTokenSource();
         _loading = cancel;
         IsBusy = true;
@@ -265,7 +273,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             // Parsing cannot always stop mid-way; WaitAsync lets Cancel return to the previous workbook at once.
             var next = await load(cancel.Token).WaitAsync(cancel.Token);
             var sameFile = path is not null && string.Equals(path, WorkbookPath, StringComparison.OrdinalIgnoreCase);
-            await _view.ShowWorkbookAsync(next, (loaded, total) => SetLoadProgress(new(next.FileName, loaded, total)),
+            await view.ShowWorkbookAsync(next, (loaded, total) => SetLoadProgress(new(next.FileName, loaded, total)),
                 sameFile, cancel.Token);
             if (_closed)
                 return;
@@ -289,12 +297,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             LoadingWorkbook = null;
             IsBusy = false;
         }
+    }
 
-        if (_queuedPath is { } requested && !_closed)
-        {
-            _queuedPath = null;
-            await OpenAsync(requested);
-        }
+    /// <summary>Opens the newest workbook requested while the last load was running.</summary>
+    private Task OpenQueuedAsync()
+    {
+        if (_queuedPath is not { } requested || _closed)
+            return Task.CompletedTask;
+        _queuedPath = null;
+        return OpenAsync(requested);
     }
 
     /// <summary>The workbook is on screen: makes it the shown one, with its file's watch and a place in the recent list.</summary>

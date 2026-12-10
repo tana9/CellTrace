@@ -1,0 +1,50 @@
+'use strict';
+// Pinned cells: the pin button for the inspected cell and the list of pinned cells to jump back to.
+
+function clearPinnedCells() {
+  pinnedCells.clear();
+  renderPinnedCells();
+}
+function togglePinnedCell(target: CellKey) {
+  const key = id(target.sheet, target.addr);
+  if (!pinnedCells.delete(key)) pinnedCells.set(key, target);
+  renderPinnedCells();
+  renderPinButton();
+}
+function unpinCell(key: string) {
+  pinnedCells.delete(key);
+  renderPinnedCells();
+  renderPinButton();
+  $('pin-current').focus({ preventScroll: true });
+}
+function renderPinButton() {
+  const pinButton = $('pin-current');
+  const current = inspectedCell();
+  if (!current) return;
+  const pinned = pinnedCells.has(id(current.sheet, current.addr));
+  // An icon button: a filled pin when pinned. The label and tooltip carry the words.
+  pinButton.setAttribute('aria-label', pinned ? 'ピン留めを解除' : 'ピン留め');
+  pinButton.title = pinned ? 'このセルのピン留めを解除' : 'このセルをピン留め';
+  pinButton.setAttribute('aria-pressed', String(pinned));
+}
+function renderPinnedCells() {
+  $('pinned-panel').hidden = pinnedCells.size === 0;
+  $('pinned-count').textContent = `ピン留めしたセル（${pinnedCells.size}件）`;
+  $('pinned-list').replaceChildren(...Array.from(pinnedCells, ([key, target]) => pinnedCellRow(key, target)));
+}
+function pinnedCellRow(key: string, target: CellKey): HTMLLIElement {
+  const row = el('li');
+  const jump = button(key, () => go(target, { focusGrid: true }));
+  jump.className = 'pin-jump';
+  jump.title = key;
+  const remove = button('', () => unpinCell(key));
+  remove.className = 'icon-button unpin';
+  remove.title = 'ピン留めを解除';
+  remove.setAttribute('aria-label', `${key}のピン留めを解除`);
+  row.append(jump, remove);
+  return row;
+}
+$('pin-current').addEventListener('click', () => {
+  const current = inspectedCell();
+  if (current) togglePinnedCell(current);
+});
