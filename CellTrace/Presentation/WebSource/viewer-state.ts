@@ -27,7 +27,12 @@ const nav = {
   forward: [] as NavigationSnapshot[],
   lastAddress: new Map<string, string>(),
   impactPage: 0,
-  impactCache: null as { key: CellId; owners: readonly IndexedFormula[]; results: IndexedFormula[] | null } | null,
+  impactCache: null as {
+    key: CellId;
+    owners: readonly IndexedFormula[];
+    results: IndexedFormula[] | null;
+    highlight?: DependentCells;
+  } | null,
 };
 const pinnedCells = new Map<CellId, CellKey>();
 const historyLimit = 60;

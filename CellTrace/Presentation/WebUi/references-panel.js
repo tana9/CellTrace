@@ -46,6 +46,7 @@ function scheduleImpactCount(sheet, p, key) {
         if (book.index !== request.index || current?.sheet !== sheet || current.addr !== p.addr)
             return;
         setTabCount('impact', '影響先', impactMatch(sheet, p).owners.length);
+        refreshGridHighlight();
     }, 0));
 }
 /** A tab's count: shown even when 0 (dimmed), since knowing nothing refers here is useful too. */

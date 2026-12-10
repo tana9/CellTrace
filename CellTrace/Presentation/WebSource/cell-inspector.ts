@@ -8,7 +8,7 @@ function renderSelection(sheet: string, addr: string, c: CellDto | undefined, re
   renderPinButton();
   renderCellSummary(sheet, addr, c);
   renderReferenceModes(sheet, addr, refs);
-  if (!formulaListIsOpen()) renderSheetTabs(sheet, refs);
+  if (!formulaListIsOpen()) renderSheetTabs(sheet);
 }
 function renderCellSummary(sheet: string, addr: string, c: CellDto | undefined) {
   $('sheet-title').textContent = sheet;
@@ -41,14 +41,19 @@ function renderReferenceModes(sheet: string, addr: string, refs: readonly Formul
   const point = pt(addr);
   if (point) updateImpactCount(sheet, point);
 }
-/** One tab per sheet: the current one marked, and the ones the cell refers to highlighted. */
-function renderSheetTabs(sheet: string, refs: readonly FormulaReferenceDto[]) {
-  const linkedSheets = new Set(refs.filter(r => r.sheet && r.sheet !== sheet).map(r => r.sheet));
+/** One tab per sheet: the current one marked, and the ones holding highlighted cells marked with a dot. */
+function renderSheetTabs(sheet: string) {
+  const highlight = currentGridHighlight();
   $('tabs').replaceChildren(
     ...[...book.sheets.values()].map(x => {
       const b = button(x.name, () => openSheet(x));
       b.setAttribute('aria-current', String(x.name === sheet));
-      markSheetButton(b, { name: x.name, hidden: x.isHidden === true, referenced: linkedSheets.has(x.name) });
+      markSheetButton(b, {
+        name: x.name,
+        hidden: x.isHidden === true,
+        referenced: highlight.sourceSheets.has(x.name),
+        dependent: highlight.dependentSheets.has(x.name),
+      });
       return b;
     }),
   );

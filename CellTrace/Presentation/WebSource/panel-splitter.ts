@@ -1,27 +1,11 @@
 'use strict';
 
-/**
- * The detail panel's width kept between visits. Storage can be missing or blocked (a saved report opened from
- * a file); the width then just resets.
- */
+/** The detail panel's width kept between visits; NaN when none is saved. */
 function detailWidthStore() {
-  const storageKey = 'celltrace.detailWidth';
-  const storage = (() => {
-    try {
-      return globalThis.localStorage ?? null;
-    } catch {
-      return null;
-    }
-  })();
+  const setting = localSetting('celltrace.detailWidth');
   return {
-    load: () => Number(storage?.getItem(storageKey)),
-    save(width: number) {
-      try {
-        storage?.setItem(storageKey, String(width));
-      } catch {
-        /* full or blocked storage: keep the width for this session only */
-      }
-    },
+    load: () => Number(setting.load() ?? NaN),
+    save: (width: number) => setting.save(String(width)),
   };
 }
 

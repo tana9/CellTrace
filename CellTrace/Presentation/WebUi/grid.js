@@ -22,9 +22,9 @@ function gridWindow(p) {
     const c0 = p.c <= columns ? 1 : Math.min(16385 - columns, p.c - 3);
     return { r0, c0, rows, columns };
 }
-function drawCurrentGrid(sheet, point, relationship) {
+function drawCurrentGrid(sheet, point) {
     gridCapacity = getGridCapacity();
-    const { sheet: name, addr } = here();
+    const { addr } = here();
     const frame = gridWindow(point);
     if (!grid ||
         grid.sheet !== sheet ||
@@ -34,8 +34,7 @@ function drawCurrentGrid(sheet, point, relationship) {
         grid.columns !== frame.columns)
         grid = buildGrid(sheet, frame);
     showGridRange(frame);
-    const refs = relationship.refs.filter((r) => r.literal == null && r.sheet === name);
-    return decorateGrid(grid, point, addr, refs);
+    return decorateGrid(grid, point, addr, currentGridHighlight());
 }
 function showGridRange({ r0, c0, rows, columns }) {
     $('status').textContent = '表示範囲 ' + a1(r0, c0) + '〜' + a1(r0 + rows - 1, c0 + columns - 1);
@@ -109,12 +108,12 @@ function gridCellElement(gridCell, lastRow, lastColumn) {
     return td;
 }
 // Selection, highlight and review marks: everything that changes when the user moves within the window.
-function decorateGrid(view, p, addr, refs) {
+function decorateGrid(view, p, addr, highlight) {
     let selection = null;
     for (const gridCell of view.cells) {
         const b = gridCell.button;
         const selected = gridCell.label === addr || Boolean(gridCell.merge && includes(gridCell.merge, p));
-        const { className, text, labelled } = cellDecoration(view.sheet, gridCell, selected, refs);
+        const { className, text, labelled } = cellDecoration(view.sheet, gridCell, selected, highlight);
         b.className = className;
         b.title = text;
         if (labelled)
@@ -133,13 +132,15 @@ function decorateGrid(view, p, addr, refs) {
     return selection;
 }
 /** A cell's classes and tooltip; the tooltip becomes its label when it says more than the address and value. */
-function cellDecoration(sheet, gridCell, selected, refs) {
+function cellDecoration(sheet, gridCell, selected, highlight) {
     const { r, c, label, merge, item, title } = gridCell;
-    const highlighted = isHighlightedCell(r, c, merge, refs, nav.emphasis);
+    const highlighted = isHighlightedCell(r, c, merge, highlight.sources, nav.emphasis);
+    const dependent = isHighlightedCell(r, c, merge, highlight.dependents, null);
     let className = 'cell' +
         (item?.valueType === 'Number' ? ' number' : '') +
         (selected ? ' selected' : '') +
-        (highlighted ? ' ref' : '');
+        (highlighted ? ' ref' : '') +
+        (dependent ? ' dependent' : '');
     let text = title;
     let labelled = false;
     if (item?.annotations?.length) {
@@ -153,7 +154,11 @@ function cellDecoration(sheet, gridCell, selected, refs) {
         labelled = true;
     }
     if (highlighted) {
-        text += '（参照元または移動先の範囲）';
+        text += highlightShown.sources ? '（参照元または移動先の範囲）' : '（移動先の範囲）';
+        labelled = true;
+    }
+    if (dependent) {
+        text += '（影響先）';
         labelled = true;
     }
     return { className, text, labelled };
@@ -205,7 +210,7 @@ function resizeCurrentGrid() {
     const table = $('grid'), scroll = $('sheet-scroll');
     const focused = table.contains(document.activeElement);
     const position = readScroll(scroll);
-    const selection = drawCurrentGrid(sheet, point, active());
+    const selection = drawCurrentGrid(sheet, point);
     setScroll(scroll, position);
     if (focused && selection) {
         selection.focus({ preventScroll: true });

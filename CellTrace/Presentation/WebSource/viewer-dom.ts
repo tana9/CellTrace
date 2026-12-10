@@ -36,6 +36,30 @@ function reportStatus(message: string) {
   $('status-announcement').textContent = message;
 }
 
+/**
+ * A setting kept between visits. Storage can be missing or blocked (a saved report opened from a file); the
+ * setting then lasts for this session only.
+ */
+function localSetting(key: string) {
+  const storage = (() => {
+    try {
+      return globalThis.localStorage ?? null;
+    } catch {
+      return null;
+    }
+  })();
+  return {
+    load: (): string | null => storage?.getItem(key) ?? null,
+    save(value: string) {
+      try {
+        storage?.setItem(key, value);
+      } catch {
+        /* full or blocked storage: keep the value for this session only */
+      }
+    },
+  };
+}
+
 function readScroll(element: Element | null): ScrollPosition {
   return { top: element?.scrollTop ?? 0, left: element?.scrollLeft ?? 0 };
 }

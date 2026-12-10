@@ -8,7 +8,7 @@ function renderSelection(sheet, addr, c, refs) {
     renderCellSummary(sheet, addr, c);
     renderReferenceModes(sheet, addr, refs);
     if (!formulaListIsOpen())
-        renderSheetTabs(sheet, refs);
+        renderSheetTabs(sheet);
 }
 function renderCellSummary(sheet, addr, c) {
     $('sheet-title').textContent = sheet;
@@ -45,13 +45,18 @@ function renderReferenceModes(sheet, addr, refs) {
     if (point)
         updateImpactCount(sheet, point);
 }
-/** One tab per sheet: the current one marked, and the ones the cell refers to highlighted. */
-function renderSheetTabs(sheet, refs) {
-    const linkedSheets = new Set(refs.filter(r => r.sheet && r.sheet !== sheet).map(r => r.sheet));
+/** One tab per sheet: the current one marked, and the ones holding highlighted cells marked with a dot. */
+function renderSheetTabs(sheet) {
+    const highlight = currentGridHighlight();
     $('tabs').replaceChildren(...[...book.sheets.values()].map(x => {
         const b = button(x.name, () => openSheet(x));
         b.setAttribute('aria-current', String(x.name === sheet));
-        markSheetButton(b, { name: x.name, hidden: x.isHidden === true, referenced: linkedSheets.has(x.name) });
+        markSheetButton(b, {
+            name: x.name,
+            hidden: x.isHidden === true,
+            referenced: highlight.sourceSheets.has(x.name),
+            dependent: highlight.dependentSheets.has(x.name),
+        });
         return b;
     }));
 }

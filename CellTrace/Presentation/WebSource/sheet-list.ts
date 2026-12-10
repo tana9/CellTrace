@@ -4,22 +4,37 @@
 interface SheetListEntry {
   name: string;
   current: boolean;
+  /** The sheet holds the selected cell's sources. */
   referenced: boolean;
+  /** The sheet holds formulas that refer to the selected cell. */
+  dependent: boolean;
   hidden: boolean;
 }
 
 /**
- * Marks a sheet tab or list item: hidden in Excel (an icon and muted text) and/or referenced by the selected
- * cell (a dot). The label spells both out for screen readers.
+ * Marks a sheet tab or list item: hidden in Excel (an icon and muted text) and/or holding the selected cell's
+ * sources or dependents (a dot). The label spells both out for screen readers.
  */
-function markSheetButton(button: HTMLElement, sheet: { name: string; hidden: boolean; referenced: boolean }) {
-  const marks = [sheet.hidden ? 'hidden-sheet' : '', sheet.referenced ? 'has-reference' : ''].filter(Boolean);
+function markSheetButton(
+  button: HTMLElement,
+  sheet: { name: string; hidden: boolean; referenced: boolean; dependent: boolean },
+) {
+  const marks = [
+    sheet.hidden ? 'hidden-sheet' : '',
+    sheet.referenced ? 'has-reference' : '',
+    sheet.dependent ? 'has-dependent' : '',
+  ].filter(Boolean);
   if (marks.length) button.className = [button.className, ...marks].filter(Boolean).join(' ');
-  const notes = [sheet.hidden ? '非表示シート' : '', sheet.referenced ? '参照元あり' : ''].filter(Boolean);
+  const notes = [
+    sheet.hidden ? '非表示シート' : '',
+    sheet.referenced ? '参照元あり' : '',
+    sheet.dependent ? '影響先あり' : '',
+  ].filter(Boolean);
   if (notes.length) button.setAttribute('aria-label', sheet.name + '（' + notes.join('・') + '）');
   const titles = [
     sheet.hidden ? 'Excel では非表示のシートです。' : '',
     sheet.referenced ? '選択セルがこのシートを参照しています。右の参照元から該当範囲へ移動できます。' : '',
+    sheet.dependent ? 'このシートに選択セルを参照する数式があります。右の影響先から移動できます。' : '',
   ].filter(Boolean);
   if (titles.length) button.title = titles.join('\n');
 }

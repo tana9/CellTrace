@@ -113,7 +113,7 @@ function render(focusGrid = false, viewport = null, announceJump = false) {
     const relationship = book.index.get(cellId(sheet, addr)) ?? { refs: [], warnings: [] };
     renderSelection(sheet, addr, cell(sheet, addr), relationship.refs);
     renderReviewDetail(sheet, review.enabled ? sheetData.reviewByAddress.get(addr) : undefined, openReviewCell);
-    const selection = formulaListIsOpen() ? null : drawCurrentGrid(sheetData, point, relationship);
+    const selection = formulaListIsOpen() ? null : drawCurrentGrid(sheetData, point);
     if (focusGrid && selection) {
         selection.focus({ preventScroll: true });
         if (!viewport)
@@ -130,16 +130,15 @@ function restoreViewport(viewport) {
     setScroll(document.scrollingElement, viewport.page);
 }
 // ---- Page wiring ----------------------------------------------------------------------------
-/** The sheet list's entries: every sheet, marking the current one and the ones the current cell refers to. */
+/** The sheet list's entries: every sheet, marking the current one and the ones holding highlighted cells. */
 function sheetListEntries() {
     const current = nav.current?.sheet;
-    const referenced = new Set(active()
-        .refs.filter(r => r.sheet && r.sheet !== current)
-        .map(r => r.sheet));
+    const highlight = currentGridHighlight();
     return [...book.sheets.values()].map(sheet => ({
         name: sheet.name,
         current: sheet.name === current,
-        referenced: referenced.has(sheet.name),
+        referenced: highlight.sourceSheets.has(sheet.name),
+        dependent: highlight.dependentSheets.has(sheet.name),
         hidden: sheet.isHidden === true,
     }));
 }
@@ -180,6 +179,14 @@ watchGridSize();
 $('sources').addEventListener('click', () => setReferenceMode('src'));
 $('trace').addEventListener('click', () => setReferenceMode('trace'));
 $('impact').addEventListener('click', () => setReferenceMode('impact'));
+renderHighlightToggles();
+for (const kind of ['sources', 'dependents'])
+    $('legend-' + kind).addEventListener('click', () => {
+        setHighlightShown(kind, !highlightShown[kind]);
+        renderHighlightToggles();
+        if (nav.current)
+            render();
+    });
 $('origin').addEventListener('click', () => {
     if (nav.origin)
         go(nav.origin, { focusGrid: true });

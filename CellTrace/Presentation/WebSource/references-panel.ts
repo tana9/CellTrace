@@ -52,6 +52,7 @@ function scheduleImpactCount(sheet: string, p: CellPosition, key: CellId) {
       const current = inspectedCell();
       if (book.index !== request.index || current?.sheet !== sheet || current.addr !== p.addr) return;
       setTabCount('impact', '影響先', impactMatch(sheet, p).owners.length);
+      refreshGridHighlight();
     }, 0),
   );
 }
