@@ -38,7 +38,7 @@ function drawCurrentGrid(sheet, point, relationship) {
     return decorateGrid(grid, point, addr, refs);
 }
 function showGridRange({ r0, c0, rows, columns }) {
-    $('status').textContent = '表示範囲 ' + ab(c0) + r0 + '〜' + ab(c0 + columns - 1) + (r0 + rows - 1);
+    $('status').textContent = '表示範囲 ' + a1(r0, c0) + '〜' + a1(r0 + rows - 1, c0 + columns - 1);
 }
 /** The merge covering each cell of the window, looked up once instead of scanning every merge for every cell. */
 function mergesInWindow(merges, { r0, c0, rows, columns }) {
@@ -84,7 +84,7 @@ function buildGrid(s, frame) {
 }
 // The cell drawn at row r, column c; a merged area shows its top-left cell.
 function gridCellAt(sheet, r, c, merge) {
-    const label = ab(merge ? merge.c1 : c) + (merge ? merge.r1 : r), item = cell(sheet, label);
+    const label = merge ? a1(merge.r1, merge.c1) : a1(r, c), item = cell(sheet, label);
     return {
         button: button(item ? display(item) : '', () => go(state(sheet, label), { focusGrid: true, record: false })),
         r,
@@ -92,7 +92,7 @@ function gridCellAt(sheet, r, c, merge) {
         label,
         merge,
         item,
-        title: id(sheet, label) + (item ? ': ' + display(item) : ''),
+        title: cellName(sheet, label) + (item ? ': ' + display(item) : ''),
     };
 }
 // The table cell holding the cell's button; a merged area spans up to the window's last row and column.

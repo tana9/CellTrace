@@ -10,7 +10,7 @@ function sourceAnchor(target) {
         target.r1 <= 1048576 &&
         target.c1 >= 1 &&
         target.c1 <= 16384)
-        return pt(ab(target.c1) + target.r1);
+        return pt(a1(target.r1, target.c1));
     return pt(target.addr);
 }
 function sourcePreviewViewport(anchor) {
@@ -106,7 +106,7 @@ class SourcePreview {
     /** The target's name and saved value; a focused link also has them read out. */
     renderSummary(target, anchor, announce) {
         const saved = this.value(this.read(target.sheet, anchor.addr));
-        const title = id(target.sheet, target.addr);
+        const title = cellName(target.sheet, target.addr);
         const isRange = anchor.addr !== target.addr;
         $('source-preview-target').textContent = title;
         $('source-preview-value').textContent = (isRange ? anchor.addr + '（範囲の先頭）: ' : '保存値: ') + saved;
@@ -137,7 +137,7 @@ class SourcePreview {
         $('source-preview-grid').replaceChildren(header, tbody);
     }
     gridCell(target, anchor, r, c) {
-        const addr = ab(c) + r, item = this.read(target.sheet, addr);
+        const addr = a1(r, c), item = this.read(target.sheet, addr);
         const text = item ? this.value(item) : '';
         const td = el('td', text);
         td.title = text;

@@ -11,7 +11,7 @@ function createReferenceTree(root, api, view) {
     return tree;
     function makeCell(ref, item, path, depth, branchKey, isRoot = false) {
         const { node, row } = traceNode();
-        const key = id(ref.sheet, ref.addr);
+        const key = cellId(ref.sheet, ref.addr);
         node.className = 'trace-node';
         const label = cellLabel(ref, isRoot);
         const value = el('span', api.display(item));
@@ -49,9 +49,9 @@ function createReferenceTree(root, api, view) {
         if (ref.literal != null)
             return textRow(ref.alias + '（定数）', ref.literal);
         if (api.unavailableLabel && !api.sheet(ref.sheet))
-            return textRow((ref.alias ? ref.alias + ' → ' : '') + id(ref.sheet, ref.addr), api.unavailableLabel);
+            return textRow((ref.alias ? ref.alias + ' → ' : '') + cellName(ref.sheet, ref.addr), api.unavailableLabel);
         if (ref.r1 === ref.r2 && ref.c1 === ref.c2) {
-            const addr = ab(ref.c1) + ref.r1;
+            const addr = a1(ref.r1, ref.c1);
             return makeCell({ ...ref, addr }, api.lookup(ref.sheet, addr), path, depth, branchKey);
         }
         return makeRange(ref, path, depth, branchKey);
@@ -59,7 +59,7 @@ function createReferenceTree(root, api, view) {
     function makeRange(ref, path, depth, branchKey) {
         const { node, row } = traceNode();
         if (depth < traceDepthLimit)
-            setBranch(node, row, id(ref.sheet, ref.addr), branchKey, () => rangeList(ref, path, depth, branchKey), false);
+            setBranch(node, row, cellName(ref.sheet, ref.addr), branchKey, () => rangeList(ref, path, depth, branchKey), false);
         row.append(cellLabel(ref, false), el('span', '範囲'));
         return node;
     }
@@ -152,7 +152,7 @@ function createReferenceTree(root, api, view) {
         setExpanded(view.branches.get(branchKey) ?? expanded);
     }
     function cellLabel(ref, isRoot) {
-        const name = id(ref.sheet, ref.addr);
+        const name = cellName(ref.sheet, ref.addr);
         const caption = (ref.alias ? ref.alias + ' → ' : '') + name;
         if (isRoot)
             return el('strong', caption);

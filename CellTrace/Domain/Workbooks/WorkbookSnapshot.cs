@@ -6,8 +6,18 @@ internal sealed record SheetSnapshot(
     string Name, CellSnapshot[] Cells, string[] MergedRanges, FormulaReviewFinding[]? ReviewFindings = null, bool IsHidden = false,
     TableSnapshot[]? Tables = null);
 
+// The table's geometry is read through methods: properties would be sent to the viewer as well.
 internal sealed record TableSnapshot(string Name, TableColumnSnapshot[] Columns,
-    int FirstRow, int LastRow, int FirstColumn, bool HasHeader, bool HasTotals);
+    int FirstRow, int LastRow, int FirstColumn, bool HasHeader, bool HasTotals)
+{
+    public int LastColumn() => FirstColumn + Columns.Length - 1;
+
+    /// <summary>The rows between the header row and the totals row.</summary>
+    public (int First, int Last) DataRows() => (FirstRow + (HasHeader ? 1 : 0), LastRow - (HasTotals ? 1 : 0));
+
+    public bool Contains(CellPoint cell) =>
+        FirstRow <= cell.Row && cell.Row <= LastRow && FirstColumn <= cell.Column && cell.Column <= LastColumn();
+}
 internal sealed record TableColumnSnapshot(string Name, string? Address);
 
 internal sealed record NameSnapshot(string Name, string? SheetScope, string RefersTo);

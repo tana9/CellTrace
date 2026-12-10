@@ -13,9 +13,9 @@ function renderSelection(sheet, addr, c, refs) {
 function renderCellSummary(sheet, addr, c) {
     $('sheet-title').textContent = sheet;
     $('summary').setAttribute('data-state', c?.valueState ?? 'blank');
-    $('address').value = id(sheet, addr);
+    $('address').value = cellName(sheet, addr);
     $('address').removeAttribute('aria-invalid');
-    $('selected').textContent = id(sheet, addr);
+    $('selected').textContent = cellName(sheet, addr);
     $('value').textContent = display(c);
     $('formula').textContent = c?.formula ?? 'なし';
     renderCopyButtons(c);
@@ -36,7 +36,7 @@ function valueStateLabel(c) {
 /** The origin button and the sources / trace / impact tabs with their counts. */
 function renderReferenceModes(sheet, addr, refs) {
     const origin = nav.origin ?? here();
-    $('origin').disabled = id(sheet, addr) === id(origin.sheet, origin.addr);
+    $('origin').disabled = cellId(sheet, addr) === cellId(origin.sheet, origin.addr);
     $('sources').setAttribute('aria-pressed', String(nav.mode === 'src'));
     $('trace').setAttribute('aria-pressed', String(nav.mode === 'trace'));
     $('impact').setAttribute('aria-pressed', String(nav.mode === 'impact'));
@@ -68,12 +68,12 @@ function renderFormulaValueLinks(currentSheet, cellSnapshot) {
 function formulaValuePart(part, currentSheet) {
     if (!part.sheet || !part.address)
         return el('span', part.text);
-    const name = id(part.sheet, part.address);
+    const name = cellName(part.sheet, part.address);
     const { sheet, address } = part;
     const range = part.range ? rect(part.range) : null;
     const link = button(part.text, () => go(state(sheet, address), { focusGrid: true, range }));
     link.className = 'formula-value-link';
-    link.title = range ? id(sheet, range.addr) : name;
+    link.title = range ? cellName(sheet, range.addr) : name;
     link.setAttribute('aria-label', part.text + '：' + link.title + 'へ移動');
     sourcePreview.bind(link, { sheet, addr: address }, currentSheet);
     return link;

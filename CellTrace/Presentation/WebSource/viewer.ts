@@ -60,8 +60,8 @@ function prepareSheets(sheets: readonly SheetDto[], includeReview: boolean): Map
   );
 }
 /** Every formula's references, with the targets its INDIRECT calls had when saved (read from book.sheets). */
-function indexFormulas(sheets: readonly SheetDto[]): Map<string, IndexedFormula> {
-  const index = new Map<string, IndexedFormula>();
+function indexFormulas(sheets: readonly SheetDto[]): Map<CellId, IndexedFormula> {
+  const index = new Map<CellId, IndexedFormula>();
   const sheetName = (name: string) => book.sheets.get(norm(name))?.name ?? null;
   for (const s of sheets)
     for (const c of s.cells) {
@@ -70,7 +70,7 @@ function indexFormulas(sheets: readonly SheetDto[]): Map<string, IndexedFormula>
         ? indirectReferences(c.analysis, cell, { sheet: s.name, sheetName })
         : [];
       const refs = indirect.length ? [...c.analysis.refs, ...indirect] : c.analysis.refs;
-      index.set(id(s.name, c.address), { sheet: s.name, addr: c.address, ...c.analysis, refs, order: index.size });
+      index.set(cellId(s.name, c.address), { sheet: s.name, addr: c.address, ...c.analysis, refs, order: index.size });
     }
   return index;
 }
@@ -112,7 +112,7 @@ function render(focusGrid = false, viewport: NavigationSnapshot | null = null, a
   const point = pt(addr),
     sheetData = book.sheets.get(norm(sheet));
   if (!point || !sheetData) return;
-  const relationship = book.index.get(id(sheet, addr)) ?? { refs: [], warnings: [] };
+  const relationship = book.index.get(cellId(sheet, addr)) ?? { refs: [], warnings: [] };
   renderSelection(sheet, addr, cell(sheet, addr), relationship.refs);
   renderReviewDetail(sheet, review.enabled ? sheetData.reviewByAddress.get(addr) : undefined, openReviewCell);
   const selection = formulaListIsOpen() ? null : drawCurrentGrid(sheetData, point, relationship);

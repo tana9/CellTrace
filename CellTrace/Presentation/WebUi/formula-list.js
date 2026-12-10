@@ -217,7 +217,7 @@ function renderFormulaListPager(start, end) {
 function formulaListTableRow(row, index) {
     const tr = el('tr');
     const select = button(row.addr, () => chooseFormulaListRow(index));
-    select.setAttribute('aria-label', id(row.sheet, row.addr) + ' の詳細を表示、Enterでシートへ');
+    select.setAttribute('aria-label', cellName(row.sheet, row.addr) + ' の詳細を表示、Enterでシートへ');
     formulaList.buttons.push(select);
     tr.addEventListener('click', e => {
         if (e.target !== select)

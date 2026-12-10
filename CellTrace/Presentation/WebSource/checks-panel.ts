@@ -212,7 +212,7 @@ class FormulaResultsPanel {
         for (const { entry, kind } of rows) {
           const line = el('li');
           const action = button(entry.addr, () => this.selectCell(entry));
-          action.setAttribute('aria-label', id(entry.sheet, entry.addr) + ' へ移動');
+          action.setAttribute('aria-label', cellName(entry.sheet, entry.addr) + ' へ移動');
           line.append(action, el('span', (this.kind === 'all' ? checkLabels[kind] + '：' : '') + entry.reason));
           list.append(line);
         }

@@ -128,7 +128,7 @@ function parseIndirectAddress(
   if (!match) return null;
   const sheet = context.sheetName(match[1]?.replaceAll("''", "'") ?? match[2] ?? context.sheet);
   const bounds = rect(match[4] ? match[3] + ':' + match[4] : match[3]!);
-  return sheet && bounds ? { sheet, address: ab(bounds.c1) + bounds.r1, range: bounds.addr } : null;
+  return sheet && bounds ? { sheet, address: a1(bounds.r1, bounds.c1), range: bounds.addr } : null;
 }
 
 const indirectAlias = 'INDIRECT（保存値から）';

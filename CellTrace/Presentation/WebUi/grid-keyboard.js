@@ -14,7 +14,7 @@ function nextGridAddress(point, step, merges) {
     if (r < 1 || r > 1048576 || c < 1 || c > 16384)
         return null;
     const to = merges.find(range => includes(range, { r, c }));
-    return to ? ab(to.c1) + to.r1 : ab(c) + r;
+    return to ? a1(to.r1, to.c1) : a1(r, c);
 }
 /** A cell counts as filled when it has a formula or a saved value; formatting alone does not. */
 function isFilledCell(sheet, address) {
@@ -90,7 +90,7 @@ function emptyEdgeAddress(point, step, sheet) {
     const usedEdge = used && (dr > 0 ? used.r2 > point.r : used.c2 > point.c);
     const row = dr > 0 ? (usedEdge ? used.r2 : 1048576) : point.r;
     const column = dc > 0 ? (usedEdge ? used.c2 : 16384) : point.c;
-    return selectionAddress(ab(column) + row, sheet.merges);
+    return selectionAddress(a1(row, column), sheet.merges);
 }
 /** The cell that Home, Ctrl+Home, Ctrl+End, PgUp, PgDn or Ctrl+arrow moves to, or null for other keys. */
 function keyboardTargetAddress(key, ctrl, point, sheet, pageRows) {

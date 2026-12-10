@@ -6,7 +6,7 @@ function clearPinnedCells() {
     renderPinnedCells();
 }
 function togglePinnedCell(target) {
-    const key = id(target.sheet, target.addr);
+    const key = cellId(target.sheet, target.addr);
     if (!pinnedCells.delete(key))
         pinnedCells.set(key, target);
     renderPinnedCells();
@@ -23,7 +23,7 @@ function renderPinButton() {
     const current = inspectedCell();
     if (!current)
         return;
-    const pinned = pinnedCells.has(id(current.sheet, current.addr));
+    const pinned = pinnedCells.has(cellId(current.sheet, current.addr));
     // An icon button: a filled pin when pinned. The label and tooltip carry the words.
     pinButton.setAttribute('aria-label', pinned ? 'ピン留めを解除' : 'ピン留め');
     pinButton.title = pinned ? 'このセルのピン留めを解除' : 'このセルをピン留め';
@@ -36,13 +36,14 @@ function renderPinnedCells() {
 }
 function pinnedCellRow(key, target) {
     const row = el('li');
-    const jump = button(key, () => go(target, { focusGrid: true }));
+    const name = cellName(target.sheet, target.addr);
+    const jump = button(name, () => go(target, { focusGrid: true }));
     jump.className = 'pin-jump';
-    jump.title = key;
+    jump.title = name;
     const remove = button('', () => unpinCell(key));
     remove.className = 'icon-button unpin';
     remove.title = 'ピン留めを解除';
-    remove.setAttribute('aria-label', `${key}のピン留めを解除`);
+    remove.setAttribute('aria-label', `${name}のピン留めを解除`);
     row.append(jump, remove);
     return row;
 }

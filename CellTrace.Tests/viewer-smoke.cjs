@@ -1074,7 +1074,7 @@ console.log('PASS: the 参照元 and 影響先 tabs show their counts, 0 dimmed'
  a.match(elements.links.children.map(r=>r.children[0].children[0].textContent).join('|'),/INDIRECT（保存値から） → 売上明細!E5/);
  a.equal(elements['sources-count'].textContent,'2','設定!B7 and the INDIRECT target');
  a.ok(run(`impactResults('売上明細',pt('E5')).map(k=>k.sheet+'!'+k.addr)`).includes('集計!B21'),'E5 lists B21 among its dependents');
- a.ok(run(`book.index.get(id('集計','B21')).refs.some(r=>r.alias==='INDIRECT（保存値から）')`));
+ a.ok(run(`book.index.get(cellId('集計','B21')).refs.some(r=>r.alias==='INDIRECT（保存値から）')`));
  elements.trace.click();
  a.ok(elements['trace-tree'].all().some(n=>/売上明細!E5/.test(n.textContent??'')),'the tree lists the INDIRECT target');
  elements.sources.click();

@@ -107,7 +107,7 @@ function searchResultRow(match: SearchMatch, index: number) {
   selectButton.className = 'search-result';
   const snippet = el('span', match.text);
   snippet.title = match.text;
-  selectButton.append(el('strong', id(match.sheet, match.addr)));
+  selectButton.append(el('strong', cellName(match.sheet, match.addr)));
   if (match.inFormula) {
     const kind = el('span', '数式');
     kind.className = 'search-kind';

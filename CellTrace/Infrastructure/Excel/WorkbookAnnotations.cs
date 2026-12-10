@@ -24,7 +24,7 @@ internal static class WorkbookAnnotations
                 || !workbook.TryGetPartById(relationship, out var part) || part is not WorksheetPart worksheet)
                 return [];
             return ReadSheet(name, worksheet, people);
-        }).ToLookup(a => a.Sheet, StringComparer.OrdinalIgnoreCase);
+        }).ToLookup(a => a.Sheet, SheetNameComparison.Comparer);
     }
 
     private static IEnumerable<SheetAnnotation> ReadSheet(
@@ -67,24 +67,8 @@ internal static class WorkbookAnnotations
         }
     }
 
-    private static string? NormalizeAddress(string? address)
-    {
-        if (address is null) return null;
-        var text = address.AsSpan().Trim();
-        var i = 0;
-        var column = 0;
-        while (i < text.Length && char.ToUpperInvariant(text[i]) is >= 'A' and <= 'Z')
-        {
-            if (i == 3) return null;
-            column = column * 26 + (char.ToUpperInvariant(text[i++]) - 'A' + 1);
-        }
-        var row = text[i..];
-        if (column is < 1 or > 16384 || row.IsEmpty || row.Length > 7 || row[0] is < '1' or > '9'
-            || !uint.TryParse(row, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value)
-            || value > 1048576)
-            return null;
-        return text.ToString().ToUpperInvariant();
-    }
+    private static string? NormalizeAddress(string? address) =>
+        CellPoint.TryParse(address.AsSpan().Trim(), out var cell) ? cell.ToA1() : null;
 }
 
 internal sealed record SheetAnnotation(string Sheet, string Address, CellAnnotation Content);

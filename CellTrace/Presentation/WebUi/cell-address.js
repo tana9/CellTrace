@@ -6,7 +6,11 @@
 const norm = (s) => Array.from(s, ch => {
     const upper = ch.toUpperCase();
     return upper.length === ch.length ? upper : ch;
-}).join(''), id = (sheet, addr) => sheet + '!' + addr;
+}).join(''), 
+// A cell's name as the user reads it, such as 売上!B5.
+cellName = (sheet, addr) => sheet + '!' + addr, 
+// The same text used as a key for one cell; typed apart so an address or a label is never used as a key.
+cellId = (sheet, addr) => (sheet + '!' + addr), a1 = (r, c) => ab(c) + r;
 function ab(n) {
     let s = '';
     for (; n; n = Math.floor((n - 1) / 26))
@@ -21,7 +25,7 @@ function pt(a) {
     for (const k of norm(m[1]))
         c = c * 26 + k.charCodeAt(0) - 64;
     const r = Number(m[2]);
-    return c <= 16384 && r <= 1048576 ? { r, c, addr: ab(c) + r } : null;
+    return c <= 16384 && r <= 1048576 ? { r, c, addr: a1(r, c) } : null;
 }
 function rect(s) {
     const parts = s.split(':');
@@ -31,7 +35,7 @@ function rect(s) {
     if (!a || !b)
         return null;
     const r1 = Math.min(a.r, b.r), r2 = Math.max(a.r, b.r), c1 = Math.min(a.c, b.c), c2 = Math.max(a.c, b.c);
-    return { r1, r2, c1, c2, addr: ab(c1) + r1 + (r1 === r2 && c1 === c2 ? '' : ':' + ab(c2) + r2) };
+    return { r1, r2, c1, c2, addr: a1(r1, c1) + (r1 === r2 && c1 === c2 ? '' : ':' + a1(r2, c2)) };
 }
 const includes = (r, p) => r.r1 <= p.r && p.r <= r.r2 && r.c1 <= p.c && p.c <= r.c2;
 // Normalize selection only; formula references still identify the exact Excel address.
@@ -40,7 +44,7 @@ function selectionAddress(address, merges) {
     if (!point)
         return address;
     const merge = merges.find(range => includes(range, point));
-    return merge ? ab(merge.c1) + merge.r1 : point.addr;
+    return merge ? a1(merge.r1, merge.c1) : point.addr;
 }
 const sn = (s) => (s[0] === "'" ? s.slice(1, -1).replace(/''/g, "'") : s);
 const findSheetName = (s, sheets) => sheets.get(norm(sn(s)))?.name;

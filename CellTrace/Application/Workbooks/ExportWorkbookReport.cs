@@ -52,7 +52,7 @@ internal sealed class ExportWorkbookReport(IWorkbookReportWriter writer, ReviewW
 
     private static SheetSnapshot[] SelectNamedSheets(WorkbookSnapshot workbook, string[] sheetNames)
     {
-        var wanted = sheetNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var wanted = sheetNames.ToHashSet(SheetNameComparison.Comparer);
         var selected = workbook.Sheets.Where(sheet => wanted.Contains(sheet.Name)).ToArray();
         if (selected.Length != wanted.Count)
             throw new ArgumentException("ブックにないシートが指定されています。", nameof(sheetNames));

@@ -26,7 +26,7 @@ internal static class FormulaOperands
             return new(start, length, null, null, literal);
         }
         return reference.Sheet is not null && reference.R1 == reference.R2 && reference.C1 == reference.C2
-            ? new(start, length, reference.Sheet, SheetAreas.Address(reference.R1, reference.C1), null, acceptsText)
+            ? new(start, length, reference.Sheet, new CellPoint(reference.R1, reference.C1).ToA1(), null, acceptsText)
             : null;
     }
 
@@ -40,7 +40,7 @@ internal static class FormulaOperands
             || !IsWrittenAsCells(formula.AsSpan(start, span.Length)))
             return null;
         var single = reference.R1 == reference.R2 && reference.C1 == reference.C2;
-        return new(start, span.Length, reference.Sheet, SheetAreas.Address(reference.R1, reference.C1), null,
+        return new(start, span.Length, reference.Sheet, new CellPoint(reference.R1, reference.C1).ToA1(), null,
             LinkOnly: true, Range: single ? null : reference.Addr);
     }
 
@@ -52,10 +52,10 @@ internal static class FormulaOperands
     {
         if (reference.Sheet is null || reference.Literal is not null
             || TextStart(formula, offset, span) is not { } start
-            || (reference.R1 == 1 && reference.R2 == 1048576) || (reference.C1 == 1 && reference.C2 == 16384))
+            || (reference.R1 == 1 && reference.R2 == CellPoint.MaxRow) || (reference.C1 == 1 && reference.C2 == CellPoint.MaxColumn))
             return null;
         var single = reference.R1 == reference.R2 && reference.C1 == reference.C2;
-        return new(start, span.Length, reference.Sheet, SheetAreas.Address(reference.R1, reference.C1), null,
+        return new(start, span.Length, reference.Sheet, new CellPoint(reference.R1, reference.C1).ToA1(), null,
             LinkOnly: true, Range: single ? null : reference.Addr);
     }
 
@@ -92,7 +92,7 @@ internal static class FormulaOperands
                 areas.Add(node.Sheet ?? sheet, node.Area, null, found, []);
                 if (found is not [{ Sheet: { } target } cell] || cell.R1 != cell.R2 || cell.C1 != cell.C2)
                     return false;
-                parts.Add(new(Sheet: target, Address: SheetAreas.Address(cell.R1, cell.C1)));
+                parts.Add(new(Sheet: target, Address: new CellPoint(cell.R1, cell.C1).ToA1()));
                 return true;
             default:
                 return false;
@@ -123,7 +123,7 @@ internal static class FormulaOperands
         var letters = plain.TakeWhile(char.IsAsciiLetter).Count();
         return letters is >= 1 and <= 3 && plain.Length > letters && plain[letters..].All(char.IsAsciiDigit)
             && int.TryParse(plain[letters..], NumberStyles.None, CultureInfo.InvariantCulture, out var row)
-            && row is >= 1 and <= 1048576
+            && row is >= 1 and <= CellPoint.MaxRow
             ? plain
             : null;
     }

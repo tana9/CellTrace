@@ -63,7 +63,7 @@ function drawCurrentGrid(sheet: ViewerSheet, point: CellPosition, relationship: 
   return decorateGrid(grid, point, addr, refs);
 }
 function showGridRange({ r0, c0, rows, columns }: GridFrame) {
-  $('status').textContent = '表示範囲 ' + ab(c0) + r0 + '〜' + ab(c0 + columns - 1) + (r0 + rows - 1);
+  $('status').textContent = '表示範囲 ' + a1(r0, c0) + '〜' + a1(r0 + rows - 1, c0 + columns - 1);
 }
 type GridFrame = ReturnType<typeof gridWindow>;
 /** The merge covering each cell of the window, looked up once instead of scanning every merge for every cell. */
@@ -111,7 +111,7 @@ function buildGrid(s: ViewerSheet, frame: GridFrame): GridView {
 
 // The cell drawn at row r, column c; a merged area shows its top-left cell.
 function gridCellAt(sheet: string, r: number, c: number, merge: Bounds | undefined): GridCell {
-  const label = ab(merge ? merge.c1 : c) + (merge ? merge.r1 : r),
+  const label = merge ? a1(merge.r1, merge.c1) : a1(r, c),
     item = cell(sheet, label);
   return {
     button: button(item ? display(item) : '', () => go(state(sheet, label), { focusGrid: true, record: false })),
@@ -120,7 +120,7 @@ function gridCellAt(sheet: string, r: number, c: number, merge: Bounds | undefin
     label,
     merge,
     item,
-    title: id(sheet, label) + (item ? ': ' + display(item) : ''),
+    title: cellName(sheet, label) + (item ? ': ' + display(item) : ''),
   };
 }
 

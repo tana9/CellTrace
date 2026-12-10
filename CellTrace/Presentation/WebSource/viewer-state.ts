@@ -9,7 +9,7 @@ interface ViewerBridge {
 // The workbook on screen. loadWorkbook replaces all of it at once.
 const book = {
   sheets: new Map<string, ViewerSheet>(),
-  index: new Map<string, IndexedFormula>(),
+  index: new Map<CellId, IndexedFormula>(),
   dependents: null as DependentIndex | null,
   revision: 0,
   reportMode: false,
@@ -27,9 +27,9 @@ const nav = {
   forward: [] as NavigationSnapshot[],
   lastAddress: new Map<string, string>(),
   impactPage: 0,
-  impactCache: null as { key: string; owners: readonly IndexedFormula[]; results: IndexedFormula[] | null } | null,
+  impactCache: null as { key: CellId; owners: readonly IndexedFormula[]; results: IndexedFormula[] | null } | null,
 };
-const pinnedCells = new Map<string, CellKey>();
+const pinnedCells = new Map<CellId, CellKey>();
 const historyLimit = 60;
 const impactPageSize = 50;
 
@@ -43,7 +43,7 @@ function here(): CellKey {
 }
 function active(): FormulaAnalysisDto {
   const { sheet, addr } = here();
-  return book.index.get(id(sheet, addr)) ?? { refs: [], warnings: [] };
+  return book.index.get(cellId(sheet, addr)) ?? { refs: [], warnings: [] };
 }
 function display(c: CellDto | undefined) {
   if (!c) return '空白';

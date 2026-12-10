@@ -37,7 +37,7 @@ function here() {
 }
 function active() {
     const { sheet, addr } = here();
-    return book.index.get(id(sheet, addr)) ?? { refs: [], warnings: [] };
+    return book.index.get(cellId(sheet, addr)) ?? { refs: [], warnings: [] };
 }
 function display(c) {
     if (!c)

@@ -38,7 +38,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         EnsureWithinCellLimit(workbook);
 
         var names = ReadNames(workbook);
-        var tables = workbook.Worksheets.ToDictionary(sheet => sheet.Name, WorksheetTables.Read, StringComparer.OrdinalIgnoreCase);
+        var tables = workbook.Worksheets.ToDictionary(sheet => sheet.Name, WorksheetTables.Read, SheetNameComparison.Comparer);
         var analyzer = new FormulaReferenceAnalyzer(workbook.Worksheets.Select(sheet => sheet.Name), names,
             tables.SelectMany(entry => (entry.Value ?? []).Select(table => (entry.Key, table))));
         var cellReader = new ExcelCellReader(analyzer,

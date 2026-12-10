@@ -49,7 +49,7 @@ internal sealed class DefinedNameResolver(IEnumerable<NameSnapshot> definedNames
     private NameSnapshot? Definition(string name, string scope)
     {
         var candidates = _names[name];
-        return candidates.FirstOrDefault(n => string.Equals(n.SheetScope, scope, StringComparison.OrdinalIgnoreCase))
+        return candidates.FirstOrDefault(n => SheetNameComparison.Same(n.SheetScope, scope))
             ?? candidates.FirstOrDefault(n => n.SheetScope is null);
     }
 

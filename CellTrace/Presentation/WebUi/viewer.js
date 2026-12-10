@@ -68,7 +68,7 @@ function indexFormulas(sheets) {
                 ? indirectReferences(c.analysis, cell, { sheet: s.name, sheetName })
                 : [];
             const refs = indirect.length ? [...c.analysis.refs, ...indirect] : c.analysis.refs;
-            index.set(id(s.name, c.address), { sheet: s.name, addr: c.address, ...c.analysis, refs, order: index.size });
+            index.set(cellId(s.name, c.address), { sheet: s.name, addr: c.address, ...c.analysis, refs, order: index.size });
         }
     return index;
 }
@@ -110,7 +110,7 @@ function render(focusGrid = false, viewport = null, announceJump = false) {
     const point = pt(addr), sheetData = book.sheets.get(norm(sheet));
     if (!point || !sheetData)
         return;
-    const relationship = book.index.get(id(sheet, addr)) ?? { refs: [], warnings: [] };
+    const relationship = book.index.get(cellId(sheet, addr)) ?? { refs: [], warnings: [] };
     renderSelection(sheet, addr, cell(sheet, addr), relationship.refs);
     renderReviewDetail(sheet, review.enabled ? sheetData.reviewByAddress.get(addr) : undefined, openReviewCell);
     const selection = formulaListIsOpen() ? null : drawCurrentGrid(sheetData, point, relationship);

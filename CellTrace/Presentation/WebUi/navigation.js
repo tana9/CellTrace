@@ -30,7 +30,7 @@ function go(next, { range = null, setOrigin = false, focusGrid = false, record =
     const sheet = book.sheets.get(norm(name));
     next = state(name, selectionAddress(next.addr, sheet.merges));
     const from = here();
-    const changed = id(next.sheet, next.addr) !== id(from.sheet, from.addr);
+    const changed = cellId(next.sheet, next.addr) !== cellId(from.sheet, from.addr);
     const rangeChanged = (range?.addr ?? null) !== (nav.emphasis?.addr ?? null);
     const addHistory = record && (changed || rangeChanged);
     recordMove(addHistory, changed);
@@ -106,7 +106,7 @@ function historyGroup(label, from, to) {
     const entries = Array.from(from)
         .reverse()
         .map((entry, index) => {
-        const name = id(entry.current.sheet, entry.emphasis?.addr ?? entry.current.addr);
+        const name = cellName(entry.current.sheet, entry.emphasis?.addr ?? entry.current.addr);
         const item = button(name, () => navigateHistory(from, to, index + 1));
         item.title = name;
         return item;

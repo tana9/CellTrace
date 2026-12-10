@@ -3,7 +3,7 @@
 // The references panel: sources, the reference tree and the cells that depend on the current one.
 // ---- References panel -----------------------------------------------------------------------
 function impactMatch(sheet, p) {
-    const key = id(sheet, p.addr);
+    const key = cellId(sheet, p.addr);
     if (nav.impactCache?.key !== key)
         nav.impactCache = { key, owners: matchingOwners(sheet, p), results: null };
     return nav.impactCache;
@@ -15,7 +15,7 @@ function impactResults(sheet, p) {
 }
 let pendingImpactCount = null;
 function updateImpactCount(sheet, p) {
-    const key = id(sheet, p.addr);
+    const key = cellId(sheet, p.addr);
     if (nav.mode === 'impact' ||
         nav.impactCache?.key === key ||
         book.index.size < 5_000 ||
@@ -75,12 +75,12 @@ function renderReferences(sheet, p, a) {
 function renderTraceTree(sheet, p) {
     $('trace-tree').replaceChildren(createReferenceTree(state(sheet, p.addr), {
         lookup: cell,
-        refs: (s, a) => book.index.get(id(s, a))?.refs,
+        refs: (s, a) => book.index.get(cellId(s, a))?.refs,
         display,
         sheet: name => book.sheets.get(norm(name)),
         preview: (link, target) => sourcePreview.bind(link, target, sheet),
         unavailableLabel: book.reportMode ? '出力対象外' : undefined,
-        open: ref => go(state(ref.sheet, ref.c1 && ref.r1 ? ab(ref.c1) + ref.r1 : ref.addr), {
+        open: ref => go(state(ref.sheet, ref.c1 && ref.r1 ? a1(ref.r1, ref.c1) : ref.addr), {
             range: hasBounds(ref) ? ref : null,
             focusGrid: true,
         }),
@@ -98,16 +98,16 @@ function referenceRow(r, previewFrom) {
         tr.append(td, el('td', r.literal));
         return tr;
     }
-    const label = (r.alias ? r.alias + ' → ' : '') + id(r.sheet, r.addr);
+    const label = (r.alias ? r.alias + ' → ' : '') + cellName(r.sheet, r.addr);
     if (book.reportMode && !sheetKey(r.sheet)) {
         tr.append(el('td', label), el('td', '出力対象外'));
         return tr;
     }
-    const link = button(label, () => go(state(r.sheet, ab(r.c1) + r.r1), { range: r, focusGrid: true }));
+    const link = button(label, () => go(state(r.sheet, a1(r.r1, r.c1)), { range: r, focusGrid: true }));
     if (previewFrom !== undefined)
         sourcePreview.bind(link, r, previewFrom);
     td.append(link);
-    tr.append(td, el('td', r.r1 === r.r2 && r.c1 === r.c2 ? display(cell(r.sheet, ab(r.c1) + r.r1)) : '範囲'));
+    tr.append(td, el('td', r.r1 === r.r2 && r.c1 === r.c2 ? display(cell(r.sheet, a1(r.r1, r.c1))) : '範囲'));
     return tr;
 }
 function emptyReferenceRow(text) {
