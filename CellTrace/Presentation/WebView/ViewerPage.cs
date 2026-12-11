@@ -9,6 +9,10 @@ namespace CellTrace.Presentation.WebView;
 /// </summary>
 internal static class ViewerPage
 {
+    // The page is served from memory and usually loads in well under a second, but a busy machine
+    // (updates, installs, waking from sleep) can delay the WebView2 browser process for much longer.
+    private static readonly TimeSpan NavigationTimeout = TimeSpan.FromSeconds(60);
+
     public static async Task LoadAsync(WebView2 control)
     {
         var view = control.CoreWebView2;
@@ -37,23 +41,43 @@ internal static class ViewerPage
     {
         var navigated = new TaskCompletionSource<CoreWebView2NavigationCompletedEventArgs>(
             TaskCreationOptions.RunContinuationsAsynchronously);
+        ulong? navigationId = null;
+
+        // Follow our own navigation by its id, so that a failure ends the wait at once with its cause.
+        // (A failed load does not leave the page's address in Source, so waiting on Source only times out.)
+        void Start(object? sender, CoreWebView2NavigationStartingEventArgs args)
+        {
+            if (navigationId is null && string.Equals(args.Uri, ViewerAssets.PageUrl, StringComparison.Ordinal))
+                navigationId = args.NavigationId;
+        }
 
         void Complete(object? sender, CoreWebView2NavigationCompletedEventArgs args)
         {
-            if (string.Equals(view.Source, ViewerAssets.PageUrl, StringComparison.Ordinal))
+            if (args.NavigationId == navigationId)
                 navigated.TrySetResult(args);
         }
 
+        view.NavigationStarting += Start;
         view.NavigationCompleted += Complete;
         try
         {
             view.Navigate(ViewerAssets.PageUrl);
-            var result = await navigated.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            CoreWebView2NavigationCompletedEventArgs result;
+            try
+            {
+                result = await navigated.Task.WaitAsync(NavigationTimeout);
+            }
+            catch (TimeoutException ex)
+            {
+                throw new TimeoutException(
+                    $"画面の読み込みが {NavigationTimeout.TotalSeconds:0} 秒以内に終わりませんでした。アプリを起動し直してください。", ex);
+            }
             if (!result.IsSuccess)
                 throw new InvalidOperationException($"画面の読み込みに失敗しました ({result.WebErrorStatus}, HTTP {result.HttpStatusCode})。");
         }
         finally
         {
+            view.NavigationStarting -= Start;
             view.NavigationCompleted -= Complete;
         }
     }
