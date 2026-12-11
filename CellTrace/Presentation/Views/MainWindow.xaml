@@ -167,10 +167,10 @@
     </Button>
     <Button x:Name="SampleButton" DockPanel.Dock="Right" AutomationProperties.AutomationId="SampleButton"
             Content="サンプルを開く" Command="{Binding OpenSampleCommand}"
-            Padding="13,6" MinHeight="34" Margin="12,0,0,0"/>
+            Padding="13,6" MinHeight="38" Margin="12,0,0,0"/>
     <Button x:Name="ExportButton" DockPanel.Dock="Right" AutomationProperties.AutomationId="ExportButton"
             Content="HTMLを出力…" Command="{Binding ExportCommand}"
-            Padding="13,6" MinHeight="34" Margin="12,0,0,0"
+            Padding="13,6" MinHeight="38" Margin="12,0,0,0"
             ToolTip="出力するシートを選び、1つのHTMLに保存します。"/>
     <StackPanel VerticalAlignment="Center">
      <TextBlock x:Name="WorkbookNameText" AutomationProperties.AutomationId="WorkbookName"
@@ -178,6 +178,16 @@
                 FontSize="13" FontWeight="SemiBold"/>
      <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="StatusText" Text="{Binding Status}"
                 ToolTip="{Binding Status}" TextTrimming="CharacterEllipsis" FontSize="11" AutomationProperties.LiveSetting="Polite">
+      <TextBlock.Style>
+       <!-- An empty line would push the workbook name above the buttons' center. -->
+       <Style TargetType="TextBlock">
+        <Style.Triggers>
+         <DataTrigger Binding="{Binding Status}" Value="">
+          <Setter Property="Visibility" Value="Collapsed"/>
+         </DataTrigger>
+        </Style.Triggers>
+       </Style>
+      </TextBlock.Style>
       <b:Interaction.Behaviors>
        <!-- The loading card reads its own title; the progress counts here would be read on every step. -->
        <behaviors:LiveRegionBehavior IsPaused="{Binding IsLoadingWorkbook}"/>
