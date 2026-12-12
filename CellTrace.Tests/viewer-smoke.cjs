@@ -49,11 +49,34 @@ a.equal(elements.selected.textContent,'集計!B4');
 a.equal(key('ArrowLeft',{target:elements.address}),false);
 elements.address.value='売上明細!A1';elements.jump.submit({preventDefault(){}});
 key('ArrowLeft');a.equal(elements.selected.textContent,'売上明細!A1');
-key('ArrowRight');a.equal(elements.selected.textContent,'売上明細!F1');
+key('ArrowRight');a.equal(elements.selected.textContent,'売上明細!G1','the hidden column F is passed over');
 key('ArrowLeft');a.equal(elements.selected.textContent,'売上明細!A1');
 elements.address.value='集計!J22';elements.jump.submit({preventDefault(){}});
 key('ArrowRight');key('ArrowDown');a.equal(elements.selected.textContent,'集計!K23');
 console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and viewport shift');
+
+// Hidden columns are passed over, as in Excel. 売上明細 hides the empty column F between E and G.
+{
+ const at=address=>{elements.address.value=address;elements.jump.submit({preventDefault(){}});};
+ const selected=()=>elements.selected.textContent;
+ at('売上明細!E4');key('ArrowRight');a.equal(selected(),'売上明細!G4','an arrow passes over a hidden column');
+ key('ArrowLeft');a.equal(selected(),'売上明細!E4');
+ key('ArrowRight',{ctrlKey:true});a.equal(selected(),'売上明細!I4','Ctrl+arrow reads E and G as one run');
+ key('ArrowLeft',{ctrlKey:true});a.equal(selected(),'売上明細!A4');
+ const cell=(address,value)=>({address,value,valueType:'Text',valueState:'input'});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Hidden.xlsx',sheets:[{name:'S',mergedRanges:['C2:E2'],
+  columnWidths:[{firstColumn:1,lastColumn:1,width:10,isHidden:true},{firstColumn:4,lastColumn:4,width:10,isHidden:true},{firstColumn:6,lastColumn:6,width:10,isHidden:true}],
+  cells:[cell('A1','hidden'),cell('B1','b'),cell('C2','merged'),cell('F3','last')]}]})})`);
+ at('S!C1');key('Home');a.equal(selected(),'S!B1','Home goes to the first column that shows');
+ key('Home',{ctrlKey:true});a.equal(selected(),'S!B1');
+ key('End',{ctrlKey:true});a.equal(selected(),'S!E3','Ctrl+End stops at the last column that shows');
+ at('S!B1');key('ArrowLeft');a.equal(selected(),'S!B1','nothing shows to the left: the selection stays');
+ at('S!B2');key('ArrowRight');a.equal(selected(),'S!C2');
+ key('ArrowRight');a.equal(selected(),'S!G2','a merged area is left whole, then the hidden F is passed over');
+ at('S!C3');key('ArrowRight');a.equal(selected(),'S!E3','the hidden D is passed over');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: arrows, Ctrl+arrows, Home and Ctrl+End pass over hidden columns');
 
 // Excel-style jumps on 集計: B3:B5 filled, B6 blank, B7 filled, B8 blank, B9:B13 filled; used range A1:D25.
 {
@@ -95,7 +118,7 @@ a.equal(mergedSelection.textContent,'売上明細（すべて架空）');
 a.equal(elements.value.textContent,mergedSelection.textContent);
 a.equal(mergedSelection.focused,true);
 a.equal(elements.origin.disabled,true);
-key('ArrowRight');a.equal(elements.selected.textContent,'売上明細!F1');
+key('ArrowRight');a.equal(elements.selected.textContent,'売上明細!G1');
 const mergedReferenceWorkbook=JSON.parse(JSON.stringify(ctx.workbook));
 mergedReferenceWorkbook.sheets.find(s=>s.name==='売上明細').cells.push({
  address:'H99', formula:'=C1', value:'0', valueType:'Number', valueState:'cached',
