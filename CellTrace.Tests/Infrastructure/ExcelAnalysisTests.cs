@@ -44,9 +44,17 @@ public sealed class ExcelAnalysisTests
         var conditional = _analyzer.Analyze("=IF(A1>0,B1,C1)", "Summary");
         Assert.That(conditional.Warnings, Has.Exactly(1).Items);
         Assert.That(conditional.UnresolvedReferences, Is.Null);
-        var special = _analyzer.Analyze("=SUM('Input Data:Last'!A1,B3)", "Summary");
-        Assert.That(Enumerable.Single(special.Refs).Addr, Is.EqualTo("B3"));
-        Assert.That(special.Warnings, Has.Exactly(1).Items);
+        // A 3D reference reads the same cell on each sheet from the first to the last, in the workbook's order.
+        var span = _analyzer.Analyze("=SUM('Input Data:Last'!A1,B3)", "Summary");
+        Assert.That(span.Refs.Select(r => (r.Sheet, r.Addr, r.Alias)), Is.EqualTo(new[]
+        {
+            ("Input Data", "A1", "Input Data:Last"), ("O'Brien", "A1", "Input Data:Last"), ("Last", "A1", "Input Data:Last"),
+            ("Summary", "B3", (string?)null)
+        }));
+        Assert.That(span.Warnings, Is.Empty);
+        Assert.That(_analyzer.Analyze("=SUM(Last:'Input Data'!A1:A3)", "Summary").Refs.Select(r => r.Sheet),
+            Is.EqualTo(["Input Data", "O'Brien", "Last"]), "a span written backwards covers the same sheets");
+        Assert.That(_analyzer.Analyze("=SUM(Nowhere:Last!A1)", "Summary").Warnings, Is.EqualTo(["シート名を解決できません: Nowhere"]));
         var external = _analyzer.Analyze("=SUM([1]Data!A1,B3)", "Summary");
         Assert.That(Enumerable.Single(external.Refs).Addr, Is.EqualTo("B3"));
         Assert.That(external.Warnings, Has.Exactly(1).Items);

@@ -6,6 +6,7 @@ namespace CellTrace.Infrastructure.Excel;
 /// <summary>Turns a parsed cell or range on a named sheet into a reference to that sheet of the workbook.</summary>
 internal sealed class SheetAreas(IEnumerable<string> sheetNames)
 {
+    private readonly string[] _order = [.. sheetNames];
     private readonly Dictionary<string, string> _sheets = sheetNames.ToDictionary(s => s, SheetNameComparison.Comparer);
 
     public bool Contains(string sheet) => _sheets.ContainsKey(sheet);
@@ -39,4 +40,21 @@ internal sealed class SheetAreas(IEnumerable<string> sheetNames)
         refs.Add(new(sheet, label, r1, r2, c1, c2, alias));
     }
 
+    /// <summary>
+    /// Adds the same cell or range on each sheet from <paramref name="first"/> to <paramref name="last"/> in the
+    /// workbook's order, as Sheet1:Sheet3!A1 reads them, each labelled with the span as written.
+    /// </summary>
+    public void AddSpan(string first, string last, ReferenceArea area, List<FormulaReference> refs, HashSet<string> warnings)
+    {
+        var from = Array.FindIndex(_order, s => SheetNameComparison.Same(s, first));
+        var to = Array.FindIndex(_order, s => SheetNameComparison.Same(s, last));
+        if (from < 0 || to < 0)
+        {
+            warnings.Add("シート名を解決できません: " + (from < 0 ? first : last));
+            return;
+        }
+        var label = _order[from] + ":" + _order[to];
+        for (var i = Math.Min(from, to); i <= Math.Max(from, to); i++)
+            Add(_order[i], area, label, refs, warnings);
+    }
 }

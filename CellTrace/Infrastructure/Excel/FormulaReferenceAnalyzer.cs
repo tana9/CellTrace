@@ -121,6 +121,9 @@ internal sealed class FormulaReferenceAnalyzer
                 found.Warnings.Add(node.Text!);
                 canSubstitute = false;
                 break;
+            case FormulaNodeKind.SheetSpanReference:
+                _areas.AddSpan(node.Sheet!, node.Text!, node.Area, found.References, found.Warnings);
+                break;
             case FormulaNodeKind.ExternalReference:
                 found.Externals.Add(External(node));
                 found.Warnings.Add(ExternalReason);

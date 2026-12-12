@@ -9,7 +9,9 @@ internal enum FormulaNodeKind
     /// <summary>A comparison (= &lt;&gt; &lt; &gt; &lt;= &gt;=) or a text join (&amp;): its operands can be shown as text.</summary>
     ComparisonOrJoin,
     /// <summary>A cell or range in another workbook: Text is the link's number in [1]Sheet!A1, Sheet the sheet.</summary>
-    ExternalReference
+    ExternalReference,
+    /// <summary>The same cell or range on a run of sheets (Sheet1:Sheet3!A1): Sheet is the first, Text the last.</summary>
+    SheetSpanReference
 }
 
 internal sealed record FormulaNode(
@@ -47,7 +49,7 @@ internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode,
         new(FormulaNodeKind.Reference, Sheet: sheet, Area: area, Span: s);
     public FormulaNode BangReference(int c, SymbolRange s, ReferenceArea area) => Unsupported("シートを特定できない参照");
     public FormulaNode Reference3D(int c, SymbolRange s, string first, string last, ReferenceArea area) =>
-        Unsupported("複数シートをまとめた3D参照は未対応");
+        new(FormulaNodeKind.SheetSpanReference, last, first, area, Span: s);
     public FormulaNode ExternalSheetReference(int c, SymbolRange s, int book, string sheet, ReferenceArea area) =>
         new(FormulaNodeKind.ExternalReference, book.ToString(System.Globalization.CultureInfo.InvariantCulture), sheet, area, Span: s);
     public FormulaNode ExternalReference3D(int c, SymbolRange s, int book, string first, string last, ReferenceArea area) =>
