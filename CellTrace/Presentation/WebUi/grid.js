@@ -101,7 +101,7 @@ function buildGrid(s, frame) {
 function gridCellAt(sheet, r, c, merge) {
     const label = merge ? a1(merge.r1, merge.c1) : a1(r, c), item = cell(sheet, label);
     return {
-        button: button(item ? display(item) : '', () => go(state(sheet, label), { focusGrid: true, record: false })),
+        button: button(gridText(item), () => go(state(sheet, label), { focusGrid: true, record: false })),
         r,
         c,
         label,

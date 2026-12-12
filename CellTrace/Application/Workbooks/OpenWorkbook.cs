@@ -32,7 +32,7 @@ internal sealed class OpenWorkbook(IWorkbookReader reader)
         if (workbook.Sheets.Length == 0)
             throw new WorkbookNotSupportedException("表示できるシートがありません。");
 
-        if (workbook.Sheets.Sum(sheet => (long)sheet.Cells.Length) > WorkbookLimits.MaximumCellCount)
+        if (workbook.Sheets.Sum(sheet => (long)sheet.Cells.Count(WorkbookLimits.Counts)) > WorkbookLimits.MaximumCellCount)
             throw WorkbookLimits.TooManyCells();
 
         return workbook;

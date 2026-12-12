@@ -75,6 +75,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
                 return cellReader.Read(cell, sheet.Name, shapes) with { Style = styles.Id(cell) };
             })
             .ToDictionary(cell => cell.Address, StringComparer.OrdinalIgnoreCase);
+        AddFilledBlankCells(sheet, cells, styles, cancellationToken);
         AttachAnnotations(cells, annotations);
         return new(sheet.Name, [.. cells.Values],
             [.. sheet.MergedRanges.Select(range => range.RangeAddress.ToString()!)],
@@ -82,6 +83,28 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
             DefaultColumnWidth: layout.Columns.DefaultWidth,
             DefaultColumnWidthIsOpenXml: layout.Columns.DefaultWidthIsOpenXml, ColumnWidths: layout.Columns.Widths,
             CellStyles: styles.Styles, DefaultRowHeight: layout.Rows.DefaultHeight, RowHeights: layout.Rows.Heights);
+    }
+
+    /// <summary>
+    /// Adds the cells that have a fill but no value, such as coloured input boxes and bands, up to
+    /// <see cref="WorkbookLimits.MaximumFilledBlankCellsPerSheet"/> so a sheet formatted to its last row stays small.
+    /// A fill set on a whole row or column, rather than on its cells, is not read.
+    /// </summary>
+    private static void AddFilledBlankCells(IXLWorksheet sheet, Dictionary<string, CellSnapshot> cells,
+        ExcelCellStyles styles, CancellationToken cancellationToken)
+    {
+        var added = 0;
+        foreach (var cell in sheet.CellsUsed(XLCellsUsedOptions.NormalFormats))
+        {
+            if ((added & 1023) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            var address = cell.Address.ToString()!;
+            if (cells.ContainsKey(address) || styles.FillId(cell) is not { } style)
+                continue;
+            if (++added > WorkbookLimits.MaximumFilledBlankCellsPerSheet)
+                break;
+            cells.Add(address, new CellSnapshot(address, null, null, CellValueType.Blank, CellValueState.Blank, "", 0, Style: style));
+        }
     }
 
     /// <summary>Puts each note and comment on its cell, adding a blank cell where the cell itself is empty.</summary>

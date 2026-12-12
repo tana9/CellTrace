@@ -50,6 +50,10 @@ function display(c) {
         return '未取得';
     return c.formattedValue ?? c.value ?? '空白';
 }
+/** The text a grid cell shows: nothing for a cell with no value, such as one with only a fill or a comment. */
+function gridText(c) {
+    return !c || (c.valueState === 'blank' && c.formula == null) ? '' : display(c);
+}
 function state(sheet, addr) {
     return { sheet, addr };
 }

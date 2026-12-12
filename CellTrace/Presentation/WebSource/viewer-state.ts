@@ -59,6 +59,10 @@ function display(c: CellDto | undefined) {
   if (c.valueState === 'missingCache') return '未取得';
   return c.formattedValue ?? c.value ?? '空白';
 }
+/** The text a grid cell shows: nothing for a cell with no value, such as one with only a fill or a comment. */
+function gridText(c: CellDto | undefined) {
+  return !c || (c.valueState === 'blank' && c.formula == null) ? '' : display(c);
+}
 function state(sheet: string, addr: string): CellKey {
   return { sheet, addr };
 }

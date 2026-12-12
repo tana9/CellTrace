@@ -2,7 +2,7 @@
 'use strict';
 // Text running over the empty cells on its right, as in Excel.
 /**
- * Text runs into the empty cells on its right, as in Excel: up to the next cell with content, a merged area
+ * Text runs into the empty cells on its right, as in Excel, filled or not: up to the next cell with content, a merged area
  * or the window's edge. Numbers, dates, TRUE/FALSE and errors stay in their cells, and a hidden column's text stays hidden.
  */
 function spillWidth(view, gridCell, mergeAt) {
@@ -11,11 +11,15 @@ function spillWidth(view, gridCell, mergeAt) {
         return 0;
     let width = 0;
     for (let j = c + 1; j < view.c0 + view.columns; j++) {
-        if (mergeAt[(r - view.r0) * view.columns + (j - view.c0)] || cell(view.sheet.name, a1(r, j)))
+        if (mergeAt[(r - view.r0) * view.columns + (j - view.c0)] || hasContent(cell(view.sheet.name, a1(r, j))))
             break;
         width += columnWidth(view.sheet, j);
     }
     return width;
+}
+/** Whether a cell stops text running over it: a value or a formula does, a fill or a comment alone does not. */
+function hasContent(item) {
+    return gridText(item) !== '';
 }
 /** Sets how far each text cell runs over; again after a column is resized. */
 function applyGridSpill(view) {

@@ -28,8 +28,18 @@ internal sealed class ExcelCellStyles(IXLTheme theme, IReadOnlyDictionary<string
         var value = cell.HasFormula ? cell.CachedValue : cell.Value;
         var format = cell.Style.NumberFormat;
         var numberColor = ExcelNumberFormatColor.For(ExcelCellFormatter.Code(format.Format, format.NumberFormatId), value);
-        if (Read(cell.Style, gradient, numberColor) is not { } style)
-            return null;
+        return Read(cell.Style, gradient, numberColor) is { } style ? Number(style) : null;
+    }
+
+    /// <summary>The number of a cell's fill when it has no value: font colour and bold do not show without text.</summary>
+    public int? FillId(IXLCell cell)
+    {
+        var gradient = gradients?.GetValueOrDefault(cell.Address.ToString()!);
+        return Read(cell.Style, gradient, null)?.Fill is { } fill ? Number(new CellStyleSnapshot(fill)) : null;
+    }
+
+    private int Number(CellStyleSnapshot style)
+    {
         if (!_ids.TryGetValue(style, out var id))
         {
             id = _styles.Count;

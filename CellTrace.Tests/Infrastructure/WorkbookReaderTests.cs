@@ -118,6 +118,9 @@ public sealed class WorkbookReaderTests
         Assert.That(looks("集計", "B22"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#FF0000")), "-760 in red by its number format");
         Assert.That(workbook.Sheets[0].Cells.Single(c => c.Address == "B21").Style, Is.Null, "a positive number stays plain");
         Assert.That(looks("設定", "B3").Fill, Is.Not.Null.And.Not.EqualTo("#FFFFFF"), "a theme colour with its tint");
+        var emptyInput = workbook.Sheets.Single(s => s.Name == "設定").Cells.Single(c => c.Address == "B11");
+        Assert.That((emptyInput.ValueState, emptyInput.Value), Is.EqualTo((CellValueState.Blank, (string?)null)));
+        Assert.That(looks("設定", "B11"), Is.EqualTo(new CellStyleSnapshot(looks("設定", "B3").Fill)), "an empty cell keeps only its fill");
         Assert.That(workbook.Names.Any(n => n.Name == "SalesAmounts" && n.SheetScope is null), Is.True);
         var summary = workbook.Sheets[0];
         Assert.That(Enumerable.Single(summary.Cells.Single(c => c.Address == "B16").Analysis!.UnresolvedReferences!), Does.Contain("INDIRECT"));
@@ -466,6 +469,34 @@ public sealed class WorkbookReaderTests
             var sheet = new ClosedXmlWorkbookReader().Read(filename).Sheets.Single();
             var style = sheet.CellStyles![sheet.Cells.Single().Style!.Value];
             Assert.That(style.FontColor, Is.EqualTo(expected ?? "#0000C0"), "the format's colour takes the font colour's place");
+        }
+        finally
+        {
+            File.Delete(filename);
+        }
+    }
+
+    [Test]
+    public void ReadsTheFillOfCellsWithoutValues()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var w = new XLWorkbook())
+            {
+                var ws = w.AddWorksheet("空");
+                ws.Cell("A1").Value = "値";
+                ws.Range("B2:C2").Style.Fill.BackgroundColor = XLColor.FromArgb(255, 242, 204);
+                ws.Cell("B3").Style.Font.Bold = true;
+                ws.Cell("B4").Style.Fill.BackgroundColor = XLColor.White;
+                w.SaveAs(filename);
+            }
+
+            var sheet = new ClosedXmlWorkbookReader().Read(filename).Sheets.Single();
+            Assert.That(sheet.Cells.Select(c => c.Address).Order(), Is.EqualTo(new[] { "A1", "B2", "C2" }),
+                "bold or white alone does not show without a value");
+            Assert.That(sheet.CellStyles![sheet.Cells.Single(c => c.Address == "B2").Style!.Value], Is.EqualTo(new CellStyleSnapshot("#FFF2CC")));
+            Assert.That(sheet.Cells.Count(WorkbookLimits.Counts), Is.EqualTo(1), "a fill alone does not count towards the cell limit");
         }
         finally
         {

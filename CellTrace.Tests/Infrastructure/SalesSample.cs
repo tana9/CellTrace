@@ -191,6 +191,9 @@ internal static class SalesSample
         sales.Cell("G3").Style.Font.Bold = true;
         sales.Range("I4:I6").Style.Fill.BackgroundColor = XLColor.FromHtml("#FCE4D6");
         settings.Range("B3:B8").Style.Fill.BackgroundColor = XLColor.FromTheme(XLThemeColor.Accent1, 0.8);
+        // An input box left empty: its fill shows though the cell has no value.
+        settings.Cell("A11").Value = "空欄の入力欄";
+        settings.Cell("B11").Style.Fill.BackgroundColor = XLColor.FromTheme(XLThemeColor.Accent1, 0.8);
         var total = summary.Range("A5:B5").Style;
         total.Font.Bold = true;
         total.Fill.BackgroundColor = XLColor.FromHtml("#FFF2CC");

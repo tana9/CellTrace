@@ -89,7 +89,7 @@ console.log('PASS: arrows, Ctrl+arrows, Home and Ctrl+End pass over hidden colum
  a.equal(rows[1].style['--row-height'],undefined,'a row of the default height keeps the grid row');
  key('ArrowDown');a.equal(selected(),'設定!A10','an arrow passes over a hidden row');
  key('ArrowUp');a.equal(selected(),'設定!A8');
- key('ArrowDown',{ctrlKey:true});a.equal(selected(),'設定!A10','Ctrl+arrow passes over it too');
+ key('ArrowDown',{ctrlKey:true});a.equal(selected(),'設定!A11','Ctrl+arrow passes over it too, to the end of A10:A11');
  const cell=(address,value)=>({address,value,valueType:'Text',valueState:'input'});
  run(`loadWorkbook(${JSON.stringify({fileName:'Rows.xlsx',sheets:[{name:'S',mergedRanges:[],defaultRowHeight:15,
   rowHeights:[{firstRow:1,lastRow:1,height:15,isHidden:true},{firstRow:3,lastRow:4,height:15,isHidden:true},{firstRow:6,lastRow:6,height:2,isHidden:false}],
@@ -954,6 +954,11 @@ console.log('PASS: text runs over the empty cells on its right, up to the next c
  a.equal(gridCell('A6').button.style['--cell-mark-ink'],'#FF0000');
  run("go(state('S','A2'))");
  a.equal(classes('A2').includes('inked'),false,'text that would not read on the mark\'s light background takes the sheet\'s');
+ run(`loadWorkbook(${JSON.stringify({fileName:'Blank.xlsx',sheets:[{name:'S',mergedRanges:[],cellStyles:[{fill:'#FFF2CC'}],
+  cells:[{address:'A1',value:'a long heading that runs on',valueType:'Text',valueState:'input'},{address:'B1',valueType:'Blank',valueState:'blank',style:0}]}]})})`);
+ run("go(state('S','A3'))");
+ a.equal(gridCell('B1').button.style['--cell-fill'],'#FFF2CC','an empty cell shows its fill');
+ a.ok(gridCell('A1').spill>0,'text runs over an empty cell even when it is filled, as in Excel');
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: Excel\'s fill, font colour and bold show, readable, and give way to the marks');
