@@ -6,6 +6,7 @@ const sourcePreview = new SourcePreview(cell, display);
 function renderSelection(sheet: string, addr: string, c: CellDto | undefined, refs: readonly FormulaReferenceDto[]) {
   sourcePreview.clear();
   renderPinButton();
+  if (pinnedCells.size) renderPinnedCells();
   renderCellSummary(sheet, addr, c);
   renderReferenceModes(sheet, addr, refs);
   if (!formulaListIsOpen()) renderSheetTabs(sheet);

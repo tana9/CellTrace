@@ -5,6 +5,8 @@ const sourcePreview = new SourcePreview(cell, display);
 function renderSelection(sheet, addr, c, refs) {
     sourcePreview.clear();
     renderPinButton();
+    if (pinnedCells.size)
+        renderPinnedCells();
     renderCellSummary(sheet, addr, c);
     renderReferenceModes(sheet, addr, refs);
     if (!formulaListIsOpen())

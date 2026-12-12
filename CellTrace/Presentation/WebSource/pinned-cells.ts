@@ -1,5 +1,6 @@
 'use strict';
-// Pinned cells: the pin button for the inspected cell and the list of pinned cells to jump back to.
+// Pinned cells: the pin button for the inspected cell and the list of pinned cells to jump back to, each with how it
+// connects to the inspected cell.
 
 function clearPinnedCells() {
   pinnedCells.clear();
@@ -49,6 +50,9 @@ function pinnedCellRow(key: CellId, target: CellKey): HTMLLIElement {
   remove.title = 'ピン留めを解除';
   remove.setAttribute('aria-label', `${name}のピン留めを解除`);
   row.append(jump, remove);
+  const current = inspectedCell();
+  const path = current && pinnedPath(target, current);
+  if (path) row.append(path);
   return row;
 }
 $('pin-current').addEventListener('click', () => {

@@ -4,7 +4,7 @@ const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,do
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));},removeItem:k=>{stored.delete(k);}};
-for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'lookup-estimate.js', 'references-panel.js', 'trace-inputs.js', 'grid-highlight.js', 'range-selection.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'lookup-estimate.js', 'references-panel.js', 'trace-inputs.js', 'grid-highlight.js', 'range-selection.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'reference-path.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 // A workbook saved in manual calculation says its saved results may be older than their inputs.
 a.equal(elements['calc-notice'].hidden,true);run('loadWorkbook({...workbook,manualCalculation:true})');a.equal(elements['calc-notice'].hidden,false);run('loadWorkbook(workbook)');a.equal(elements['calc-notice'].hidden,true);
@@ -1979,3 +1979,21 @@ console.log('PASS: tree ranges show their count and total');
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: INDEX and OFFSET show where they pointed, estimated from saved values');
+{
+ // A pinned cell shows how it connects to the selected cell, in either direction.
+ run('loadWorkbook(workbook)');
+ const path=run("referencePath(state('売上明細','E8'),state('売上明細','C4'))");
+ a.ok(Array.isArray(path)&&path.length>=2,'E8 comes from C4');
+ a.equal(run('cellName')(path[0].sheet,path[0].addr),'売上明細!C4');
+ a.equal(run('cellName')(path.at(-1).sheet,path.at(-1).addr),'売上明細!E8');
+ for(let i=1;i<path.length;i++) a.ok(run(`book.index.get(cellId(${JSON.stringify(path[i].sheet)},'${path[i].addr}'))`).refs.some(r=>r.sheet===path[i-1].sheet&&run('includes')(r,run('pt')(path[i-1].addr))),'each cell refers to the one before');
+ a.equal(run("referencePath(state('売上明細','C4'),state('売上明細','E8'))"),null,'an input comes from nothing');
+ run("togglePinnedCell(state('売上明細','C4'))");
+ run("go(state('売上明細','E8'),{record:false})");
+ const text=elements['pinned-list'].all().filter(n=>n.className==='pin-path').map(n=>n.all().map(x=>x.textContent??'').join(''));
+ a.ok(text.some(t=>t.includes('選択中のセルの参照元')),JSON.stringify(text));
+ run("go(state('売上明細','C4'),{record:false})");
+ a.equal(elements['pinned-list'].all().filter(n=>n.className==='pin-path').length,0,'the pinned cell itself shows no path');
+ run('clearPinnedCells()');
+}
+console.log('PASS: pinned cells show the reference path to the selected cell');
