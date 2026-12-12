@@ -4,15 +4,17 @@
 // Selection, highlight and review marks: everything that changes when the user moves within the window.
 function decorateGrid(view, p, addr, highlight) {
     let selection = null;
+    const range = selectedRange();
     for (const gridCell of view.cells) {
         const b = gridCell.button;
         const selected = gridCell.label === addr || Boolean(gridCell.merge && includes(gridCell.merge, p));
-        const { className, text } = cellDecoration(view.sheet, gridCell, selected, highlight);
+        const inRange = !selected && range !== null && includes(range, gridCell);
+        const { className, text } = cellDecoration(view.sheet, gridCell, selected, highlight, inRange);
         b.className = className;
         b.title = text;
         b.setAttribute('aria-label', text);
         b.tabIndex = selected ? 0 : -1;
-        b.setAttribute('aria-selected', String(selected));
+        b.setAttribute('aria-selected', String(selected || inRange));
         if (selected)
             selection = b;
     }
@@ -23,7 +25,7 @@ function decorateGrid(view, p, addr, highlight) {
     return selection;
 }
 /** A cell's classes and its tooltip, which is also its label. */
-function cellDecoration(sheet, gridCell, selected, highlight) {
+function cellDecoration(sheet, gridCell, selected, highlight, inRange = false) {
     const { r, c, label, merge, item, title, look } = gridCell;
     const highlighted = isHighlightedCell(r, c, merge, highlight.sources, nav.emphasis);
     const dependent = isHighlightedCell(r, c, merge, highlight.dependents, null);
@@ -31,10 +33,11 @@ function cellDecoration(sheet, gridCell, selected, highlight) {
         (item?.valueType === 'Number' ? ' number' : '') +
         (gridCell.spill ? ' spills' : '') +
         (selected ? ' selected' : '') +
+        (inRange ? ' in-range' : '') +
         (highlighted ? ' ref' : '') +
         (dependent ? ' dependent' : '') +
         // Excel's colours give way to the marks that colour a cell: selection, sources and dependents.
-        (look ? (!selected && !highlighted && !dependent ? ' styled' : look.markInk ? ' inked' : '') : '') +
+        (look ? (!selected && !inRange && !highlighted && !dependent ? ' styled' : look.markInk ? ' inked' : '') : '') +
         cellFontClasses(look);
     let text = title;
     if (pinnedCells.has(cellId(sheet.name, label))) {

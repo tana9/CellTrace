@@ -4,7 +4,7 @@ const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,do
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));},removeItem:k=>{stored.delete(k);}};
-for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'references-panel.js', 'grid-highlight.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'references-panel.js', 'grid-highlight.js', 'range-selection.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 // A workbook saved in manual calculation says its saved results may be older than their inputs.
 a.equal(elements['calc-notice'].hidden,true);run('loadWorkbook({...workbook,manualCalculation:true})');a.equal(elements['calc-notice'].hidden,false);run('loadWorkbook(workbook)');a.equal(elements['calc-notice'].hidden,true);
@@ -187,7 +187,7 @@ console.log('PASS: the window and PgUp/PgDn follow the rows\' heights');
  key('PageUp');a.equal(selected(),'集計!A1','page up stops at row 1, on the merged title');
  a.equal(key('End'),false,'End alone is left alone');
  a.equal(key('PageDown',{ctrlKey:true}),false,'Ctrl+PgDn stays the sheet switch');
- a.equal(key('Home',{shiftKey:true}),false);
+ a.equal(key('Home',{shiftKey:true}),true,'Shift+Home extends the selected range');key('Escape');
 }
 console.log('PASS: Ctrl+arrow, Home, Ctrl+Home, Ctrl+End, PgUp and PgDn move like Excel');
 
@@ -1840,3 +1840,30 @@ run("renderReviewDetail('S',{address:'E9',kind:'sumIncludesSubtotal',expectedFor
 const doubleText=elements['review-detail'].all().map(e=>e.textContent??'').join('|');
 a.ok(doubleText.includes('要確認：小計を二重に合計')&&doubleText.includes('E5')&&doubleText.includes('E8'),doubleText);
 console.log('PASS: a total that leaves numbers out or counts a subtotal twice explains which cells');
+{
+ // Shift extends the selection to a range; the line under the sheet totals its saved values, as Excel's status bar.
+ run('loadWorkbook(workbook)');
+ const sheet=ctx.workbook.sheets.find(s=>s.name==='売上明細');
+ const column=sheet.cells.filter(c=>/^G\d+$/.test(c.address)&&c.valueType==='Number'&&c.value!=null).map(c=>({r:+c.address.slice(1),v:+c.value})).sort((x,y)=>x.r-y.r);
+ const [first,,third]=column;
+ run(`go(state('売上明細','G${first.r}'),{record:false})`);
+ a.equal(elements['range-summary'].hidden,true,'one cell selected: no totals');
+ run(`extendSelection(state('売上明細','G${third.r}'))`);
+ const inRange=column.filter(c=>c.r>=first.r&&c.r<=third.r);
+ const text=elements['range-summary'].textContent;
+ a.equal(elements['range-summary'].hidden,false);
+ a.ok(text.includes(`選択 G${first.r}:G${third.r}`),text);
+ a.ok(text.includes(`数値の個数 ${inRange.length}`),text);
+ a.ok(text.includes('合計 '+new Intl.NumberFormat('ja-JP',{maximumFractionDigits:10}).format(inRange.reduce((s,c)=>s+c.v,0))),text);
+ a.ok(elements.grid.all().some(e=>(e.className??'').includes('in-range')),'the range is marked in the grid');
+ a.equal(run('clearRangeSelection()'),true);
+ a.equal(elements['range-summary'].hidden,true,'Escape drops the range');
+ // A moved selection drops the range by itself.
+ run(`extendSelection(state('売上明細','G${third.r}'))`);run(`go(state('売上明細','A1'),{record:false})`);
+ a.equal(elements['range-summary'].hidden,true);
+ // Shown numbers are read as their formats show them, to tell when rounding makes a column look off.
+ a.deepEqual(['1,234','¥1,234','(1,234)','△1,234','12.5%','１２３','2024/1/5','abc'].map(s=>run(`shownNumber(${JSON.stringify(s)})`)),[1234,1234,-1234,-1234,0.125,123,null,null]);
+ const totals=run(`rangeTotals({map:new Map([['A1',{valueType:'Number',valueState:'input',value:'0.333',formattedValue:'0.3'}],['A2',{valueType:'Number',valueState:'input',value:'0.333',formattedValue:'0.3'}],['A3',{valueType:'Number',valueState:'missingCache',value:null,formula:'=X1'}],['A4',{valueType:'Text',valueState:'input',value:'x'}]])},{r1:1,c1:1,r2:4,c2:1})`);
+ a.deepEqual({...totals,sum:Math.round(totals.sum*1000)/1000,shownSum:Math.round(totals.shownSum*10)/10},{count:4,numbers:2,sum:0.666,shownSum:0.6,missing:1,errors:0});
+}
+console.log('PASS: Shift selects a range whose saved and shown totals appear under the sheet');

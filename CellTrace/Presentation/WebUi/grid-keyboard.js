@@ -158,8 +158,13 @@ $('grid').addEventListener('keydown', e => {
         void copySelectedCell('value');
         return;
     }
-    if (!(e.target instanceof HTMLElement) || !e.target.classList.contains('cell') || e.altKey || e.metaKey || e.shiftKey)
+    if (!(e.target instanceof HTMLElement) || !e.target.classList.contains('cell') || e.altKey || e.metaKey)
         return;
+    if (e.key === 'Escape' && !e.shiftKey) {
+        if (clearRangeSelection())
+            e.preventDefault();
+        return;
+    }
     if (!isGridMoveKey(e))
         return;
     e.preventDefault();
@@ -169,6 +174,12 @@ $('grid').addEventListener('keydown', e => {
     if (!point || !sheet)
         return;
     const address = gridKeyTarget(e, point, sheet);
+    // With Shift the keys extend the selected range, as in Excel.
+    if (e.shiftKey) {
+        if (address)
+            extendSelection(state(name, address));
+        return;
+    }
     if (address && address !== selectionAddress(addr, sheet.merges))
         go(state(name, address), { focusGrid: true, record: false });
 });

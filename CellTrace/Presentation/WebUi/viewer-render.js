@@ -21,6 +21,7 @@ function render({ focusGrid = false, viewport = null, announceJump = false, reve
     renderSelection(sheet, addr, cell(sheet, addr), relationship.refs);
     renderReviewDetail(sheet, review.enabled ? sheetData.reviewByAddress.get(addr) : undefined, openReviewCell);
     const selection = formulaListIsOpen() ? null : drawCurrentGrid(sheetData, point);
+    renderRangeSummary(formulaListIsOpen() ? undefined : sheetData);
     if ((focusGrid || revealGrid) && selection) {
         if (focusGrid)
             selection.focus({ preventScroll: true });
