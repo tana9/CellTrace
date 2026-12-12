@@ -8,4 +8,6 @@ internal sealed class DispatcherFileWatcher(IWorkbookFileWatcher inner, Dispatch
 {
     public IDisposable Watch(string path, Action changed) =>
         inner.Watch(path, () => dispatcher.InvokeAsync(changed));
+
+    public string? Stamp(string path) => inner.Stamp(path);
 }

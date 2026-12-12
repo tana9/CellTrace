@@ -5,6 +5,8 @@ namespace CellTrace.Presentation.ViewModels;
 /// <summary>
 /// Watches the shown workbook's file for saves. A workbook being loaded is watched before it is read,
 /// so a save during loading is not missed, and its watch only replaces the shown one once it is on screen.
+/// The file's stamp is also compared before and after reading: the watch's notice reaches the UI thread later, and
+/// a folder that cannot be watched sends none.
 /// </summary>
 internal sealed class WorkbookChangeTracker(IWorkbookFileWatcher watcher, Action shownChanged) : IDisposable
 {
@@ -13,7 +15,7 @@ internal sealed class WorkbookChangeTracker(IWorkbookFileWatcher watcher, Action
     /// <summary>Starts watching a workbook that is about to be read. Pass it to <see cref="Show"/> or dispose it.</summary>
     public Candidate Watch(string path)
     {
-        var candidate = new Candidate();
+        var candidate = new Candidate { Path = path, Stamp = watcher.Stamp(path) };
         candidate.Watcher = watcher.Watch(path, () =>
         {
             candidate.Changed = true;
@@ -33,7 +35,7 @@ internal sealed class WorkbookChangeTracker(IWorkbookFileWatcher watcher, Action
         var previous = _shown;
         _shown = next;
         previous?.Dispose();
-        return next?.Changed == true;
+        return next is not null && (next.Changed || watcher.Stamp(next.Path) != next.Stamp);
     }
 
     public void Dispose()
@@ -46,6 +48,8 @@ internal sealed class WorkbookChangeTracker(IWorkbookFileWatcher watcher, Action
     {
         internal IDisposable? Watcher { get; set; }
         internal bool Changed { get; set; }
+        internal string Path { get; init; } = "";
+        internal string? Stamp { get; init; }
 
         public void Dispose() => Watcher?.Dispose();
     }

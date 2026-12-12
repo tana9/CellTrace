@@ -9,11 +9,16 @@ internal sealed class RecordingFileWatcher : IWorkbookFileWatcher
 
     public List<string> Stopped { get; } = [];
 
+    /// <summary>Each file's stamp; a test changes it to save the file without a notice.</summary>
+    public Dictionary<string, string> Stamps { get; } = [];
+
     public IDisposable Watch(string path, Action changed)
     {
         Watched.Add((path, changed));
         return new Stop(() => Stopped.Add(path));
     }
+
+    public string? Stamp(string path) => Stamps.GetValueOrDefault(path);
 
     private sealed class Stop(Action stop) : IDisposable
     {

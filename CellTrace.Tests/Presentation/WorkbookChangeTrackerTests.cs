@@ -53,5 +53,18 @@ public sealed class WorkbookChangeTrackerTests
         Assert.That(_watcher.Stopped, Is.EqualTo(["一.xlsx", "二.xlsx"]));
     }
 
+    [Test]
+    public void ASaveWhoseNoticeHasNotArrivedIsFoundByTheFileStamp()
+    {
+        using var tracker = CreateTracker();
+        _watcher.Stamps["一.xlsx"] = "1:100";
+        var first = tracker.Watch("一.xlsx");
+        _watcher.Stamps["一.xlsx"] = "2:120"; // saved while being read; the notice is still queued, or never comes
+        Assert.That(tracker.Show(first), Is.True);
+
+        var second = tracker.Watch("一.xlsx");
+        Assert.That(tracker.Show(second), Is.False, "unchanged since it was read");
+    }
+
     private WorkbookChangeTracker CreateTracker() => new(_watcher, () => _notices++);
 }

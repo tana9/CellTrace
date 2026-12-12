@@ -36,6 +36,19 @@ internal sealed class WorkbookFileWatcher : IWorkbookFileWatcher
         }
     }
 
+    public string? Stamp(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            return file.Exists ? $"{file.LastWriteTimeUtc.Ticks}:{file.Length}" : null;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     private sealed class Nothing : IDisposable
     {
         public void Dispose() { }
