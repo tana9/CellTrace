@@ -35,7 +35,7 @@ internal static class WorkbookPackageMetadataReader
 
     /// <summary>Whether Excel was set to calculate only on request when the workbook was saved.</summary>
     private static bool SavedInManualCalculation(WorkbookPart workbook) =>
-        workbook.Workbook.CalculationProperties?.CalculationMode?.Value == CalculateModeValues.Manual;
+        workbook.Workbook?.CalculationProperties?.CalculationMode?.Value == CalculateModeValues.Manual;
 
     private static (string Name, double Size) ReadDefaultFont(WorkbookPart workbook)
     {
