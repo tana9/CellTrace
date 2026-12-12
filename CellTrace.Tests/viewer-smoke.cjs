@@ -1090,8 +1090,24 @@ console.log('PASS: the sheet list shows, filters and jumps to sheets like Excel'
  a.equal(text(parts),f,'a reference-taking function retains the original call');
  a.equal(parts.find(p=>p.sheet).address,'B2','the call links to the top-left of its range');
  a.equal(run('indirectReferences')({operands:[op],refs:[]},()=>undefined,context)[0].addr,'B2:B4');
+ const trackedWorkbook=JSON.parse(JSON.stringify(ctx.workbook));
+ const trackedFormula='=COUNTIF(INDIRECT("B3:B8"),">0")';
+ trackedWorkbook.sheets.find(s=>s.name==='集計').cells.push({
+  address:'Z100',formula:trackedFormula,value:'1',valueType:'Number',valueState:'cached',
+  analysis:{refs:[],warnings:[],operands:[{
+   start:trackedFormula.indexOf('INDIRECT'),length:'INDIRECT("B3:B8")'.length,linkOnly:true,indirect:[{text:'B3:B8'}]
+  }]}
+ });
+ ctx.trackedWorkbook=trackedWorkbook;
+ run('loadWorkbook(trackedWorkbook)');
+ run("go(state('集計','Z100'))");
+ a.ok(run('active().refs').some(r=>r.alias==='INDIRECT（保存値から）'&&r.addr==='B3:B8'));
+ a.equal(elements['formula-preview'].children.map(part=>part.textContent).join(''),trackedFormula,'the range argument stays as written');
+ run("go(state('集計','B3'))");
+ elements.impact.click();
+ a.ok(elements.links.children.some(row=>row.children[0].children[0]?.textContent?.includes('集計!Z100')),'the resolved target contributes to impact results');
 }
-console.log('PASS: the formula preview follows INDIRECT through saved values and links to the target');
+console.log('PASS: INDIRECT follows saved values in previews and formula indexes without rewriting reference-taking calls');
 
 // Tab counts: 参照元 and 影響先 show how many rows each list has; 0 stays visible, dimmed.
 {
