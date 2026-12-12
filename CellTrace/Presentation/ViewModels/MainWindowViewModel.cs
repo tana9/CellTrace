@@ -11,7 +11,7 @@ namespace CellTrace.Presentation.ViewModels;
 /// The main window's state and workflows: opening, reloading and cancelling a workbook.
 /// The window binds to it and forwards user input here; dialogs go through <see cref="IWorkbookDialogs"/>.
 /// </summary>
-internal sealed partial class MainWindowViewModel : ObservableObject
+internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookReportExportHost
 {
     private const string ReadOnlyStatus = "読み取り専用";
 
@@ -41,8 +41,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _sample = sample;
         _changes = new WorkbookChangeTracker(fileWatcher, NotifyWorkbookFileChanged);
         _dialogs = dialogs;
-        ReportExport = new WorkbookReportExportViewModel(exportReport, log, dialogs, () => CanExportReport && !_closed,
-            () => Workbook, SetStatus);
+        ReportExport = new WorkbookReportExportViewModel(exportReport, log, dialogs, this);
         ReportExport.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(WorkbookReportExportViewModel.IsBusy))
@@ -104,6 +103,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     public bool CanOpenWorkbook => IsReady && !IsBusy;
     public bool CanExportReport => CanOpenWorkbook && Workbook is not null;
     public bool CanReload => CanOpenWorkbook && WorkbookPath is not null;
+
+    bool IWorkbookReportExportHost.CanExport => CanExportReport && !_closed;
+    WorkbookSnapshot? IWorkbookReportExportHost.Workbook => Workbook;
+    void IWorkbookReportExportHost.SetStatus(string message) => SetStatus(message);
 
     /// <summary>Connects the initialized workbook view, enables the workbook actions and opens a waiting workbook.</summary>
     public async Task AttachViewAsync(IWorkbookView workbookView)

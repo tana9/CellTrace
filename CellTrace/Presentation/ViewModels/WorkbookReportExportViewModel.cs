@@ -7,28 +7,31 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CellTrace.Presentation.ViewModels;
 
+internal interface IWorkbookReportExportHost
+{
+    bool CanExport { get; }
+    WorkbookSnapshot? Workbook { get; }
+    void SetStatus(string message);
+}
+
 /// <summary>Handles the report export dialog flow and reports the result of saving a workbook.</summary>
 internal sealed partial class WorkbookReportExportViewModel : ObservableObject
 {
     private readonly ExportWorkbookReport _exportReport;
     private readonly IErrorLog _log;
     private readonly IWorkbookDialogs? _dialogs;
-    private readonly Func<bool> _canExport;
-    private readonly Func<WorkbookSnapshot?> _getWorkbook;
-    private readonly Action<string> _setStatus;
+    private readonly IWorkbookReportExportHost _host;
 
     public WorkbookReportExportViewModel(ExportWorkbookReport exportReport, IErrorLog log, IWorkbookDialogs? dialogs,
-        Func<bool> canExport, Func<WorkbookSnapshot?> getWorkbook, Action<string> setStatus)
+        IWorkbookReportExportHost host)
     {
         _exportReport = exportReport;
         _log = log;
         _dialogs = dialogs;
-        _canExport = canExport;
-        _getWorkbook = getWorkbook;
-        _setStatus = setStatus;
+        _host = host;
     }
 
-    public bool CanExport => _canExport();
+    public bool CanExport => _host.CanExport;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
@@ -37,7 +40,7 @@ internal sealed partial class WorkbookReportExportViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanExport))]
     private async Task ExportAsync()
     {
-        if (!CanExport || _dialogs is null || _getWorkbook() is not { } source)
+        if (!CanExport || _dialogs is null || _host.Workbook is not { } source)
             return;
 
         if (_dialogs.AskReportOptions(source) is not { } options)
@@ -47,23 +50,23 @@ internal sealed partial class WorkbookReportExportViewModel : ObservableObject
             await ExportAsync(path, options, source);
     }
 
-    public async Task ExportAsync(string path, WorkbookReportOptions options, WorkbookSnapshot source)
+    internal async Task ExportAsync(string path, WorkbookReportOptions options, WorkbookSnapshot source)
     {
         if (!CanExport)
             return;
 
         IsBusy = true;
-        _setStatus("HTMLを出力中…");
+        _host.SetStatus("HTMLを出力中…");
         try
         {
             await _exportReport.ExecuteAsync(path, source, options);
-            _setStatus("HTMLを保存しました: " + Path.GetFileName(path));
+            _host.SetStatus("HTMLを保存しました: " + Path.GetFileName(path));
         }
         catch (Exception ex)
         {
             if (ex is not (IOException or UnauthorizedAccessException))
                 _log.Write("HTMLの出力", ex);
-            _setStatus("HTMLを保存できませんでした: " + ex.Message);
+            _host.SetStatus("HTMLを保存できませんでした: " + ex.Message);
         }
         finally
         {
