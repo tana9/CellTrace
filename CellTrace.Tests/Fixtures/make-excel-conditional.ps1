@@ -41,8 +41,10 @@ try {
     $scale.ColorScaleCriteria.Item(2).FormatColor.Color = (Rgb 255 235 132)
     $scale.ColorScaleCriteria.Item(3).FormatColor.Color = (Rgb 99 190 123)
     # Negative numbers red by their number format, and blue by a rule: which colour wins.
-    # Japanese Excel refuses the English colour name here; [赤] is its red.
-    $ws.Range('F1:F10').NumberFormatLocal = '0;[赤]-0'
+    # The file keeps [Red] in every language. Japanese Excel refuses colour names through NumberFormat and wants
+    # its own name, [赤], through NumberFormatLocal.
+    try { $ws.Range('F1:F10').NumberFormat = '0;[Red]-0' }
+    catch { $ws.Range('F1:F10').NumberFormatLocal = '0;[赤]-0' }
     $rule = $ws.Range('F1:F10').FormatConditions.Add(1, 6, '=0')
     $rule.Font.Color = (Rgb 0 112 192)
     # Two rules on one range: below 3 stops the rest; below 6 fills green and makes the text bold.

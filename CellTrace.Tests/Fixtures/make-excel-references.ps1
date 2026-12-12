@@ -9,6 +9,10 @@ $excel.Visible = $false
 $excel.DisplayAlerts = $false
 $expected = [ordered]@{}
 try {
+    # The text Excel shows is compared with CellTrace's, which shows numbers and dates as Japanese Windows does.
+    if ($excel.International(3) -ne '.' -or $excel.International(4) -ne ',' -or $excel.International(17) -ne '/') {
+        throw 'Excel の小数点・桁区切り・日付区切りが「.」「,」「/」のときだけ作れます（表示値を CellTrace の日本語表示と比べるため）。'
+    }
     $book = $excel.Workbooks.Add()
     $in = $book.Worksheets.Item(1)
     $in.Name = '入力'
@@ -56,7 +60,8 @@ try {
     foreach ($address in $formulas.Keys) {
         $cell = $calc.Range($address)
         $cell.Formula = $formulas[$address].Formula
-        if ($formulas[$address].Format) { $cell.NumberFormatLocal = $formulas[$address].Format }
+        # NumberFormat takes the format as the file keeps it, whatever Excel's language.
+        if ($formulas[$address].Format) { $cell.NumberFormat = $formulas[$address].Format }
     }
     $calc.Columns('A').ColumnWidth = 20
     $in.Columns('A:G').AutoFit() | Out-Null
