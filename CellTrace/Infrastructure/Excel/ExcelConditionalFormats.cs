@@ -1,4 +1,5 @@
 using System.Globalization;
+using CellTrace.Domain.Workbooks;
 using ClosedXML.Excel;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
@@ -19,8 +20,7 @@ internal static class ExcelConditionalFormats
     /// <summary>The sheet's rules that the viewer can show, in priority order.</summary>
     public static ConditionalRule[] Read(Worksheet worksheet, WorkbookPart workbook)
     {
-        var formats = workbook.WorkbookStylesPart?.Stylesheet?.DifferentialFormats?.Elements<DifferentialFormat>()
-            .Select(Format).ToArray() ?? [];
+        var formats = ExcelDifferentialFormats.Read(workbook);
         return [.. worksheet.Elements<ConditionalFormatting>()
             .SelectMany(formatting =>
             {
@@ -31,7 +31,7 @@ internal static class ExcelConditionalFormats
             .OrderBy(rule => rule.Priority)];
     }
 
-    private static ConditionalRule? Rule(ConditionalFormattingRule rule, CellRange[] ranges, ConditionalFormat[] formats)
+    private static ConditionalRule? Rule(ConditionalFormattingRule rule, CellRange[] ranges, DifferentialLook[] formats)
     {
         if (ranges.Length == 0)
             return null;
@@ -88,7 +88,7 @@ internal static class ExcelConditionalFormats
     private static ColourScale? Scale(ColorScale scale)
     {
         var points = scale.Elements<ConditionalFormatValueObject>().Select(Point).ToArray();
-        var colors = scale.Elements<Color>().Select(color => Colour(color.Rgb, color.Theme, color.Tint, color.Indexed)).ToArray();
+        var colors = scale.Elements<Color>().Select(ExcelDifferentialFormats.Colour).ToArray();
         return points.Length is >= 2 and <= 3 && colors.Length == points.Length && points.All(p => p is not null)
             && colors.All(c => c is not null)
             ? new ColourScale([.. points.OfType<ScalePoint>()], [.. colors.OfType<GradientStopColor>()])
@@ -102,7 +102,7 @@ internal static class ExcelConditionalFormats
     private static DataBarRule? Bar(DataBar bar, ConditionalFormattingRule rule)
     {
         var points = bar.Elements<ConditionalFormatValueObject>().Select(Point).ToArray();
-        var colour = bar.GetFirstChild<Color>() is { } c ? Colour(c.Rgb, c.Theme, c.Tint, c.Indexed) : null;
+        var colour = ExcelDifferentialFormats.Colour(bar.GetFirstChild<Color>());
         if (points.Length != 2 || points.Any(p => p is null) || colour is null)
             return null;
         var modern = rule.GetFirstChild<ConditionalFormattingRuleExtensionList>() is not null;
@@ -110,31 +110,6 @@ internal static class ExcelConditionalFormats
         var longest = bar.MaxLength?.Value ?? (modern ? 100u : 90u);
         return new(points[0]!, points[1]!, colour, (int)Math.Min(shortest, 100), (int)Math.Clamp(longest, shortest, 100));
     }
-
-    /// <summary>A differential format: what a conditional format or a part of a custom table style sets.</summary>
-    internal static ConditionalFormat Format(DifferentialFormat format)
-    {
-        var font = format.Font;
-        var fill = format.Fill?.PatternFill;
-        // A conditional format's solid fill keeps its colour as the background colour; the pattern colour is a fallback.
-        var fillColour = fill is null || fill.PatternType?.Value == PatternValues.None ? null
-            : (fill.BackgroundColor is { } back ? Colour(back.Rgb, back.Theme, back.Tint, back.Indexed) : null)
-                ?? (fill.ForegroundColor is { } fore ? Colour(fore.Rgb, fore.Theme, fore.Tint, fore.Indexed) : null);
-        var fontColour = font?.Color is { } color ? Colour(color.Rgb, color.Theme, color.Tint, color.Indexed) : null;
-        return new(fillColour, fontColour,
-            font?.Bold is { } bold ? bold.Val?.Value ?? true : null,
-            font?.Italic is { } italic ? italic.Val?.Value ?? true : null,
-            font?.Underline is { } underline ? underline.Val?.Value != UnderlineValues.None : null,
-            font?.Strike is { } strike ? strike.Val?.Value ?? true : null);
-    }
-
-    private static GradientStopColor? Colour(
-        DocumentFormat.OpenXml.HexBinaryValue? rgb, DocumentFormat.OpenXml.UInt32Value? theme,
-        DocumentFormat.OpenXml.DoubleValue? tint, DocumentFormat.OpenXml.UInt32Value? indexed) =>
-        theme?.Value is { } themeIndex ? new(null, themeIndex, tint?.Value ?? 0, null)
-        : rgb?.Value is { } argb ? new(argb, null, tint?.Value ?? 0, null)
-        : indexed?.Value is { } index ? new(null, null, 0, index)
-        : null;
 
     private static ScalePoint? Point(ConditionalFormatValueObject point)
     {
@@ -187,17 +162,10 @@ internal static class ExcelConditionalFormats
             : null;
     }
 
-    internal static (int Row, int Column)? Address(string address)
-    {
-        var column = 0;
-        var index = 0;
-        address = address.Replace("$", "");
-        for (; index < address.Length && char.IsAsciiLetter(address[index]); index++)
-            column = column * 26 + char.ToUpperInvariant(address[index]) - 'A' + 1;
-        return index is > 0 and <= 3 && int.TryParse(address[index..], NumberStyles.None, CultureInfo.InvariantCulture, out var row)
-            && row > 0
-            ? (row, column) : null;
-    }
+    /// <summary>An address such as $B$2 or B2, with or without $.</summary>
+    internal static CellPoint? Address(string address) =>
+        CellPoint.TryParse(address.Replace("$", ""), out var point) ? point : null;
+
 }
 
 /// <summary>
@@ -205,7 +173,7 @@ internal static class ExcelConditionalFormats
 /// for its first range's top-left cell moves with the cell, as Excel's relative references do.
 /// </summary>
 internal sealed record ConditionalRule(
-    CellRange[] Ranges, int Priority, bool StopIfTrue, ConditionalFormat? Format, RuleTest? Test,
+    CellRange[] Ranges, int Priority, bool StopIfTrue, DifferentialLook? Format, RuleTest? Test,
     ColourScale? Scale, DataBarRule? Bar)
 {
     public bool Covers(int row, int column) =>
@@ -214,10 +182,6 @@ internal sealed record ConditionalRule(
 }
 
 internal sealed record CellRange(int FirstRow, int FirstColumn, int LastRow, int LastColumn);
-
-/// <summary>What a rule's format sets; an absent part leaves the cell's own.</summary>
-internal sealed record ConditionalFormat(
-    GradientStopColor? Fill, GradientStopColor? FontColor, bool? Bold, bool? Italic, bool? Underline, bool? Strikethrough);
 
 /// <summary>What a rule checks of a cell's value.</summary>
 internal abstract record RuleTest;

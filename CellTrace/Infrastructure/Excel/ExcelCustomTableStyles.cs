@@ -9,8 +9,7 @@ internal static class ExcelCustomTableStyles
     public static IReadOnlyDictionary<string, CustomTableStyle> Read(WorkbookPart workbook)
     {
         var stylesheet = workbook.WorkbookStylesPart?.Stylesheet;
-        var formats = stylesheet?.DifferentialFormats?.Elements<DifferentialFormat>()
-            .Select(ExcelConditionalFormats.Format).ToArray() ?? [];
+        var formats = ExcelDifferentialFormats.Read(workbook);
         var styles = new Dictionary<string, CustomTableStyle>(StringComparer.OrdinalIgnoreCase);
         foreach (var style in stylesheet?.TableStyles?.Elements<TableStyle>() ?? [])
         {
@@ -27,7 +26,7 @@ internal static class ExcelCustomTableStyles
 }
 
 /// <summary>A part of a custom table style: its format and, for a stripe, how many rows or columns it spans.</summary>
-internal sealed record TablePart(ConditionalFormat Format, int Size);
+internal sealed record TablePart(DifferentialLook Format, int Size);
 
 /// <summary>A custom table style: the format of each part it sets.</summary>
 internal sealed record CustomTableStyle(IReadOnlyDictionary<TableStyleValues, TablePart> Parts);
