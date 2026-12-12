@@ -1,3 +1,4 @@
+using System.Text;
 using ClosedXML.Excel;
 using ClosedXML.Parser;
 
@@ -27,9 +28,41 @@ internal sealed class FormulaShapes
         }
         if (string.IsNullOrEmpty(r1c1))
             return null;
-        var key = FormulaPatternReview.NormalizeTokenSpacing(r1c1);
+        var key = Normalize(r1c1);
         if (!_ids.TryGetValue(key, out var id))
             _ids.Add(key, id = _ids.Count + 1);
         return id;
+    }
+
+    /// <summary>The formula without spacing, and in capitals, outside its texts and quoted sheet names.</summary>
+    public static string Normalize(string formula)
+    {
+        var result = new StringBuilder(formula.Length);
+        char quote = '\0';
+        for (var i = 0; i < formula.Length; i++)
+        {
+            var character = formula[i];
+            if (quote != '\0')
+            {
+                result.Append(character);
+                if (character == quote)
+                {
+                    if (i + 1 < formula.Length && formula[i + 1] == quote)
+                        result.Append(formula[++i]);
+                    else
+                        quote = '\0';
+                }
+            }
+            else if (character is '\'' or '"')
+            {
+                quote = character;
+                result.Append(character);
+            }
+            else if (!char.IsWhiteSpace(character))
+            {
+                result.Append(char.ToUpperInvariant(character));
+            }
+        }
+        return result.ToString();
     }
 }

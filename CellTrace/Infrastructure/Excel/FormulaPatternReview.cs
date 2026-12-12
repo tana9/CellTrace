@@ -1,4 +1,3 @@
-using System.Text;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using ClosedXML.Parser;
@@ -87,42 +86,11 @@ internal sealed class FormulaPatternReview : IFormulaReview
         try
         {
             var r1c1 = FormulaConverter.ToR1C1(formula.TrimStart('='), at.Row, at.Column);
-            return NormalizeTokenSpacing(r1c1);
+            return FormulaShapes.Normalize(r1c1);
         }
         catch (Exception ex) when (ex is ParsingException or ArgumentException or FormatException or InvalidOperationException)
         {
             return null;
         }
-    }
-
-    internal static string NormalizeTokenSpacing(string formula)
-    {
-        var result = new StringBuilder(formula.Length);
-        char quote = '\0';
-        for (var i = 0; i < formula.Length; i++)
-        {
-            var character = formula[i];
-            if (quote != '\0')
-            {
-                result.Append(character);
-                if (character == quote)
-                {
-                    if (i + 1 < formula.Length && formula[i + 1] == quote)
-                        result.Append(formula[++i]);
-                    else
-                        quote = '\0';
-                }
-            }
-            else if (character is '\'' or '"')
-            {
-                quote = character;
-                result.Append(character);
-            }
-            else if (!char.IsWhiteSpace(character))
-            {
-                result.Append(char.ToUpperInvariant(character));
-            }
-        }
-        return result.ToString();
     }
 }
