@@ -8,4 +8,5 @@ export enum FormulaReviewKind {
   ManualNumber = 'manualNumber',
   SumRangeGap = 'sumRangeGap',
   SumIncludesSubtotal = 'sumIncludesSubtotal',
+  CircularReference = 'circularReference',
 }

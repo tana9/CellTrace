@@ -2029,3 +2029,16 @@ console.log('PASS: the reference tree copies as indented text');
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: other workbooks\' cells show with their kept values');
+{
+ // A loop names the other cells in it, on any sheet, and links to them.
+ const picked=[];ctx.picked=picked;
+ run("renderReviewDetail('集計',{address:'B2',kind:'circularReference',expectedFormula:'',above:'',below:'',cells:['明細!C3','O!Brien!A1']},c=>picked.push(c))");
+ const loopText=elements['review-detail'].all().map(e=>e.textContent??'').join('|');
+ a.ok(loopText.includes('要確認：循環参照')&&loopText.includes('明細!C3'),loopText);
+ elements['review-detail'].all().find(e=>e.tagName==='button'&&e.textContent==='O!Brien!A1').click();
+ a.deepEqual({...picked[0]},{sheet:'O!Brien',addr:'A1'},'a sheet name with ! keeps it');
+ run("renderReviewDetail('集計',{address:'A1',kind:'circularReference',expectedFormula:'',above:'',below:'',cells:[]},()=>{})");
+ a.ok(elements['review-detail'].all().some(e=>e.textContent==='この数式が自分自身を参照しています。'));
+ run("renderReviewDetail('集計',undefined,()=>{})");
+}
+console.log('PASS: a circular reference lists the other cells of its loop');
