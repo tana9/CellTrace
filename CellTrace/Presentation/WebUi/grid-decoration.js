@@ -7,25 +7,25 @@ function decorateGrid(view, p, addr, highlight) {
     for (const gridCell of view.cells) {
         const b = gridCell.button;
         const selected = gridCell.label === addr || Boolean(gridCell.merge && includes(gridCell.merge, p));
-        const { className, text, labelled } = cellDecoration(view.sheet, gridCell, selected, highlight);
+        const { className, text } = cellDecoration(view.sheet, gridCell, selected, highlight);
         b.className = className;
         b.title = text;
-        if (labelled)
-            b.setAttribute('aria-label', text);
-        else
-            b.removeAttribute('aria-label');
+        b.setAttribute('aria-label', text);
         b.tabIndex = selected ? 0 : -1;
-        b.setAttribute('aria-current', String(selected));
+        b.setAttribute('aria-selected', String(selected));
         if (selected)
             selection = b;
     }
     for (const [row, th] of view.rowHeads)
         th.className = row === p.r ? 'active-head' : '';
-    for (const [column, th] of view.columnHeads)
-        th.className = column === p.c ? 'active-head' : '';
+    for (const [column, th] of view.columnHeads) {
+        th.className = [column === p.c ? 'active-head' : '', columnIsHidden(view.sheet, column) ? 'column-hidden' : '']
+            .filter(Boolean)
+            .join(' ');
+    }
     return selection;
 }
-/** A cell's classes and tooltip; the tooltip becomes its label when it says more than the address and value. */
+/** A cell's classes and its tooltip, which is also its label. */
 function cellDecoration(sheet, gridCell, selected, highlight) {
     const { r, c, label, merge, item, title } = gridCell;
     const highlighted = isHighlightedCell(r, c, merge, highlight.sources, nav.emphasis);
@@ -37,31 +37,25 @@ function cellDecoration(sheet, gridCell, selected, highlight) {
         (highlighted ? ' ref' : '') +
         (dependent ? ' dependent' : '');
     let text = title;
-    let labelled = false;
     if (pinnedCells.has(cellId(sheet.name, label))) {
         className += ' pinned';
         text += '（ピン留め）';
-        labelled = true;
     }
     if (item?.annotations?.length) {
         className += ' has-annotation';
         text += '（メモ・コメントあり）';
-        labelled = true;
     }
     if (review.enabled && sheet.reviewByAddress.has(label)) {
         className += ' needs-review';
         text += '（数式の要確認候補）';
-        labelled = true;
     }
     if (highlighted) {
         text += highlightShown.sources ? '（参照元または移動先の範囲）' : '（移動先の範囲）';
-        labelled = true;
     }
     if (dependent) {
         text += '（影響先）';
-        labelled = true;
     }
-    return { className, text, labelled };
+    return { className, text };
 }
 function isHighlightedCell(r, c, merge, refs, jumpedRange) {
     const bounds = merge ?? { r1: r, r2: r, c1: c, c2: c };

@@ -1,4 +1,6 @@
-/* The page's layout boundaries: the detail panel's and the formula list's splitters. */
+/* The page's layout boundaries: the detail panel's and the formula list's splitters, and the skip links between them. */
+/* Skip links between the sheet and the cell details, shown only in a narrow window where the details sit below. */
+.compact-panel-jump{display:none}
 .panel-splitter{align-self:stretch;position:relative;cursor:col-resize;touch-action:none;min-height:60px}
 .panel-splitter::before{content:"";position:absolute;top:0;bottom:0;left:9px;width:1px;background:#dce8e1}
 /* A column of dots, not a pill, so the grip is not mistaken for the sheet's scroll bar next to it. */

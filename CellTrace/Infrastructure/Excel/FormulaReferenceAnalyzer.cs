@@ -40,21 +40,33 @@ internal sealed class FormulaReferenceAnalyzer
     private Findings Walk(Source source, FormulaNode root)
     {
         var found = new Findings();
-        var stack = new Stack<(FormulaNode Node, bool CanSubstitute, bool AcceptsText)>();
+        var stack = new Stack<(FormulaNode Node, bool CanSubstitute, bool AcceptsText, IfPartBuilder? Part)>();
         // "=A1" on its own shows A1's value whatever its type.
-        stack.Push((root, true, true));
+        stack.Push((root, true, true, null));
         while (stack.TryPop(out var entry))
         {
-            var (node, canSubstitute, acceptsText) = entry;
+            var (node, canSubstitute, acceptsText, part) = entry;
             var oldCount = found.References.Count;
+            var oldOperands = found.Operands.Count;
             node = Resolve(source, node, ref canSubstitute, acceptsText, found);
             if (found.References.Count == oldCount + 1)
                 AddOperand(source, node, canSubstitute, acceptsText, found);
+            for (var current = part; current is not null; current = current.Parent)
+            {
+                current.References.AddRange(found.References.Skip(oldCount));
+                current.Operands.AddRange(found.Operands.Skip(oldOperands));
+            }
             if (node.Children is { } children)
             {
                 var childrenAcceptText = ChildrenAcceptText(node);
+                var conditional = node.Kind == FormulaNodeKind.Function
+                    && string.Equals(ExcelFunctions.ShortName(node.Text!), "IF", StringComparison.OrdinalIgnoreCase)
+                    && children.Count is 2 or 3
+                    ? new IfBuilder(source.Offset, node, part)
+                    : null;
+                if (conditional is not null) found.Ifs.Add(conditional);
                 for (var i = children.Count - 1; i >= 0; i--)
-                    stack.Push((children[i], canSubstitute, childrenAcceptText));
+                    stack.Push((children[i], canSubstitute, childrenAcceptText, conditional?.Parts[i] ?? part));
             }
         }
         return found;
@@ -70,7 +82,7 @@ internal sealed class FormulaReferenceAnalyzer
         if (found.Conditional)
             warnings.Add(ConditionalAdvisory);
         return new([.. references.Distinct()], [.. warnings], found.Operands.Count == 0 ? null : [.. found.Operands],
-            isStaticSum, unresolved);
+            isStaticSum, unresolved, found.Ifs.Count == 0 ? null : [.. found.Ifs.Select(i => i.Build())]);
     }
 
     /// <summary>
@@ -196,6 +208,44 @@ internal sealed class FormulaReferenceAnalyzer
         public List<FormulaReference> References { get; } = [];
         public HashSet<string> Warnings { get; } = [with(StringComparer.Ordinal)];
         public List<FormulaOperand> Operands { get; } = [];
+        public List<IfBuilder> Ifs { get; } = [];
         public bool Conditional { get; set; }
+    }
+
+    private sealed class IfPartBuilder(int offset, FormulaNode? node, IfPartBuilder? parent)
+    {
+        public IfPartBuilder? Parent { get; } = parent;
+        public List<FormulaReference> References { get; } = [];
+        public List<FormulaOperand> Operands { get; } = [];
+        public IfPart Build() => new(node is null || node.Span.Length == 0 ? 0 : offset + node.Span.Start,
+            node?.Span.Length ?? 0, [.. References.Distinct()], [.. Operands]);
+    }
+
+    private sealed class IfBuilder
+    {
+        private readonly int _offset;
+        private readonly FormulaNode _node;
+        public IfPartBuilder[] Parts { get; }
+
+        public IfBuilder(int offset, FormulaNode node, IfPartBuilder? parent)
+        {
+            _offset = offset;
+            _node = node;
+            Parts = Enumerable.Range(0, 3)
+                .Select(i => new IfPartBuilder(offset, i < node.Children!.Count ? node.Children[i] : null, parent))
+                .ToArray();
+        }
+
+        public IfAnalysis Build()
+        {
+            var condition = _node.Children![0];
+            bool? literal = condition.Kind == FormulaNodeKind.Literal && bool.TryParse(condition.Text, out var value)
+                ? value : null;
+            var reference = condition.Kind == FormulaNodeKind.Reference
+                && Parts[0].References is [var cell]
+                && cell.R1 == cell.R2 && cell.C1 == cell.C2 ? cell : null;
+            return new(_offset + _node.Span.Start, _node.Span.Length,
+                Parts[0].Build(), Parts[1].Build(), Parts[2].Build(), literal, reference);
+        }
     }
 }

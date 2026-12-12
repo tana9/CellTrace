@@ -1,10 +1,14 @@
 namespace CellTrace.Domain.Workbooks;
 
-internal sealed record WorkbookSnapshot(string FileName, SheetSnapshot[] Sheets, NameSnapshot[] Names);
+internal sealed record WorkbookSnapshot(
+    string FileName, SheetSnapshot[] Sheets, NameSnapshot[] Names, string DefaultFontName = "Calibri", double DefaultFontSize = 11);
 
 internal sealed record SheetSnapshot(
     string Name, CellSnapshot[] Cells, string[] MergedRanges, FormulaReviewFinding[]? ReviewFindings = null, bool IsHidden = false,
-    TableSnapshot[]? Tables = null);
+    TableSnapshot[]? Tables = null, double DefaultColumnWidth = 8.43, bool DefaultColumnWidthIsOpenXml = false,
+    ColumnWidthSnapshot[]? ColumnWidths = null);
+
+internal sealed record ColumnWidthSnapshot(int FirstColumn, int LastColumn, double Width, bool IsHidden = false);
 
 // The table's geometry is read through methods: properties would be sent to the viewer as well.
 internal sealed record TableSnapshot(string Name, TableColumnSnapshot[] Columns,

@@ -44,10 +44,12 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         var cellReader = new ExcelCellReader(analyzer,
             new ExcelCellFormatter(CultureInfo.GetCultureInfo("ja-JP"), workbook.Use1904DateSystem));
         using var annotationInput = new MemoryStream(content, writable: false);
-        var annotations = WorkbookAnnotations.Read(annotationInput);
+        var metadata = WorkbookPackageMetadataReader.Read(annotationInput, cancellationToken);
         var sheets = workbook.Worksheets.Select(sheet =>
-            ReadSheet(sheet, cellReader, annotations[sheet.Name], tables[sheet.Name], cancellationToken)).ToArray();
-        return new WorkbookSnapshot(fileName, sheets, names);
+            ReadSheet(sheet, cellReader, metadata.Annotations[sheet.Name], tables[sheet.Name],
+                metadata.ColumnLayouts.GetValueOrDefault(sheet.Name) ?? new SheetColumnLayout(8.43, false, []),
+                cancellationToken)).ToArray();
+        return new WorkbookSnapshot(fileName, sheets, names, metadata.DefaultFontName, metadata.DefaultFontSize);
     }
 
     private static void EnsureWithinCellLimit(XLWorkbook workbook)
@@ -58,7 +60,8 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
     }
 
     private static SheetSnapshot ReadSheet(IXLWorksheet sheet, ExcelCellReader cellReader,
-        IEnumerable<SheetAnnotation> annotations, TableSnapshot[]? tables, CancellationToken cancellationToken)
+        IEnumerable<SheetAnnotation> annotations, TableSnapshot[]? tables, SheetColumnLayout columnLayout,
+        CancellationToken cancellationToken)
     {
         var shapes = new FormulaShapes();
         var cells = sheet.CellsUsed(XLCellsUsedOptions.Contents)
@@ -72,7 +75,9 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         AttachAnnotations(cells, annotations);
         return new(sheet.Name, [.. cells.Values],
             [.. sheet.MergedRanges.Select(range => range.RangeAddress.ToString()!)],
-            IsHidden: sheet.Visibility != XLWorksheetVisibility.Visible, Tables: tables);
+            IsHidden: sheet.Visibility != XLWorksheetVisibility.Visible, Tables: tables,
+            DefaultColumnWidth: columnLayout.DefaultWidth,
+            DefaultColumnWidthIsOpenXml: columnLayout.DefaultWidthIsOpenXml, ColumnWidths: columnLayout.Widths);
     }
 
     /// <summary>Puts each note and comment on its cell, adding a blank cell where the cell itself is empty.</summary>

@@ -74,13 +74,23 @@ public sealed partial class WorkbookTransferTests
             Analysis: analysis);
         var sheet = new SheetSnapshot("Data", [cell], [],
             ReviewFindings: [new("A2", FormulaReviewKind.FormulaMismatch, "=A1", "A1", "A3")],
-            Tables: [new("Sales", [new("Amount", "A2:A5")], 1, 5, 1, HasHeader: true, HasTotals: false)]);
+            Tables: [new("Sales", [new("Amount", "A2:A5")], 1, 5, 1, HasHeader: true, HasTotals: false)],
+            DefaultColumnWidth: 13.5, ColumnWidths: [new(3, 5, 21, IsHidden: true)]);
         var workbook = new WorkbookSnapshot("sample.xlsx", [sheet], [new("Tax", null, "0.1")]);
 
         using var header = JsonDocument.Parse(WorkbookTransfer.CreateHeader(workbook));
         var wireWorkbook = header.RootElement.GetProperty("workbook");
         var wireSheet = wireWorkbook.GetProperty("sheets")[0];
         Assert.That(wireSheet.GetProperty("isHidden").GetBoolean(), Is.False);
+        Assert.That(wireSheet.GetProperty("defaultColumnWidth").GetDouble(), Is.EqualTo(13.5));
+        Assert.That(wireSheet.GetProperty("defaultColumnWidthIsOpenXml").GetBoolean(), Is.False);
+        var columnWidth = wireSheet.GetProperty("columnWidths")[0];
+        Assert.That(columnWidth.GetProperty("firstColumn").GetInt32(), Is.EqualTo(3));
+        Assert.That(columnWidth.GetProperty("lastColumn").GetInt32(), Is.EqualTo(5));
+        Assert.That(columnWidth.GetProperty("width").GetDouble(), Is.EqualTo(21));
+        Assert.That(columnWidth.GetProperty("isHidden").GetBoolean(), Is.True);
+        Assert.That(wireWorkbook.GetProperty("defaultFontName").GetString(), Is.EqualTo("Calibri"));
+        Assert.That(wireWorkbook.GetProperty("defaultFontSize").GetDouble(), Is.EqualTo(11));
         Assert.That(wireSheet.GetProperty("reviewFindings")[0].GetProperty("kind").GetString(), Is.EqualTo("formulaMismatch"));
         Assert.That(wireSheet.GetProperty("tables")[0].GetProperty("columns")[0].GetProperty("address").GetString(), Is.EqualTo("A2:A5"));
         Assert.That(wireWorkbook.GetProperty("names")[0].TryGetProperty("sheetScope", out _), Is.False);

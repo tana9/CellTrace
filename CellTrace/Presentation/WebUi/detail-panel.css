@@ -1,5 +1,6 @@
 /* The detail panel: the selected cell's value, formulas, comments, references, trace and pins. */
 .inspector-body{padding:10px 14px 14px}
+.inspector-selection{position:sticky;top:0;z-index:2;background:var(--white);padding-top:2px}
 .selection-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:8px}
 .summary{background:#f5faf7;border-left:3px solid #b7d9ca;border-radius:0 7px 7px 0;padding:5px 10px 7px;margin:0 0 12px}
 .summary[data-state=missingCache]{background:#fff8ea;border-color:#b5731b}
@@ -14,6 +15,14 @@
 .inline-help summary{width:max-content;cursor:pointer;color:var(--link)}
 .inline-help summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .inline-help p{margin-top:4px;padding-left:10px;border-left:2px solid var(--rule)}
+.formula-warning{margin:0 0 10px;padding:8px 10px;border:1px solid #d5ad76;border-left:3px solid #9a5c08;border-radius:6px;background:#fff8eb;color:#633f12;font-size:12px;overflow-wrap:anywhere}
+#if-analysis{font-size:12px}
+#if-analysis-content>.if-branch{margin-top:10px;padding:9px;border:1px solid var(--rule);border-radius:8px;background:#f9fcfa;overflow-wrap:anywhere}
+.if-branch h4{margin:0;color:var(--ink);font-size:12px}
+.if-formula{display:block;margin:4px 0;color:var(--ink);font:12px/1.5 Consolas,"Segoe UI",monospace;overflow-wrap:anywhere}
+#if-analysis .if-condition,#if-analysis .if-reference{margin-top:6px;padding:0;border:0}
+#if-analysis .if-estimate{margin:7px 0;padding:6px 8px;border:1px solid #b5d5c7;border-radius:5px;background:#eaf6ef;color:#174e39}
+#if-analysis .if-estimate[data-state=unknown]{border-color:#e1c28e;background:#fff8eb;color:#694417}
 .formula-value-link{display:inline;padding:0;border:0;border-radius:2px;background:transparent;color:#125b8b;font:inherit;line-height:inherit;text-decoration:underline;text-underline-offset:2px;user-select:text}
 .formula-value-link:hover,.formula-value-link:focus-visible{background:#e4eff7;color:#0b486f}
 .annotations{margin:0 0 13px}.annotation{margin:5px 0 0;padding:6px 9px;border-left:2px solid #74639f;background:#f7f4fb;border-radius:4px;max-height:180px;overflow:auto}

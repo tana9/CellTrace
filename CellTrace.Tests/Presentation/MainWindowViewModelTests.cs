@@ -369,22 +369,49 @@ public sealed class MainWindowViewModelTests : IDisposable
         var dialogs = new FakeDialogs();
         var state = CreateState(writer: writer, dialogs: dialogs);
         await state.AttachViewAsync(new FakeView());
-        Assert.That(state.ExportCommand.CanExecute(null), Is.False); // nothing open yet
+        Assert.That(state.ReportExport.ExportCommand.CanExecute(null), Is.False); // nothing open yet
         await state.OpenAsync(Workbook("売上.xlsx"));
-        Assert.That(state.ExportCommand.CanExecute(null), Is.True);
+        Assert.That(state.ReportExport.ExportCommand.CanExecute(null), Is.True);
 
-        await state.ExportCommand.ExecuteAsync(null); // options cancelled
+        await state.ReportExport.ExportCommand.ExecuteAsync(null); // options cancelled
         Assert.That(dialogs.SuggestedNames, Is.Empty);
 
         dialogs.Options = new WorkbookReportOptions(WorkbookReportScope.AllSheets);
-        await state.ExportCommand.ExecuteAsync(null); // path cancelled
+        await state.ReportExport.ExportCommand.ExecuteAsync(null); // path cancelled
         Assert.That(dialogs.SuggestedNames, Is.EqualTo(["売上-CellTrace-Viewer.html"]));
         Assert.That(writer.Path, Is.Null);
 
         dialogs.ReportPath = @"C:\out\売上.html";
-        await state.ExportCommand.ExecuteAsync(null);
+        await state.ReportExport.ExportCommand.ExecuteAsync(null);
         Assert.That(writer.Path, Is.EqualTo(@"C:\out\売上.html"));
         Assert.That(writer.Options?.Scope, Is.EqualTo(WorkbookReportScope.AllSheets));
+    }
+
+    [Test]
+    public async Task ExportBusyStateBlocksOtherWorkbookActions()
+    {
+        using var started = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var writer = new FakeWriter { Started = started, Continue = release };
+        var state = CreateState(writer: writer);
+        await state.AttachViewAsync(new FakeView());
+        await state.OpenAsync(Workbook("売上.xlsx"));
+
+        var exporting = state.ExportAsync(@"C:\out\売上.html", new WorkbookReportOptions());
+        try
+        {
+            Assert.That(started.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(state.IsBusy, Is.True);
+            Assert.That(state.CanOpenWorkbook, Is.False);
+            Assert.That(state.ReportExport.ExportCommand.CanExecute(null), Is.False);
+        }
+        finally
+        {
+            release.Set();
+        }
+        await exporting;
+        Assert.That(state.IsBusy, Is.False);
+        Assert.That(state.CanOpenWorkbook, Is.True);
     }
 
     [Test]
@@ -539,9 +566,14 @@ public sealed class MainWindowViewModelTests : IDisposable
         public string? Path { get; private set; }
         public WorkbookReportOptions? Options { get; private set; }
         public Exception? Failure { get; set; }
+        public ManualResetEventSlim? Started { get; init; }
+        public ManualResetEventSlim? Continue { get; init; }
 
         public void Write(string path, WorkbookSnapshot workbook, WorkbookReportOptions options)
         {
+            Started?.Set();
+            if (Continue is { } continuation && !continuation.Wait(TimeSpan.FromSeconds(10)))
+                throw new TimeoutException("The test did not release the report writer.");
             if (Failure is not null)
                 throw Failure;
             Path = path;

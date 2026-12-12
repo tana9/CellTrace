@@ -11,7 +11,7 @@ function spillWidth(view: GridView, gridCell: GridCell, mergeAt: readonly (Bound
   let width = 0;
   for (let j = c + 1; j < view.c0 + view.columns; j++) {
     if (mergeAt[(r - view.r0) * view.columns + (j - view.c0)] || cell(view.sheet.name, a1(r, j))) break;
-    width += view.sheet.widths.get(j) ?? defaultColumnWidth;
+    width += columnWidth(view.sheet, j);
   }
   return width;
 }

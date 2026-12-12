@@ -8,15 +8,14 @@ using CommunityToolkit.Mvvm.Input;
 namespace CellTrace.Presentation.ViewModels;
 
 /// <summary>
-/// The main window's state and workflows: opening, reloading, cancelling and exporting a workbook.
+/// The main window's state and workflows: opening, reloading and cancelling a workbook.
 /// The window binds to it and forwards user input here; dialogs go through <see cref="IWorkbookDialogs"/>.
 /// </summary>
-internal sealed partial class MainWindowViewModel : ObservableObject
+internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookReportExportHost
 {
     private const string ReadOnlyStatus = "読み取り専用 · 再計算なし";
 
     private readonly OpenWorkbook _openWorkbook;
-    private readonly ExportWorkbookReport _exportReport;
     private readonly IErrorLog _log;
     private readonly IFileExplorer _explorer;
     private readonly ISampleWorkbook _sample;
@@ -29,13 +28,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     private bool _closed;
 
     /// <param name="fileWatcher">Reports saves of the shown workbook; it must report on the UI thread.</param>
-    /// <param name="dialogs">Asks the user for files and report options; without it the dialog commands do nothing.</param>
+    /// <param name="dialogs">Handles workbook selection and is shared with the report export workflow.</param>
     public MainWindowViewModel(OpenWorkbook openWorkbook, ExportWorkbookReport exportReport,
         IRecentWorkbooks recent, IWorkbookFileWatcher fileWatcher, IErrorLog log, IFileExplorer explorer,
         ISampleWorkbook sample, IWorkbookDialogs? dialogs = null)
     {
         _openWorkbook = openWorkbook;
-        _exportReport = exportReport;
         Recent = new RecentWorkbooksViewModel(recent);
         Drop = new WorkbookDropViewModel(() => CanOpenWorkbook, path => OpenAsync(path), SetStatus);
         _log = log;
@@ -43,12 +41,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         _sample = sample;
         _changes = new WorkbookChangeTracker(fileWatcher, NotifyWorkbookFileChanged);
         _dialogs = dialogs;
+        ReportExport = new WorkbookReportExportViewModel(exportReport, log, dialogs, this);
+        ReportExport.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(WorkbookReportExportViewModel.IsBusy))
+            {
+                OnPropertyChanged(nameof(IsBusy));
+                NotifyWorkbookActions();
+            }
+        };
         Status = "初期化中…";
     }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WorkbookName), nameof(WindowTitle), nameof(CanExportReport))]
-    [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
     public partial WorkbookSnapshot? Workbook { get; private set; }
 
     /// <summary>The full path of the shown workbook; null for the bundled sample.</summary>
@@ -71,6 +77,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     public RecentWorkbooksViewModel Recent { get; }
 
+    public WorkbookReportExportViewModel ReportExport { get; }
+
     /// <summary>Files dragged onto the window.</summary>
     public WorkbookDropViewModel Drop { get; }
 
@@ -90,12 +98,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsReady { get; private set; }
 
-    [ObservableProperty]
-    public partial bool IsBusy { get; private set; }
+    public bool IsBusy => _loading is not null || ReportExport.IsBusy;
 
     public bool CanOpenWorkbook => IsReady && !IsBusy;
     public bool CanExportReport => CanOpenWorkbook && Workbook is not null;
     public bool CanReload => CanOpenWorkbook && WorkbookPath is not null;
+
+    bool IWorkbookReportExportHost.CanExport => CanExportReport && !_closed;
+    WorkbookSnapshot? IWorkbookReportExportHost.Workbook => Workbook;
+    void IWorkbookReportExportHost.SetStatus(string message) => SetStatus(message);
 
     /// <summary>Connects the initialized workbook view, enables the workbook actions and opens a waiting workbook.</summary>
     public async Task AttachViewAsync(IWorkbookView workbookView)
@@ -174,29 +185,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public async Task ExportAsync(string path, WorkbookReportOptions options)
-    {
-        if (!CanExportReport || _closed || Workbook is not { } source)
-            return;
-
-        IsBusy = true;
-        SetStatus("HTMLを出力中…");
-        try
-        {
-            await _exportReport.ExecuteAsync(path, source, options);
-            SetStatus("HTMLを保存しました: " + Path.GetFileName(path));
-        }
-        catch (Exception ex)
-        {
-            if (ex is not (IOException or UnauthorizedAccessException))
-                _log.Write("HTMLの出力", ex);
-            SetStatus("HTMLを保存できませんでした: " + ex.Message);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
+    public Task ExportAsync(string path, WorkbookReportOptions options) =>
+        Workbook is { } source ? ReportExport.ExportAsync(path, options, source) : Task.CompletedTask;
 
     /// <summary>Called (on the UI thread) when the shown workbook's file changes on disk.</summary>
     public void NotifyWorkbookFileChanged()
@@ -230,20 +220,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanOpenWorkbook))]
     private Task OpenRecentAsync(string path) => OpenAsync(path);
-
-    /// <summary>Asks for the report options and then the file to save, and exports the shown workbook.</summary>
-    [RelayCommand(CanExecute = nameof(CanExportReport))]
-    private async Task ExportAsync()
-    {
-        if (!CanExportReport || _closed || _dialogs is null || Workbook is not { } source)
-            return;
-
-        if (_dialogs.AskReportOptions(source) is not { } options)
-            return;
-        var suggested = Path.GetFileNameWithoutExtension(source.FileName) + "-CellTrace-Viewer.html";
-        if (_dialogs.PickReportPath(suggested) is { } path)
-            await ExportAsync(path, options);
-    }
 
     private async Task LoadAsync(Func<CancellationToken, Task<WorkbookSnapshot>> load, string fileName, string? path)
     {
@@ -297,7 +273,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     private void BeginLoading(CancellationTokenSource cancel, string fileName)
     {
         _loading = cancel;
-        IsBusy = true;
+        OnPropertyChanged(nameof(IsBusy));
+        NotifyWorkbookActions();
         LoadError = null;
         SetLoadProgress(new(fileName));
     }
@@ -306,7 +283,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject
     {
         _loading = null;
         LoadingWorkbook = null;
-        IsBusy = false;
+        OnPropertyChanged(nameof(IsBusy));
+        NotifyWorkbookActions();
     }
 
     /// <summary>Opens the newest workbook requested while the last load was running.</summary>
@@ -371,11 +349,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject
             Status = message;
     }
 
-    partial void OnWorkbookChanged(WorkbookSnapshot? value) => Drop.HasWorkbook = value is not null;
+    partial void OnWorkbookChanged(WorkbookSnapshot? value)
+    {
+        Drop.HasWorkbook = value is not null;
+        ReportExport.NotifyCanExecuteChanged();
+    }
 
     partial void OnIsReadyChanged(bool value) => NotifyWorkbookActions();
-
-    partial void OnIsBusyChanged(bool value) => NotifyWorkbookActions();
 
     /// <summary>Readiness and busyness gate every workbook action.</summary>
     private void NotifyWorkbookActions()
@@ -386,7 +366,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject
         OpenCommand.NotifyCanExecuteChanged();
         OpenSampleCommand.NotifyCanExecuteChanged();
         OpenRecentCommand.NotifyCanExecuteChanged();
-        ExportCommand.NotifyCanExecuteChanged();
+        ReportExport.NotifyCanExecuteChanged();
         ReloadCommand.NotifyCanExecuteChanged();
     }
 }

@@ -1,5 +1,5 @@
 /* Where the page is shown changes it: a narrow window, forced colours, an exported report and the app window. Loaded last. */
-@media(max-width:850px){main{padding:15px 11px}.layout{grid-template-columns:1fr;gap:14px}.panel-splitter{display:none}.scroll{max-height:420px}}
+@media(max-width:850px){main{padding:15px 11px}.layout{grid-template-columns:1fr;gap:14px}.panel-splitter{display:none}.scroll{max-height:420px}.inspector-selection{position:static}.compact-panel-jump{display:inline-block}#jump-to-detail{margin:0 12px 9px}}
 @media(forced-colors:active){.cell.selected{outline:2px solid Highlight;outline-offset:-2px}.cell.ref:not(.selected){outline:1px dashed LinkText;outline-offset:-2px}.cell.dependent,.swatch.dependent{outline:2px dotted CanvasText;outline-offset:-3px}.segment button[aria-pressed=true],.tabs button[aria-current=true]{border:1px solid Highlight}}
 /* In an exported HTML report the document owns vertical scrolling. Keep horizontal scrolling
    on wide tables and keep transient overlays constrained; the desktop viewer uses its usual heights. */
@@ -21,3 +21,4 @@ html:not(.celltrace-report) #formula-list-panel{flex:none;display:flex;flex-dire
 html:not(.celltrace-report) #workspace:not(.formula-docked) #formula-list-panel{flex:1}
 html:not(.celltrace-report) #workspace:not(.formula-docked) #formula-list-scroll{flex:1;min-height:0;max-height:none}
 }
+@media(forced-colors:active){.column-resizer:focus-visible{outline-color:Highlight;background:Highlight}.formula-warning,#if-analysis .if-branch,#if-analysis .if-estimate{border-color:CanvasText;color:CanvasText}}

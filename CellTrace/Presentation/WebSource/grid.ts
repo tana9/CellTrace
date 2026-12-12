@@ -30,7 +30,7 @@ let gridCapacity = { rows: 22, columns: 10 };
 // The cells on screen. Moving inside the same window only redecorates them instead of rebuilding the table.
 let grid: GridView | null = null;
 
-function getGridCapacity() {
+function getGridCapacity(columnWidth = defaultColumnWidth) {
   const scroll = $('sheet-scroll');
   const height = book.reportMode
     ? document.documentElement.clientHeight - 235
@@ -40,7 +40,7 @@ function getGridCapacity() {
   // Keep the usual window at 22 × 10; show more cells when there is space without making the DOM unbounded.
   return {
     rows: Number.isFinite(height) ? Math.min(100, Math.max(22, Math.ceil((height - 28) / 28))) : 22,
-    columns: Math.min(32, Math.max(10, Math.ceil((scroll.clientWidth - rowHeadingWidth) / defaultColumnWidth) || 10)),
+    columns: Math.min(32, Math.max(10, Math.ceil((scroll.clientWidth - rowHeadingWidth) / columnWidth) || 10)),
   };
 }
 /**
@@ -58,7 +58,7 @@ function gridWindow(p: CellPosition) {
   return { r0, c0, rows, columns };
 }
 function drawCurrentGrid(sheet: ViewerSheet, point: CellPosition) {
-  gridCapacity = getGridCapacity();
+  gridCapacity = getGridCapacity(sheet.defaultColumnWidthPx);
   const { addr } = here();
   const frame = gridWindow(point);
   if (
@@ -96,7 +96,7 @@ function buildGrid(s: ViewerSheet, frame: GridFrame): GridView {
   const table = $('grid'),
     scroll = $('sheet-scroll');
   const mergeAt = mergesInWindow(s.merges, frame);
-  const { columns: colgroup, head, columnHeads } = renderColumnHeaders(s.widths, c0, cN, table, scroll);
+  const { columns: colgroup, head, columnHeads } = renderColumnHeaders(s, c0, cN, table, scroll);
   const body = el('tbody');
   const cells: GridCell[] = [];
   const rowHeads = new Map<number, HTMLElement>();
@@ -104,7 +104,10 @@ function buildGrid(s: ViewerSheet, frame: GridFrame): GridView {
     const tr = el('tr');
     const th = el('th', String(i));
     th.scope = 'row';
+    th.setAttribute('aria-rowindex', String(i + 1));
+    th.setAttribute('aria-colindex', '1');
     rowHeads.set(i, th);
+    tr.setAttribute('aria-rowindex', String(i + 1));
     tr.append(th);
     for (let j = c0; j <= cN; j++) {
       const m = mergeAt[(i - r0) * columns + (j - c0)];
@@ -142,16 +145,22 @@ function gridCellAt(sheet: string, r: number, c: number, merge: Bounds | undefin
 function gridCellElement(gridCell: GridCell, lastRow: number, lastColumn: number) {
   const td = el('td'),
     m = gridCell.merge;
+  td.setAttribute('role', 'presentation');
+  gridCell.button.setAttribute('role', 'gridcell');
+  gridCell.button.setAttribute('aria-rowindex', String(gridCell.r + 1));
+  gridCell.button.setAttribute('aria-colindex', String(gridCell.c + 1));
   if (m) {
     td.colSpan = Math.min(lastColumn, m.c2) - gridCell.c + 1;
     td.rowSpan = Math.min(lastRow, m.r2) - gridCell.r + 1;
+    if (td.colSpan > 1) gridCell.button.setAttribute('aria-colspan', String(td.colSpan));
+    if (td.rowSpan > 1) gridCell.button.setAttribute('aria-rowspan', String(td.rowSpan));
     td.className = 'merged';
   } else if (gridCell.item?.formula) td.className = 'sum';
   td.append(gridCell.button);
   return td;
 }
 function renderColumnHeaders(
-  widths: Map<number, number>,
+  sheet: ViewerSheet,
   first: number,
   last: number,
   table: HTMLTableElement,
@@ -159,13 +168,21 @@ function renderColumnHeaders(
 ) {
   const columns = el('colgroup'),
     gutter = el('col');
+  table.setAttribute('role', 'grid');
+  table.setAttribute('aria-rowcount', '1048577');
+  table.setAttribute('aria-colcount', '16385');
   gutter.style.width = rowHeadingWidth + 'px';
   columns.append(gutter);
   const head = el('thead'),
     top = el('tr');
+  top.setAttribute('aria-rowindex', '1');
   const columnHeads = new Map<number, HTMLElement>();
-  top.append(el('th', ''));
-  const width = (column: number) => widths.get(column) ?? defaultColumnWidth;
+  const corner = el('th', '');
+  corner.scope = 'col';
+  corner.setAttribute('aria-label', '行番号');
+  corner.setAttribute('aria-colindex', '1');
+  top.append(corner);
+  const width = (column: number) => columnWidth(sheet, column);
   const updateGridWidth = () => {
     let total = rowHeadingWidth;
     for (let column = first; column <= last; column++) total += width(column);
@@ -175,23 +192,28 @@ function renderColumnHeaders(
     const col = el('col'),
       th = el('th', ab(column)),
       handle = el('span');
+    if (excelColumnWidth(sheet, column) === 0) th.className = 'column-hidden';
     col.style.width = width(column) + 'px';
     columns.append(col);
     th.scope = 'col';
+    th.setAttribute('aria-colindex', String(column + 1));
     columnHeads.set(column, th);
     handle.className = 'column-resizer';
-    handle.title = ab(column) + '列の幅を調整（ダブルクリックでリセット）';
-    handle.setAttribute('aria-hidden', 'true');
+    handle.title = ab(column) + '列の幅を調整（左右矢印キーで変更、Homeまたはダブルクリックでリセット）';
     attachColumnResizer(
       handle,
       () => width(column),
       pixels => {
-        widths.set(column, pixels);
+        sheet.widths.set(column, pixels);
         col.style.width = pixels + 'px';
+        const active = pt(here().addr)?.c === column;
+        th.className = [active ? 'active-head' : '', pixels === 0 ? 'column-hidden' : ''].filter(Boolean).join(' ');
         updateGridWidth();
         if (grid) applyGridSpill(grid);
       },
       scroll,
+      excelColumnWidth(sheet, column),
+      ab(column),
     );
     th.append(handle);
     top.append(th);
@@ -202,11 +224,11 @@ function renderColumnHeaders(
 }
 function resizeCurrentGrid() {
   if (!nav.current) return;
-  const capacity = getGridCapacity();
-  if (capacity.rows === gridCapacity.rows && capacity.columns === gridCapacity.columns) return;
   const sheet = book.sheets.get(norm(nav.current.sheet)),
     point = pt(nav.current.addr);
   if (!sheet || !point) return;
+  const capacity = getGridCapacity(sheet.defaultColumnWidthPx);
+  if (capacity.rows === gridCapacity.rows && capacity.columns === gridCapacity.columns) return;
   const table = $('grid'),
     scroll = $('sheet-scroll');
   const focused = table.contains(document.activeElement);

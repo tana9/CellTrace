@@ -24,9 +24,10 @@
 .tabs button.has-dependent::after,.sheet-list-item.has-dependent::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:6px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--dependent);vertical-align:middle}
 .tabs button.has-reference.has-dependent::after,.sheet-list-item.has-reference.has-dependent::after{box-shadow:0 0 0 1.5px var(--dependent)}
 @media(forced-colors:active){.tabs button.has-reference::after{background:LinkText;forced-color-adjust:none}.tabs button.has-dependent::after,.sheet-list-item.has-dependent::after{forced-color-adjust:none;box-shadow:inset 0 0 0 1.5px CanvasText}.tabs button.has-reference.has-dependent::after,.sheet-list-item.has-reference.has-dependent::after{box-shadow:0 0 0 1.5px CanvasText}}
-.grid thead th[scope=col]{position:relative;user-select:none}
-.column-resizer{position:absolute;top:0;bottom:0;right:0;width:10px;cursor:col-resize;touch-action:none}
+.grid thead th[scope=col]{position:relative;user-select:none}.grid thead th.column-hidden{font-size:0}
+.column-resizer{position:absolute;top:0;bottom:0;right:-12px;z-index:1;width:24px;cursor:col-resize;touch-action:none}
 .column-resizer:hover,.column-resizer:active{background:#08735436}
+.column-resizer:focus-visible{outline:2px solid #087354;outline-offset:-2px;background:#08735424}
 .scroll.resizing,.scroll.resizing *{cursor:col-resize;user-select:none}
 .cell.has-annotation{position:relative;padding-right:11px}.cell.has-annotation::after{content:"";position:absolute;top:0;right:0;border-top:7px solid #7455a7;border-left:7px solid transparent;pointer-events:none}
 .sheet-legend{position:relative}

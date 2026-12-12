@@ -84,7 +84,7 @@ function hideCellMenu(returnFocus) {
         selectedGridButton()?.focus({ preventScroll: true });
 }
 function selectedGridButton() {
-    return grid?.cells.find(c => c.button.getAttribute('aria-current') === 'true')?.button ?? null;
+    return grid?.cells.find(c => c.button.getAttribute('aria-selected') === 'true')?.button ?? null;
 }
 /** Up and Down move through the lines, Home and End to the ends; Escape and Tab close the menu. */
 function handleCellMenuKey(e) {
@@ -122,7 +122,7 @@ function openCellMenuFrom(e) {
         return;
     e.preventDefault();
     const sheet = nav.current.sheet;
-    if (gridCell.button.getAttribute('aria-current') !== 'true')
+    if (gridCell.button.getAttribute('aria-selected') !== 'true')
         go(state(sheet, gridCell.label), { focusGrid: true, record: false });
     const fromKeyboard = e.button !== 2 || (e.clientX === 0 && e.clientY === 0);
     const box = selectedGridButton()?.getBoundingClientRect?.();

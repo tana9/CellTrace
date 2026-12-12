@@ -7,6 +7,7 @@ function render(focusGrid = false, viewport = null, announceJump = false, reveal
     $('inspector-body').hidden = !target;
     $('formula-list-no-detail').hidden = !!target;
     $('formula-list-open-cell').hidden = !formulaListIsOpen() || !target;
+    $('jump-to-grid').hidden = formulaListIsOpen() || !target;
     if (!target) {
         sourcePreview.clear();
         return;

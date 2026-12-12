@@ -2,6 +2,19 @@
 'use strict';
 // Page wiring: the controls' handlers and the search that F3 steps through. Loaded after the other viewer scripts.
 const searchNavigation = new SearchNavigation(() => cellSearchNavigation() ?? formulaSearchNavigation());
+// Skip links between the sheet and the cell details, for keyboard and screen reader users.
+$('jump-to-detail').addEventListener('click', () => {
+    const heading = $('detail-title');
+    heading.scrollIntoView({ block: 'start' });
+    heading.focus({ preventScroll: true });
+});
+$('jump-to-grid').addEventListener('click', () => {
+    const selected = $('grid').querySelector('.cell[tabindex="0"]');
+    if (!selected)
+        return;
+    selected.focus({ preventScroll: true });
+    keepCellVisible($('sheet-scroll'), $('grid'), selected);
+});
 /** The sheet list's entries: every sheet, marking the current one and the ones holding highlighted cells. */
 function sheetListEntries() {
     const current = nav.current?.sheet;

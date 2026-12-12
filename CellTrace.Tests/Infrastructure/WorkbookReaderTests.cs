@@ -95,6 +95,7 @@ public sealed class WorkbookReaderTests
         var workbook = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"));
         Assert.That(workbook.Sheets.Length, Is.EqualTo(4));
         Assert.That(workbook.Sheets.Where(sheet => sheet.IsHidden).Select(sheet => sheet.Name), Is.EqualTo(["作業用"]));
+        Assert.That(workbook.Sheets[0].ColumnWidths, Is.EqualTo([new ColumnWidthSnapshot(1, 5, 19.710625)]));
         Assert.That(workbook.Names.Any(n => n.Name == "SalesAmounts" && n.SheetScope is null), Is.True);
         var summary = workbook.Sheets[0];
         Assert.That(Enumerable.Single(summary.Cells.Single(c => c.Address == "B16").Analysis!.UnresolvedReferences!), Does.Contain("INDIRECT"));
@@ -105,6 +106,14 @@ public sealed class WorkbookReaderTests
         Assert.That(sampleMissing.Formula, Is.EqualTo("=B3+1"));
         Assert.That(sampleMissing.ValueState, Is.EqualTo(CellValueState.MissingCache));
         Assert.That(sampleMissing.Value, Is.Null);
+        var nestedIf = summary.Cells.Single(c => c.Address == "B24");
+        Assert.That((nestedIf.ValueState, nestedIf.Value), Is.EqualTo((CellValueState.Cached, "3600")));
+        Assert.That(nestedIf.Analysis!.Ifs, Has.Length.EqualTo(2));
+        Assert.That(nestedIf.Analysis.Ifs![0].Condition.Refs.Select(r => r.Addr), Is.EqualTo(["B5"]));
+        Assert.That(nestedIf.Analysis.Ifs[1].Condition.Refs.Select(r => r.Addr), Is.EqualTo(["B8"]));
+        var missingIf = summary.Cells.Single(c => c.Address == "B25");
+        Assert.That(missingIf.ValueState, Is.EqualTo(CellValueState.MissingCache));
+        Assert.That(missingIf.Analysis!.Ifs![0].Condition.Refs.Single().Addr, Is.EqualTo("B6"));
         var structured = summary.Cells.Single(c => c.Address == "B10").Analysis!;
         Assert.That(structured.HasStaticSumRanges, Is.True);
         Assert.That(Enumerable.Single(structured.Refs).Addr, Is.EqualTo("E4:E7"));
@@ -141,6 +150,80 @@ public sealed class WorkbookReaderTests
             var workbook = new ClosedXmlWorkbookReader().Read(filename);
 
             Assert.That(workbook.Sheets.Length, Is.EqualTo(4));
+        }
+        finally
+        {
+            if (File.Exists(filename)) File.Delete(filename);
+        }
+    }
+
+    [Test]
+    public void ReadsWorksheetDefaultAndCustomColumnWidths()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var workbook = new XLWorkbook())
+            {
+                var sheet = workbook.AddWorksheet("列幅");
+                sheet.ColumnWidth = 14.25;
+                sheet.Column(4).Width = 20;
+                sheet.Column(5).Width = 20;
+                sheet.Column(7).Hide();
+                sheet.Column(9).Width = 18;
+                sheet.Column(16_384).Width = 30;
+                workbook.SaveAs(filename);
+            }
+
+            var workbookSnapshot = new ClosedXmlWorkbookReader().Read(filename);
+            var sheetSnapshot = workbookSnapshot.Sheets.Single();
+
+            Assert.That(workbookSnapshot.DefaultFontName, Is.EqualTo("Calibri"));
+            Assert.That(workbookSnapshot.DefaultFontSize, Is.EqualTo(11));
+            Assert.That(sheetSnapshot.DefaultColumnWidth, Is.EqualTo(14.960625).Within(0.000001));
+            Assert.That(sheetSnapshot.DefaultColumnWidthIsOpenXml, Is.True);
+            Assert.That(sheetSnapshot.ColumnWidths, Is.EqualTo([
+                new ColumnWidthSnapshot(4, 5, 20.710625),
+                new ColumnWidthSnapshot(7, 7, 14.960625, IsHidden: true),
+                new ColumnWidthSnapshot(9, 9, 18.710625),
+                new ColumnWidthSnapshot(16_384, 16_384, 30.710625)
+            ]));
+        }
+        finally
+        {
+            if (File.Exists(filename)) File.Delete(filename);
+        }
+    }
+
+    [Test]
+    public void ReadsWorkbookDefaultFont()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var workbook = new XLWorkbook())
+            {
+                workbook.AddWorksheet("Font");
+                workbook.SaveAs(filename);
+            }
+            using (var document = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(filename, true))
+            {
+                var styles = document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!;
+                var fonts = styles.Fonts!;
+                var fontId = (uint)fonts.ChildElements.Count;
+                fonts.AppendChild(new DocumentFormat.OpenXml.Spreadsheet.Font(
+                    new DocumentFormat.OpenXml.Spreadsheet.FontSize { Val = 10 },
+                    new DocumentFormat.OpenXml.Spreadsheet.FontName { Val = "Arial" }));
+                styles.CellStyleFormats!.Elements<DocumentFormat.OpenXml.Spreadsheet.CellFormat>()
+                    .First().FontId = fontId;
+                fonts.Count = (uint)fonts.ChildElements.Count;
+                styles.Save();
+            }
+
+            var snapshot = new ClosedXmlWorkbookReader().Read(filename);
+
+            Assert.That(snapshot.DefaultFontName, Is.EqualTo("Arial"));
+            Assert.That(snapshot.DefaultFontSize, Is.EqualTo(10));
         }
         finally
         {

@@ -39,22 +39,17 @@ internal static class ViewerPage
 
     private static async Task NavigateAsync(CoreWebView2 view)
     {
-        var navigated = new TaskCompletionSource<CoreWebView2NavigationCompletedEventArgs>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        ulong? navigationId = null;
+        var navigation = new ViewerNavigationWaiter(ViewerAssets.PageUrl, NavigationTimeout);
 
-        // Follow our own navigation by its id, so that a failure ends the wait at once with its cause.
-        // (A failed load does not leave the page's address in Source, so waiting on Source only times out.)
         void Start(object? sender, CoreWebView2NavigationStartingEventArgs args)
         {
-            if (navigationId is null && string.Equals(args.Uri, ViewerAssets.PageUrl, StringComparison.Ordinal))
-                navigationId = args.NavigationId;
+            navigation.NavigationStarting(args.Uri, args.NavigationId);
         }
 
         void Complete(object? sender, CoreWebView2NavigationCompletedEventArgs args)
         {
-            if (args.NavigationId == navigationId)
-                navigated.TrySetResult(args);
+            navigation.NavigationCompleted(args.NavigationId, args.IsSuccess,
+                $"画面の読み込みに失敗しました ({args.WebErrorStatus}, HTTP {args.HttpStatusCode})。");
         }
 
         view.NavigationStarting += Start;
@@ -62,18 +57,7 @@ internal static class ViewerPage
         try
         {
             view.Navigate(ViewerAssets.PageUrl);
-            CoreWebView2NavigationCompletedEventArgs result;
-            try
-            {
-                result = await navigated.Task.WaitAsync(NavigationTimeout);
-            }
-            catch (TimeoutException ex)
-            {
-                throw new TimeoutException(
-                    $"画面の読み込みが {NavigationTimeout.TotalSeconds:0} 秒以内に終わりませんでした。アプリを起動し直してください。", ex);
-            }
-            if (!result.IsSuccess)
-                throw new InvalidOperationException($"画面の読み込みに失敗しました ({result.WebErrorStatus}, HTTP {result.HttpStatusCode})。");
+            await navigation.WaitAsync();
         }
         finally
         {
