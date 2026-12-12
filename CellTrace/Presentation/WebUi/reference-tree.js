@@ -37,6 +37,39 @@ function pagedList(items, pages, makeRow, onNextPage) {
         load();
     return list;
 }
+/**
+ * The open part of a reference tree as indented text, one cell or range per line with its saved value, so a trace
+ * can be pasted into a mail or a working paper. Closed branches and the "next page" buttons are left out.
+ */
+function referenceTreeText(tree) {
+    const lines = [];
+    const walk = (list, depth) => {
+        for (const item of Array.from(list.children)) {
+            if (item.hidden)
+                continue;
+            const indent = '  '.repeat(depth);
+            if (item.className === 'trace-message') {
+                lines.push(indent + '※ ' + item.textContent);
+                continue;
+            }
+            const [row, ...rest] = Array.from(item.children);
+            if (row?.className !== 'trace-row')
+                continue;
+            const parts = Array.from(row.children).filter(part => part.className !== 'trace-toggle');
+            const badges = parts.filter(part => part.className === 'trace-badge').map(part => '［' + part.textContent + '］');
+            const [label, value] = parts.filter(part => part.className !== 'trace-badge').map(part => part.textContent ?? '');
+            lines.push(indent + label + (value ? '\t' + value : '') + (badges.length ? ' ' + badges.join(' ') : ''));
+            for (const child of rest)
+                if (child.tagName.toLowerCase() === 'ul' && !child.hidden)
+                    walk(child, depth + 1);
+                else if (child.className === 'trace-message')
+                    lines.push(indent + '  ※ ' + child.textContent);
+        }
+    };
+    for (const root of Array.from(tree.children))
+        walk(root, 0);
+    return lines.join('\n');
+}
 function traceMessage(text, tag = 'li') {
     const node = el(tag, text);
     node.className = 'trace-message';

@@ -61,3 +61,4 @@
 .trace-direction{margin:0 0 6px}
 .trace-inputs{margin-top:8px;font-size:12px}.trace-inputs summary{cursor:pointer;color:#466357;font-weight:600}.trace-inputs .links{margin-top:4px}
 .pinned-panel li{flex-wrap:wrap}.pin-path{flex-basis:100%;font-size:11px;color:#466357;line-height:1.5;overflow-wrap:anywhere}.pin-path button{font-size:11px;padding:0 2px;border:0;background:none;color:var(--accent,#075b45);text-decoration:underline;cursor:pointer}
+.trace-copy{font-size:12px;margin:0 0 6px}

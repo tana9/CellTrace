@@ -1997,3 +1997,19 @@ console.log('PASS: INDEX and OFFSET show where they pointed, estimated from save
  run('clearPinnedCells()');
 }
 console.log('PASS: pinned cells show the reference path to the selected cell');
+{
+ // The open part of the reference tree copies as indented text with saved values.
+ run('loadWorkbook(workbook)');
+ run("go(state('売上明細','E8'),{record:false})");run("setReferenceMode('trace')");
+ const before=run("referenceTreeText($('trace-tree'))").split('\n');
+ a.match(before[0],/^売上明細!E8\t/,'the root first, with its value');
+ a.ok(before.slice(1).every(l=>l.startsWith('  ')),'its sources indented below');
+ const toggle=elements['trace-tree'].all().find(n=>n.className==='trace-toggle'&&n.attrs['aria-expanded']==='false');
+ toggle.click();
+ const after=run("referenceTreeText($('trace-tree'))").split('\n');
+ a.ok(after.length>before.length&&after.some(l=>l.startsWith('    ')),'an opened branch adds deeper lines');
+ toggle.click();
+ a.equal(run("referenceTreeText($('trace-tree'))").split('\n').length,before.length,'a closed branch is left out');
+ run("setReferenceMode('src')");
+}
+console.log('PASS: the reference tree copies as indented text');

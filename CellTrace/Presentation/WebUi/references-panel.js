@@ -200,6 +200,13 @@ function moveImpactPage(step, trigger) {
         $('impact-page-status').focus({ preventScroll: true });
 }
 $('trace-sources').addEventListener('click', () => setTraceDirection(false));
+$('trace-copy').addEventListener('click', async () => {
+    const text = referenceTreeText($('trace-tree'));
+    if (!text)
+        return;
+    const lines = text.split('\n').length;
+    reportStatus((await copyText(text)) ? `参照ツリーを${lines}行コピーしました` : '参照ツリーをコピーできませんでした。');
+});
 $('trace-dependents').addEventListener('click', () => setTraceDirection(true));
 for (const [id, step] of [
     ['impact-prev', -1],
