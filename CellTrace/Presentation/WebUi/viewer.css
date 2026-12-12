@@ -51,9 +51,11 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .drop-cue{position:fixed;inset:8px;z-index:30;pointer-events:none;display:flex;justify-content:center;align-items:flex-start;border:2px solid #2789cd;border-radius:10px;background:#2789cd22}
 .drop-cue span{margin:32px 12px;padding:8px 15px;border-radius:7px;background:#145a89;color:white;font-weight:700}
 
-.grid thead th[scope=col]{position:relative;user-select:none}
-.column-resizer{position:absolute;top:0;bottom:0;right:0;width:10px;cursor:col-resize;touch-action:none}
+.grid thead th[scope=col]{position:relative;user-select:none}.grid thead th.column-hidden{font-size:0}
+.column-resizer{position:absolute;top:0;bottom:0;right:-12px;z-index:1;width:24px;cursor:col-resize;touch-action:none}
 .column-resizer:hover,.column-resizer:active{background:#08735436}
+.column-resizer:focus-visible{outline:2px solid #087354;outline-offset:-2px;background:#08735424}
+@media(forced-colors:active){.column-resizer:focus-visible{outline-color:Highlight;background:Highlight}}
 .scroll.resizing,.scroll.resizing *{cursor:col-resize;user-select:none}
 
 .formula-preview{background:#eef7f2;border-color:#d1e6db;margin-bottom:4px}

@@ -10,4 +10,6 @@ export interface WorkbookSnapshot {
   fileName: string;
   sheets: SheetSnapshot[];
   names: NameSnapshot[];
+  defaultFontName: string;
+  defaultFontSize: number;
 }

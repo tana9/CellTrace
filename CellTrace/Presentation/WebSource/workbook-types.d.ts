@@ -72,8 +72,16 @@ type FormulaOperandDto = DeepReadonly<WireOperand>;
 interface ViewerSheet extends SheetDto {
   map: Map<string, CellDto>;
   merges: Bounds[];
+  columnWidthRanges: readonly ColumnWidthRange[];
+  defaultColumnWidthPx: number;
   widths: Map<number, number>;
   reviewByAddress: Map<string, FormulaReviewDto>;
+}
+interface ColumnWidthRange {
+  firstColumn: number;
+  lastColumn: number;
+  width: number;
+  isHidden: boolean;
 }
 type ReferenceMode = 'src' | 'trace' | 'impact';
 type TraceTarget = CellKey & Partial<Bounds> & { alias?: string | null };

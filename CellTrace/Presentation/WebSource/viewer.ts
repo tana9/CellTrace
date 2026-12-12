@@ -15,7 +15,8 @@ function loadWorkbook(data: WorkbookDto, revision = 0, report?: { includeReview:
   review.pending = false;
   resetSessionUi();
   resetFormulaList();
-  book.sheets = prepareSheets(data.sheets, report?.includeReview === true);
+  const maximumDigitWidth = measureMaximumDigitWidth(data.defaultFontName ?? 'Calibri', data.defaultFontSize ?? 11);
+  book.sheets = prepareSheets(data.sheets, report?.includeReview === true, maximumDigitWidth);
   book.index = indexFormulas(data.sheets);
   book.dependents = null;
   resetNavigation(startCell(book.sheets.values().next().value!, previous));
@@ -41,7 +42,11 @@ function showWorkspace() {
   $('workspace').hidden = false;
   $('drop-cue-text').textContent = 'ここに Excel ブックをドロップして切り替え';
 }
-function prepareSheets(sheets: readonly SheetDto[], includeReview: boolean): Map<string, ViewerSheet> {
+function prepareSheets(
+  sheets: readonly SheetDto[],
+  includeReview: boolean,
+  maximumDigitWidth: number,
+): Map<string, ViewerSheet> {
   return new Map(
     sheets.map(s => [
       norm(s.name),
@@ -51,6 +56,16 @@ function prepareSheets(sheets: readonly SheetDto[], includeReview: boolean): Map
         merges: s.mergedRanges
           .map(r => rect(split(r)[1]))
           .filter((range): range is NonNullable<typeof range> => range !== null),
+        columnWidthRanges: (s.columnWidths ?? []).map(range => ({
+          firstColumn: range.firstColumn,
+          lastColumn: range.lastColumn,
+          width: excelColumnWidthToPixels(range.width, maximumDigitWidth, false),
+          isHidden: range.isHidden,
+        })),
+        defaultColumnWidthPx:
+          s.defaultColumnWidth === undefined
+            ? defaultColumnWidth
+            : excelColumnWidthToPixels(s.defaultColumnWidth, maximumDigitWidth, !s.defaultColumnWidthIsOpenXml),
         widths: new Map<number, number>(),
         reviewByAddress: new Map<string, FormulaReviewDto>(
           (includeReview ? (s.reviewFindings ?? []) : []).map(finding => [finding.address, finding]),

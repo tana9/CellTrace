@@ -1,13 +1,15 @@
 const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict');
-class E{constructor(){this.children=[];this.value='';this.dataset={};this.attrs={};this.style={setProperty(k,v){this[k]=v}};this.classList={contains:name=>(this.className??'').split(' ').includes(name),add(){},remove(){}}}append(...c){this.children.push(...c)}insertBefore(child,before){this.children.splice(this.children.indexOf(before),0,child)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}addEventListener(k,v){this[k]=v}focus(){this.focused=true}setPointerCapture(){}getBoundingClientRect(){return {left:41,top:28,right:133,bottom:56,width:92,height:28}}get tHead(){return {offsetHeight:28}}all(){return [this,...this.children.flatMap(c=>c.all())]}}
-const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,document:{documentElement:{clientWidth:1280,clientHeight:840},addEventListener:(type,handler)=>documentEvents[type]=handler,createElement:()=>new E(),getElementById:id=>elements[id]??=new E()},workbook:JSON.parse(fs.readFileSync('CellTrace.Tests/bin/Debug/net11.0-windows/sales-snapshot.json','utf8'))});
+class E{constructor(tagName='div'){this.tagName=tagName;this.children=[];this.value='';this.dataset={};this.attrs={};this.style={setProperty(k,v){this[k]=v}};this.classList={contains:name=>(this.className??'').split(' ').includes(name),add(){},remove(){}}}append(...c){this.children.push(...c)}insertBefore(child,before){this.children.splice(this.children.indexOf(before),0,child)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}addEventListener(k,v){this[k]=v}focus(){this.focused=true}setPointerCapture(){}getContext(type){if(this.tagName!=='canvas'||type!=='2d')return null;return {font:'',measureText(){return {width:this.font.includes('"Wide"')?8:7}}}}getBoundingClientRect(){return {left:41,top:28,right:133,bottom:56,width:92,height:28}}get tHead(){return {offsetHeight:28}}all(){return [this,...this.children.flatMap(c=>c.all())]}}
+const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,document:{documentElement:{clientWidth:1280,clientHeight:840},addEventListener:(type,handler)=>documentEvents[type]=handler,createElement:tag=>new E(tag),getElementById:id=>elements[id]??=new E()},workbook:JSON.parse(fs.readFileSync('CellTrace.Tests/bin/Debug/net11.0-windows/sales-snapshot.json','utf8'))});
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));}};
 for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'checks-review-detail.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'grid.js', 'dependent-index.js', 'references-panel.js', 'grid-highlight.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-inspector.js', 'checks-review.js', 'address-jump.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(elements.links.children[0].children[0].children[0].textContent,/SalesAmounts → 売上明細!E4:E6/);
-elements.links.children[0].children[0].children[0].click();a.equal(elements.selected.textContent,'売上明細!E4');a.equal(elements.links.children.length,2);for(const cell of ['C4','D4','E5','E6'])a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!'+cell+':')).className,/\bref\b/);a.ok(elements.grid.all().some(n=>n.colSpan===5));elements.back.click();a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');
+a.equal(elements.grid.attrs.role,'grid');a.equal(elements.grid.attrs['aria-rowcount'],'1048577');a.equal(elements.grid.attrs['aria-colcount'],'16385');
+{const selected=elements.grid.all().find(x=>x.attrs.role==='gridcell'&&x.tabIndex===0);a.equal(selected.attrs['aria-selected'],'true');a.equal(selected.attrs['aria-label'],'集計!B3: 11,240');a.equal(selected.attrs['aria-rowindex'],'4');a.equal(selected.attrs['aria-colindex'],'3');a.ok(elements.grid.all().some(x=>x.attrs['aria-selected']==='false'));}
+elements.links.children[0].children[0].children[0].click();a.equal(elements.selected.textContent,'売上明細!E4');a.equal(elements.links.children.length,2);for(const cell of ['C4','D4','E5','E6'])a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!'+cell+':')).className,/\bref\b/);a.ok(elements.grid.all().some(n=>n.colSpan===5));a.equal(elements.grid.all().find(n=>n.colSpan===5).children[0].attrs['aria-colspan'],'5');elements.back.click();a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');
 elements.impact.click();a.match(elements.links.children[0].children[0].children[0].textContent,/集計!B4/);
 {const at=a1=>elements.grid.all().find(x=>x.title?.startsWith('集計!'+a1+':'));elements.sources.click();
 a.match(at('B4').className,/\bdependent\b/,'dependents are marked while the sources tab is open');a.match(at('B4').title,/（影響先）/);a.doesNotMatch(at('B4').className,/\bref\b/);
@@ -30,14 +32,14 @@ a.match(elements.grid.all().find(x=>x.title?.startsWith('集計!B3:')).className
 a.equal(elements.tabs.children.find(x=>x.textContent==='設定').className,'has-reference');
 console.log('PASS: focused formula marks same-sheet cells and cross-sheet tabs');
 const key = (key, mods={}) => {
- const target = elements.grid.all().find(x => x.tabIndex===0);
+ const target = elements.grid.all().find(x => x.attrs.role==='gridcell'&&x.tabIndex===0);
  let handled=false;
  elements.grid.keydown({target,key,preventDefault(){handled=true},...mods});
  return handled;
 };
 a.equal(key('ArrowUp'),true);
 a.equal(elements.selected.textContent,'集計!B3');
-a.ok(elements.grid.all().find(x=>x.tabIndex===0).focused);
+a.ok(elements.grid.all().find(x=>x.attrs.role==='gridcell'&&x.tabIndex===0).focused);
 a.equal(key('ArrowRight'),true);
 a.equal(elements.selected.textContent,'集計!C3');
 a.equal(key('ArrowDown'),true);
@@ -80,15 +82,15 @@ elements.address.value='集計!B3';elements.jump.submit({preventDefault(){}});
 const tableBodyBefore=elements.grid.children[2];
 key('ArrowDown');
 a.equal(elements.grid.children[2],tableBodyBefore);
-a.equal(elements.grid.all().filter(x=>x.tabIndex===0).length,1);
-a.ok(elements.grid.all().find(x=>x.tabIndex===0).title.startsWith('集計!B4'));
+a.equal(elements.grid.all().filter(x=>x.attrs.role==='gridcell'&&x.tabIndex===0).length,1);
+a.ok(elements.grid.all().find(x=>x.attrs.role==='gridcell'&&x.tabIndex===0).title.startsWith('集計!B4'));
 a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);
 console.log('PASS: moving within the window redecorates the grid without rebuilding it');
 
 elements.address.value='売上明細!C1';elements.jump.submit({preventDefault(){}});
 a.equal(elements.selected.textContent,'売上明細!A1');
 a.equal(elements.address.value,'売上明細!A1');
-const mergedSelection=elements.grid.all().find(x=>x.tabIndex===0);
+const mergedSelection=elements.grid.all().find(x=>x.attrs.role==='gridcell'&&x.tabIndex===0);
 a.equal(mergedSelection.textContent,'売上明細（すべて架空）');
 a.equal(elements.value.textContent,mergedSelection.textContent);
 a.equal(mergedSelection.focused,true);
@@ -114,20 +116,62 @@ elements.address.value='集計!A1';elements.jump.submit({preventDefault(){}});
 const resizeHandle = () => elements.grid.all().find(x=>x.title?.startsWith('A列の幅を調整'));
 const colWidth = () => elements.grid.children[0].children[1].style.width;
 const handle=resizeHandle(), initialWidth=elements.grid.style.width;
+a.equal(colWidth(),'138px','Excel column width is applied to the rendered grid');
 elements['sheet-scroll'].scrollLeft=0;
 handle.pointerdown({button:0,isPrimary:true,pointerId:1,clientX:100,preventDefault(){}});
 handle.pointermove({pointerId:1,clientX:160});
 handle.pointerup({pointerId:1});
-a.equal(colWidth(),'152px');
+a.equal(colWidth(),'198px');
 a.equal(parseInt(elements.grid.style.width),parseInt(initialWidth)+60);
-key('ArrowDown');a.equal(colWidth(),'152px');
-elements.tabs.children.find(x=>x.textContent==='設定').click();a.equal(colWidth(),'92px');
-elements.tabs.children.find(x=>x.textContent==='集計').click();a.equal(colWidth(),'152px');
-resizeHandle().dblclick();a.equal(colWidth(),'92px');
+key('ArrowDown');a.equal(colWidth(),'198px');
+elements.tabs.children.find(x=>x.textContent==='設定').click();a.equal(colWidth(),'138px');
+elements.tabs.children.find(x=>x.textContent==='集計').click();a.equal(colWidth(),'198px');
+resizeHandle().dblclick();a.equal(colWidth(),'138px');
+{
+ const handle=resizeHandle(),before=elements.selected.textContent;
+ a.equal(handle.attrs.role,'separator');a.equal(handle.attrs['aria-orientation'],'vertical');a.equal(handle.attrs['aria-controls'],'grid');
+ a.equal(handle.attrs['aria-valuenow'],'138');a.equal(handle.attrs['aria-valuetext'],'138 ピクセル');
+ handle.keydown({key:'ArrowRight',preventDefault(){}});a.equal(colWidth(),'154px');a.equal(handle.attrs['aria-valuenow'],'154');
+ let gridHandled=false;elements.grid.keydown({target:handle,key:'ArrowRight',preventDefault(){gridHandled=true}});
+ a.equal(gridHandled,false,'resizer arrows do not move the selected cell');a.equal(elements.selected.textContent,before);
+ handle.keydown({key:'ArrowLeft',preventDefault(){}});a.equal(colWidth(),'138px');
+ handle.keydown({key:'End',preventDefault(){}});a.equal(colWidth(),'640px');a.equal(handle.attrs['aria-valuemax'],'640');
+ handle.keydown({key:'Home',preventDefault(){}});a.equal(colWidth(),'138px','Home restores the source width');
+}
 a.equal(fs.readFileSync('CellTrace/App.xaml','utf8').includes('ThemeMode="Light"'),true);
 const css=fs.readFileSync('CellTrace/Presentation/WebUi/viewer.css','utf8');
-a.match(css,/color-scheme:only light/);a.doesNotMatch(css,/prefers-color-scheme/);
+a.match(css,/color-scheme:only light/);a.doesNotMatch(css,/prefers-color-scheme/);a.match(css,/\.column-resizer\{[^}]*width:24px/);a.match(css,/\.column-resizer:focus-visible/);
 console.log('PASS: column drag, per-sheet width and reset, fixed light appearance');
+const fontLayoutWorkbook=JSON.parse(JSON.stringify(ctx.workbook));
+fontLayoutWorkbook.defaultFontName='Wide';
+const fontLayoutSheet=fontLayoutWorkbook.sheets.find(s=>s.name==='集計');
+fontLayoutSheet.columnWidths=[
+ {firstColumn:1,lastColumn:1,width:19.710625,isHidden:false},
+ {firstColumn:3,lastColumn:4,width:15.710625,isHidden:false},
+ {firstColumn:6,lastColumn:6,width:9.140625,isHidden:true}
+];
+ctx.fontLayoutWorkbook=fontLayoutWorkbook;
+run('loadWorkbook(fontLayoutWorkbook)');
+const layoutColumns=elements.grid.children[0].children, layoutHeaders=elements.grid.children[1].children[0].children;
+a.equal(layoutColumns[1].style.width,'158px','font metrics change the Excel width conversion');
+a.equal(layoutColumns[2].style.width,'72px','default width uses workbook font metrics');
+a.equal(layoutColumns[3].style.width,'126px');a.equal(layoutColumns[4].style.width,'126px');
+a.equal(layoutColumns[6].style.width,'0px','hidden columns remain collapsed');
+a.equal(layoutHeaders[6].className,'column-hidden');
+elements['sheet-scroll'].scrollLeft=0;
+const hiddenHandle=layoutHeaders[6].children[0];
+a.equal(hiddenHandle.attrs['aria-valuenow'],'0');a.equal(hiddenHandle.attrs['aria-valuetext'],'非表示');
+hiddenHandle.pointerdown({button:0,isPrimary:true,pointerId:2,clientX:100,preventDefault(){}});
+hiddenHandle.pointermove({pointerId:2,clientX:160});
+hiddenHandle.pointerup({pointerId:2});
+a.equal(layoutColumns[6].style.width,'60px','a hidden column can be revealed by dragging its boundary');
+hiddenHandle.dblclick();a.equal(layoutColumns[6].style.width,'0px','reset restores the hidden state');
+a.equal(layoutHeaders[6].className,'column-hidden');
+hiddenHandle.keydown({key:'ArrowRight',preventDefault(){}});a.equal(layoutColumns[6].style.width,'16px','keyboard resize reveals a hidden column');
+a.equal(layoutHeaders[6].className,'');a.equal(hiddenHandle.attrs['aria-valuetext'],'16 ピクセル');
+hiddenHandle.keydown({key:'Home',preventDefault(){}});a.equal(layoutColumns[6].style.width,'0px');a.equal(layoutHeaders[6].className,'column-hidden');
+run('loadWorkbook(workbook)');
+console.log('PASS: font-aware column widths, collapsed hidden columns and resize-to-reveal');
 const sheetKey = (key,mods={}) => {
  let handled=false;
  documentEvents.keydown({key,ctrlKey:true,preventDefault(){handled=true},...mods});
@@ -138,7 +182,7 @@ a.equal(sheetKey('PageUp'),true);a.equal(elements.selected.textContent,'集計!B
 a.equal(sheetKey('PageDown',{shiftKey:true}),false);
 a.equal(sheetKey('PageDown',{ctrlKey:false}),false);
 a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^売上明細!/);
-a.ok(elements.grid.all().find(x=>x.tabIndex===0).focused);
+a.ok(elements.grid.all().find(x=>x.attrs.role==='gridcell'&&x.tabIndex===0).focused);
 const sheetCell=elements.selected.textContent;
 a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^設定!/);
 a.equal(sheetKey('PageDown'),true);a.match(elements.selected.textContent,/^作業用!/,'hidden sheets are switched to as well');
@@ -297,7 +341,7 @@ for(const move of [
  a.equal(elements.selected.textContent,'集計!A99');
  a.equal(elements.forward.disabled,false);
  key('ArrowLeft'); // A boundary no-op must not erase a valid forward entry.
- elements.grid.all().find(x=>x.tabIndex===0).click(); // Nor should clicking the current cell.
+ elements.grid.all().find(x=>x.attrs.role==='gridcell'&&x.tabIndex===0).click(); // Nor should clicking the current cell.
  a.equal(elements.forward.disabled,false);
  const before=run('nav.back.length');
  move();
@@ -483,7 +527,7 @@ ctx.getComputedStyle=()=>({maxHeight:'1165px'});
 elements['sheet-scroll'].clientWidth=1840;
 elements.grid.contains=()=>false;
 run('loadWorkbook(workbook)');
-a.equal(elements.grid.children[1].children[0].children.length,21);
+a.equal(elements.grid.children[1].children[0].children.length,30);
 a.equal(elements.grid.children[2].children.length,41);
 elements.address.value='XFD1048576';
 elements.jump.submit({preventDefault(){}});
@@ -492,7 +536,7 @@ a.match(elements.status.textContent,/〜XFD1048576/);
 ctx.getComputedStyle=()=>({maxHeight:'503px'});
 elements['sheet-scroll'].clientWidth=810;
 run('resizeCurrentGrid()');
-a.equal(elements.grid.children[1].children[0].children.length,11);
+a.equal(elements.grid.children[1].children[0].children.length,14);
 a.equal(elements.grid.children[2].children.length,22);
 a.equal(elements.selected.textContent,'集計!XFD1048576');
 console.log('PASS: larger viewport shows more rows and columns; resize keeps selection at Excel boundary');

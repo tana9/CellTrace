@@ -3,7 +3,7 @@
 let gridCapacity = { rows: 22, columns: 10 };
 // The cells on screen. Moving inside the same window only redecorates them instead of rebuilding the table.
 let grid = null;
-function getGridCapacity() {
+function getGridCapacity(columnWidth = defaultColumnWidth) {
     const scroll = $('sheet-scroll');
     const height = book.reportMode
         ? document.documentElement.clientHeight - 235
@@ -13,7 +13,7 @@ function getGridCapacity() {
     // Keep the usual window at 22 × 10; show more cells when there is space without making the DOM unbounded.
     return {
         rows: Number.isFinite(height) ? Math.min(60, Math.max(22, Math.ceil((height - 28) / 28))) : 22,
-        columns: Math.min(32, Math.max(10, Math.ceil((scroll.clientWidth - rowHeadingWidth) / defaultColumnWidth) || 10)),
+        columns: Math.min(32, Math.max(10, Math.ceil((scroll.clientWidth - rowHeadingWidth) / columnWidth) || 10)),
     };
 }
 function gridWindow(p) {
@@ -23,7 +23,7 @@ function gridWindow(p) {
     return { r0, c0, rows, columns };
 }
 function drawCurrentGrid(sheet, point) {
-    gridCapacity = getGridCapacity();
+    gridCapacity = getGridCapacity(sheet.defaultColumnWidthPx);
     const { addr } = here();
     const frame = gridWindow(point);
     if (!grid ||
@@ -57,7 +57,7 @@ function buildGrid(s, frame) {
     const rN = r0 + rows - 1, cN = c0 + columns - 1;
     const table = $('grid'), scroll = $('sheet-scroll');
     const mergeAt = mergesInWindow(s.merges, frame);
-    const { columns: colgroup, head, columnHeads } = renderColumnHeaders(s.widths, c0, cN, table, scroll);
+    const { columns: colgroup, head, columnHeads } = renderColumnHeaders(s, c0, cN, table, scroll);
     const body = el('tbody');
     const cells = [];
     const rowHeads = new Map();
@@ -65,7 +65,10 @@ function buildGrid(s, frame) {
         const tr = el('tr');
         const th = el('th', String(i));
         th.scope = 'row';
+        th.setAttribute('aria-rowindex', String(i + 1));
+        th.setAttribute('aria-colindex', '1');
         rowHeads.set(i, th);
+        tr.setAttribute('aria-rowindex', String(i + 1));
         tr.append(th);
         for (let j = c0; j <= cN; j++) {
             const m = mergeAt[(i - r0) * columns + (j - c0)];
@@ -97,9 +100,17 @@ function gridCellAt(sheet, r, c, merge) {
 // The table cell holding the cell's button; a merged area spans up to the window's last row and column.
 function gridCellElement(gridCell, lastRow, lastColumn) {
     const td = el('td'), m = gridCell.merge;
+    td.setAttribute('role', 'presentation');
+    gridCell.button.setAttribute('role', 'gridcell');
+    gridCell.button.setAttribute('aria-rowindex', String(gridCell.r + 1));
+    gridCell.button.setAttribute('aria-colindex', String(gridCell.c + 1));
     if (m) {
         td.colSpan = Math.min(lastColumn, m.c2) - gridCell.c + 1;
         td.rowSpan = Math.min(lastRow, m.r2) - gridCell.r + 1;
+        if (td.colSpan > 1)
+            gridCell.button.setAttribute('aria-colspan', String(td.colSpan));
+        if (td.rowSpan > 1)
+            gridCell.button.setAttribute('aria-rowspan', String(td.rowSpan));
         td.className = 'merged';
     }
     else if (gridCell.item?.formula)
@@ -113,22 +124,22 @@ function decorateGrid(view, p, addr, highlight) {
     for (const gridCell of view.cells) {
         const b = gridCell.button;
         const selected = gridCell.label === addr || Boolean(gridCell.merge && includes(gridCell.merge, p));
-        const { className, text, labelled } = cellDecoration(view.sheet, gridCell, selected, highlight);
+        const { className, text } = cellDecoration(view.sheet, gridCell, selected, highlight);
         b.className = className;
         b.title = text;
-        if (labelled)
-            b.setAttribute('aria-label', text);
-        else
-            b.removeAttribute('aria-label');
+        b.setAttribute('aria-label', text);
         b.tabIndex = selected ? 0 : -1;
-        b.setAttribute('aria-current', String(selected));
+        b.setAttribute('aria-selected', String(selected));
         if (selected)
             selection = b;
     }
     for (const [row, th] of view.rowHeads)
         th.className = row === p.r ? 'active-head' : '';
-    for (const [column, th] of view.columnHeads)
-        th.className = column === p.c ? 'active-head' : '';
+    for (const [column, th] of view.columnHeads) {
+        th.className = [column === p.c ? 'active-head' : '', columnIsHidden(view.sheet, column) ? 'column-hidden' : '']
+            .filter(Boolean)
+            .join(' ');
+    }
     return selection;
 }
 /** A cell's classes and tooltip; the tooltip becomes its label when it says more than the address and value. */
@@ -142,35 +153,42 @@ function cellDecoration(sheet, gridCell, selected, highlight) {
         (highlighted ? ' ref' : '') +
         (dependent ? ' dependent' : '');
     let text = title;
-    let labelled = false;
     if (item?.annotations?.length) {
         className += ' has-annotation';
         text += '（メモ・コメントあり）';
-        labelled = true;
     }
     if (review.enabled && sheet.reviewByAddress.has(label)) {
         className += ' needs-review';
         text += '（数式の要確認候補）';
-        labelled = true;
     }
     if (highlighted) {
         text += highlightShown.sources ? '（参照元または移動先の範囲）' : '（移動先の範囲）';
-        labelled = true;
     }
     if (dependent) {
         text += '（影響先）';
-        labelled = true;
     }
-    return { className, text, labelled };
+    return { className, text };
 }
-function renderColumnHeaders(widths, first, last, table, scroll) {
+function renderColumnHeaders(sheet, first, last, table, scroll) {
     const columns = el('colgroup'), gutter = el('col');
+    table.setAttribute('role', 'grid');
+    table.setAttribute('aria-rowcount', '1048577');
+    table.setAttribute('aria-colcount', '16385');
     gutter.style.width = rowHeadingWidth + 'px';
     columns.append(gutter);
     const head = el('thead'), top = el('tr');
+    top.setAttribute('aria-rowindex', '1');
     const columnHeads = new Map();
-    top.append(el('th', ''));
-    const width = (column) => widths.get(column) ?? defaultColumnWidth;
+    const corner = el('th', '');
+    corner.scope = 'col';
+    corner.setAttribute('aria-label', '行番号');
+    corner.setAttribute('aria-colindex', '1');
+    top.append(corner);
+    const initialWidth = (column) => {
+        const range = columnWidthRange(sheet, column);
+        return range?.isHidden ? 0 : (range?.width ?? sheet.defaultColumnWidthPx);
+    };
+    const width = (column) => sheet.widths.get(column) ?? initialWidth(column);
     const updateGridWidth = () => {
         let total = rowHeadingWidth;
         for (let column = first; column <= last; column++)
@@ -179,18 +197,22 @@ function renderColumnHeaders(widths, first, last, table, scroll) {
     };
     for (let column = first; column <= last; column++) {
         const col = el('col'), th = el('th', ab(column)), handle = el('span');
+        if (initialWidth(column) === 0)
+            th.className = 'column-hidden';
         col.style.width = width(column) + 'px';
         columns.append(col);
         th.scope = 'col';
+        th.setAttribute('aria-colindex', String(column + 1));
         columnHeads.set(column, th);
         handle.className = 'column-resizer';
-        handle.title = ab(column) + '列の幅を調整（ダブルクリックでリセット）';
-        handle.setAttribute('aria-hidden', 'true');
+        handle.title = ab(column) + '列の幅を調整（左右矢印キーで変更、Homeまたはダブルクリックでリセット）';
         attachColumnResizer(handle, () => width(column), pixels => {
-            widths.set(column, pixels);
+            sheet.widths.set(column, pixels);
             col.style.width = pixels + 'px';
+            const active = pt(here().addr)?.c === column;
+            th.className = [active ? 'active-head' : '', pixels === 0 ? 'column-hidden' : ''].filter(Boolean).join(' ');
             updateGridWidth();
-        }, scroll);
+        }, scroll, initialWidth(column), ab(column));
         th.append(handle);
         top.append(th);
     }
@@ -198,14 +220,33 @@ function renderColumnHeaders(widths, first, last, table, scroll) {
     updateGridWidth();
     return { columns, head, columnHeads };
 }
+function columnIsHidden(sheet, column) {
+    const range = columnWidthRange(sheet, column);
+    const initialWidth = range?.isHidden ? 0 : (range?.width ?? sheet.defaultColumnWidthPx);
+    return (sheet.widths.get(column) ?? initialWidth) === 0;
+}
+function columnWidthRange(sheet, column) {
+    let low = 0, high = sheet.columnWidthRanges.length - 1;
+    while (low <= high) {
+        const middle = Math.floor((low + high) / 2);
+        const range = sheet.columnWidthRanges[middle];
+        if (column < range.firstColumn)
+            high = middle - 1;
+        else if (column > range.lastColumn)
+            low = middle + 1;
+        else
+            return range;
+    }
+    return undefined;
+}
 function resizeCurrentGrid() {
     if (!nav.current)
         return;
-    const capacity = getGridCapacity();
-    if (capacity.rows === gridCapacity.rows && capacity.columns === gridCapacity.columns)
-        return;
     const sheet = book.sheets.get(norm(nav.current.sheet)), point = pt(nav.current.addr);
     if (!sheet || !point)
+        return;
+    const capacity = getGridCapacity(sheet.defaultColumnWidthPx);
+    if (capacity.rows === gridCapacity.rows && capacity.columns === gridCapacity.columns)
         return;
     const table = $('grid'), scroll = $('sheet-scroll');
     const focused = table.contains(document.activeElement);
