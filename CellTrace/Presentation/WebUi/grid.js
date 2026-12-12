@@ -113,6 +113,7 @@ function buildGrid(s, frame) {
     const rN = r0 + rows - 1, cN = c0 + columns - 1;
     const table = $('grid'), scroll = $('sheet-scroll');
     const mergeAt = mergesInWindow(s.merges, frame);
+    describeGrid(table);
     const { columns: colgroup, head, columnHeads } = renderColumnHeaders(s, c0, cN, table, scroll);
     const body = el('tbody');
     const cells = [];
@@ -188,11 +189,15 @@ function gridCellElement(gridCell, lastRow, lastColumn) {
     td.append(gridCell.button);
     return td;
 }
-function renderColumnHeaders(sheet, first, last, table, scroll) {
-    const columns = el('colgroup'), gutter = el('col');
+/** Tells assistive technology the table is a grid the size of a whole sheet, of which a window is drawn. */
+function describeGrid(table) {
     table.setAttribute('role', 'grid');
     table.setAttribute('aria-rowcount', '1048577');
     table.setAttribute('aria-colcount', '16385');
+}
+/** The column widths and the header row of the window's columns, each header with its width handle. */
+function renderColumnHeaders(sheet, first, last, table, scroll) {
+    const columns = el('colgroup'), gutter = el('col');
     gutter.style.width = rowHeadingWidth + 'px';
     columns.append(gutter);
     const head = el('thead'), top = el('tr');
@@ -211,29 +216,34 @@ function renderColumnHeaders(sheet, first, last, table, scroll) {
         table.style.width = total + 'px';
     };
     for (let column = first; column <= last; column++) {
-        const col = el('col'), th = el('th', ab(column)), handle = el('span');
+        const col = el('col'), th = el('th', ab(column));
         th.className = columnHeadClass(sheet, column, undefined);
         col.style.width = width(column) + 'px';
         columns.append(col);
         th.scope = 'col';
         th.setAttribute('aria-colindex', String(column + 1));
         columnHeads.set(column, th);
-        handle.className = 'column-resizer';
-        handle.title = ab(column) + '列の幅を調整（左右矢印キーで変更、Homeまたはダブルクリックでリセット）';
-        attachColumnResizer(handle, () => width(column), pixels => {
-            sheet.widths.set(column, pixels);
-            col.style.width = pixels + 'px';
-            th.className = columnHeadClass(sheet, column, pt(here().addr)?.c);
-            updateGridWidth();
-            if (grid)
-                applyGridSpill(grid);
-        }, scroll, excelColumnWidth(sheet, column), ab(column));
-        th.append(handle);
+        th.append(columnWidthHandle(sheet, column, col, th, scroll, updateGridWidth));
         top.append(th);
     }
     head.append(top);
     updateGridWidth();
     return { columns, head, columnHeads };
+}
+/** The handle that changes a column's width, and what follows a change: the table's width and the spilled text. */
+function columnWidthHandle(sheet, column, col, th, scroll, updateGridWidth) {
+    const handle = el('span');
+    handle.className = 'column-resizer';
+    handle.title = ab(column) + '列の幅を調整（左右矢印キーで変更、Homeまたはダブルクリックでリセット）';
+    attachColumnResizer(handle, () => columnWidth(sheet, column), pixels => {
+        sheet.widths.set(column, pixels);
+        col.style.width = pixels + 'px';
+        th.className = columnHeadClass(sheet, column, pt(here().addr)?.c);
+        updateGridWidth();
+        if (grid)
+            applyGridSpill(grid);
+    }, scroll, excelColumnWidth(sheet, column), ab(column));
+    return handle;
 }
 function resizeCurrentGrid() {
     if (!nav.current)
