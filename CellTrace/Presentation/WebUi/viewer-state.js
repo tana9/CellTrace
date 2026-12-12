@@ -57,8 +57,8 @@ function gridText(c) {
 function state(sheet, addr) {
     return { sheet, addr };
 }
-function newTraceView() {
-    return { branches: new Map(), pages: new Map(), scroll: { top: 0, left: 0 } };
+function newTraceView(dependents = false) {
+    return { dependents, branches: new Map(), pages: new Map(), scroll: { top: 0, left: 0 } };
 }
 function saveTraceScroll() {
     if (nav.mode === 'trace')

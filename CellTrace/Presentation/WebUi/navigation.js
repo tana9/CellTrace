@@ -120,6 +120,13 @@ function setReferenceMode(next) {
     nav.mode = next;
     render();
 }
+/** Turns the reference tree to follow the cell's dependents or its sources, starting closed again. */
+function setTraceDirection(dependents) {
+    if (Boolean(nav.traceView.dependents) === dependents)
+        return;
+    nav.traceView = newTraceView(dependents);
+    render();
+}
 function openSheet(sheet, focusGrid = false) {
     go(state(sheet.name, nav.lastAddress.get(sheet.name) ?? sheet.cells[0]?.address ?? 'A1'), { focusGrid });
 }

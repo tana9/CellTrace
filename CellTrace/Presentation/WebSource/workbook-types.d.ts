@@ -106,6 +106,8 @@ interface ScrollPosition {
   left: number;
 }
 interface TraceView {
+  /** The tree follows the cells that depend on the root instead of its sources. */
+  dependents?: boolean;
   branches: Map<string, boolean>;
   /** Cells this many steps or fewer from the root start open; ranges start closed. Only the root when absent. */
   openDepth?: number;
@@ -141,4 +143,6 @@ interface TraceUi {
   open: (target: TraceTarget) => void;
   preview?: (button: HTMLButtonElement, target: TraceTarget) => void;
   unavailableLabel?: string;
+  /** What the root says when nothing branches from it; by default why a cell has no sources. */
+  emptyRoot?: (cell: CellDto | undefined) => string;
 }

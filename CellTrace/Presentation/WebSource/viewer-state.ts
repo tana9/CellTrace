@@ -66,8 +66,8 @@ function gridText(c: CellDto | undefined) {
 function state(sheet: string, addr: string): CellKey {
   return { sheet, addr };
 }
-function newTraceView(): TraceView {
-  return { branches: new Map(), pages: new Map(), scroll: { top: 0, left: 0 } };
+function newTraceView(dependents = false): TraceView {
+  return { dependents, branches: new Map(), pages: new Map(), scroll: { top: 0, left: 0 } };
 }
 function saveTraceScroll() {
   if (nav.mode === 'trace') nav.traceView.scroll = readScroll($('trace-tree'));

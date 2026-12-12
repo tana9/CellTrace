@@ -75,7 +75,8 @@ function renderReferences(sheet: string, p: CellPosition, a: FormulaAnalysisDto)
     if (nav.mode === 'impact') renderImpactPage(impactResults(sheet, p));
     else renderReferenceRows(a.refs, noSourcesText(cell(sheet, p.addr), a.unresolvedReferences), sheet);
   }
-  $('notice').textContent = nav.mode === 'impact' ? impactNotice() : a.warnings.join(' ／ ');
+  const followsDependents = nav.mode === 'impact' || (trace && nav.traceView.dependents === true);
+  $('notice').textContent = followsDependents ? impactNotice() : a.warnings.join(' ／ ');
 }
 /**
  * What an empty source list means: a value typed in has no sources, a formula may refer to nothing, or what it refers
@@ -112,14 +113,29 @@ function impactNotice(): string {
   if (estimated) notes.push('INDIRECTは保存値から推定した参照先で数えています');
   return notes.join(' ／ ');
 }
+/** The cells whose formulas refer to the cell, as references the tree can follow, in the workbook's order. */
+function dependentReferences(sheet: string, addr: string): FormulaReferenceDto[] {
+  const p = pt(addr);
+  if (!p) return [];
+  return [...matchingOwners(sheet, { ...p, addr })]
+    .sort((a, b) => a.order - b.order)
+    .flatMap(owner => {
+      const bounds = rect(owner.addr);
+      return bounds ? [{ sheet: owner.sheet, ...bounds }] : [];
+    });
+}
 function renderTraceTree(sheet: string, p: CellPosition) {
+  const dependents = nav.traceView.dependents === true;
+  $('trace-sources').setAttribute('aria-pressed', String(!dependents));
+  $('trace-dependents').setAttribute('aria-pressed', String(dependents));
   $('trace-tree').replaceChildren(
     createReferenceTree(
       state(sheet, p.addr),
       {
         lookup: cell,
-        refs: (s, a) => book.index.get(cellId(s, a))?.refs,
-        warnings: (s, a) => book.index.get(cellId(s, a))?.warnings,
+        refs: dependents ? dependentReferences : (s, a) => book.index.get(cellId(s, a))?.refs,
+        warnings: dependents ? () => [] : (s, a) => book.index.get(cellId(s, a))?.warnings,
+        emptyRoot: dependents ? () => (workbookTraceGaps().unknown ? '特定できた影響先なし' : '影響先なし') : undefined,
         display,
         sheet: name => book.sheets.get(norm(name)),
         preview: (link, target) => sourcePreview.bind(link, target, sheet),
@@ -192,6 +208,8 @@ function moveImpactPage(step: number, trigger: HTMLButtonElement) {
   renderImpactPage(results);
   if (trigger.disabled) $('impact-page-status').focus({ preventScroll: true });
 }
+$('trace-sources').addEventListener('click', () => setTraceDirection(false));
+$('trace-dependents').addEventListener('click', () => setTraceDirection(true));
 for (const [id, step] of [
   ['impact-prev', -1],
   ['impact-next', 1],

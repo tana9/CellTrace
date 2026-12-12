@@ -100,7 +100,7 @@ function createReferenceTree(root, api, view) {
             row.children[0].className = 'trace-badge';
         }
         else if (isRoot) {
-            node.append(traceMessage(item?.formula ? '参照を含まない数式' : '入力値のため参照元なし', 'div'));
+            node.append(traceMessage(api.emptyRoot?.(item) ?? (item?.formula ? '参照を含まない数式' : '入力値のため参照元なし'), 'div'));
         }
         row.append(label, value);
         return node;

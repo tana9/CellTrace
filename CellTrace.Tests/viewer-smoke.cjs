@@ -1867,3 +1867,24 @@ console.log('PASS: a total that leaves numbers out or counts a subtotal twice ex
  a.deepEqual({...totals,sum:Math.round(totals.sum*1000)/1000,shownSum:Math.round(totals.shownSum*10)/10},{count:4,numbers:2,sum:0.666,shownSum:0.6,missing:1,errors:0});
 }
 console.log('PASS: Shift selects a range whose saved and shown totals appear under the sheet');
+{
+ // The reference tree can follow dependents instead: each level is the formulas that refer to the one above.
+ run('loadWorkbook(workbook)');
+ const start=[...ctx.workbook.sheets.flatMap(s=>s.cells.map(c=>({sheet:s.name,addr:c.address,c})))].find(x=>!x.c.formula&&run(`dependentReferences(${JSON.stringify(x.sheet)},'${x.addr}')`).some(d=>run(`dependentReferences(${JSON.stringify(d.sheet)},'${run('a1')(d.r1,d.c1)}')`).length));
+ a.ok(start,'an input with dependents two levels deep');
+ run(`go(state(${JSON.stringify(start.sheet)},'${start.addr}'),{record:false})`);
+ run("setReferenceMode('trace')");
+ elements['trace-dependents'].click();
+ a.equal(elements['trace-dependents'].attrs['aria-pressed'],'true');
+ const links=()=>elements['trace-tree'].all().filter(n=>n.className==='trace-link').map(n=>n.title);
+ const first=[...run(`dependentReferences(${JSON.stringify(start.sheet)},'${start.addr}')`).map(d=>run('cellName')(d.sheet,run('a1')(d.r1,d.c1)))];
+ a.deepEqual(links(),first,'the root opens on its direct dependents');
+ const next=run(`dependentReferences(${JSON.stringify(start.sheet)},'${start.addr}')`).find(d=>run(`dependentReferences(${JSON.stringify(d.sheet)},'${run('a1')(d.r1,d.c1)}')`).length);
+ const nextName=run('cellName')(next.sheet,run('a1')(next.r1,next.c1));
+ elements['trace-tree'].all().find(n=>n.className==='trace-toggle'&&n.attrs['aria-label']==='参照を展開：'+run('cellId')(next.sheet,run('a1')(next.r1,next.c1)))?.click();
+ a.ok(links().length>first.length,'a dependent opens on its own dependents: '+nextName);
+ elements['trace-sources'].click();
+ a.equal(elements['trace-sources'].attrs['aria-pressed'],'true');
+ run("setReferenceMode('src')");
+}
+console.log('PASS: the reference tree follows dependents level by level');

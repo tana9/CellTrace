@@ -73,7 +73,7 @@
 <div id="annotations-list"></div>
 </section>
 <div class="segment" role="group" aria-label="参照関係"><button id="sources">参照元<span id="sources-count" class="tab-count" aria-hidden="true"></span></button><button id="trace" title="＋で参照を展開。未確定の参照や実際に使われた分岐は保証しません。">参照ツリー</button><button id="impact" title="直接の参照のみ。保存値から特定できた参照も含みます。">影響先<span id="impact-count" class="tab-count" aria-hidden="true"></span></button></div>
-<section id="trace-panel" aria-label="参照ツリー" hidden><div id="trace-tree"></div></section>
+<section id="trace-panel" aria-label="参照ツリー" hidden><div class="segment trace-direction" role="group" aria-label="たどる向き"><button type="button" id="trace-sources" aria-pressed="true">参照元をたどる</button><button type="button" id="trace-dependents" aria-pressed="false" title="このセルを参照している数式を、さらにその先まで何段でもたどります">影響先をたどる</button></div><div id="trace-tree"></div></section>
 <div id="impact-pager" class="impact-pager" role="group" aria-label="影響先のページ" hidden>
 <span id="impact-page-status" role="status" tabindex="-1"></span>
 <span id="impact-page-controls" hidden><button id="impact-prev" type="button" aria-controls="links-table">前の50件</button><button id="impact-next" type="button" aria-controls="links-table">次の50件</button></span>
