@@ -389,20 +389,23 @@ function handleFormulaListKey(e: KeyboardEvent, entry: FormulaListEntry, index: 
     go(state(row.sheet, row.addr), { focusGrid: true, range: bounds });
   }
 }
-/** The formula, its saved value and what needs checking; a group shows its first formula and its cells' issues. */
+/**
+ * The saved value, what needs checking and the formula, which comes last to take the rest of the width.
+ * A group shows its cells' issues and its first formula.
+ */
 function formulaListDetailCells(entry: FormulaListEntry): HTMLTableCellElement[] {
   const row = formulaList.rows[entry.row]!;
   const formula = textCell(row.item.formula!, 'formula-list-equation');
   if (entry.kind !== 'group') {
     const value = textCell(display(row.item), 'formula-list-value');
-    return [formula, value, statusCell(formulaListIssues(row))];
+    return [value, statusCell(formulaListIssues(row)), formula];
   }
   const counts = new Map<string, number>();
   for (const member of formulaList.groups[entry.group]!.members)
     for (const issue of formulaListIssues(formulaList.rows[member]!)) counts.set(issue, (counts.get(issue) ?? 0) + 1);
   const value = el('td');
   value.className = 'formula-list-value';
-  return [formula, value, statusCell([...counts].map(([issue, count]) => issue + ' ' + count + '件'))];
+  return [value, statusCell([...counts].map(([issue, count]) => issue + ' ' + count + '件')), formula];
 }
 function statusCell(issues: readonly string[]): HTMLTableCellElement {
   const status = el('td', issues.join('・'));

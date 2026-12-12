@@ -57,6 +57,13 @@ function localSetting(key: string) {
         /* full or blocked storage: keep the value for this session only */
       }
     },
+    clear() {
+      try {
+        storage?.removeItem?.(key);
+      } catch {
+        /* blocked storage: nothing was kept */
+      }
+    },
   };
 }
 

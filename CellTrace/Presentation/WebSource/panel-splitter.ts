@@ -93,36 +93,47 @@ function dockSplitterKeyHeight(key: string, height: number, limit: number): numb
 }
 
 /**
+ * The list's height until one is chosen: a third of what the sheet and the list share, so a tall window shows
+ * more lines, and never less than the initial height.
+ */
+function defaultFormulaDockHeight(shared: number): number {
+  return Math.max(formulaDockHeights.initial, Math.round(shared / 3));
+}
+
+/**
  * The boundary between the sheet and the formula list below it. Dragging it up gives the list more rows;
- * the sheet keeps at least a few. The height is kept between visits.
+ * the sheet keeps at least a few. A chosen height is kept between visits; until then, and after a double
+ * click, the list follows the window's height.
  */
 function installFormulaDockSplitter(layout: HTMLElement, handle: HTMLElement) {
-  const { initial, min } = formulaDockHeights,
+  const { min } = formulaDockHeights,
     minSheetHeight = 160,
-    // The page around the sheet and the list: toolbar, sheet bar and tabs, the list's filters and pager.
-    chrome = 385;
+    // The page around the sheet and the list: header, jump bar, sheet tabs, the list's filters and pager.
+    chrome = 330;
   const setting = localSetting('celltrace.formulaDockHeight');
-  const limit = () => Math.max(min, (globalThis.innerHeight ?? 900) - chrome - minSheetHeight);
+  const shared = () => (globalThis.innerHeight ?? 900) - chrome;
+  const limit = () => Math.max(min, shared() - minSheetHeight);
   const bound = (value: number) => Math.max(min, Math.min(limit(), Math.round(value)));
   const saved = Number(setting.load() ?? NaN);
-  let height = Number.isFinite(saved) && saved >= min ? saved : initial;
+  let chosen: number | null = Number.isFinite(saved) && saved >= min ? saved : null;
+  const height = () => bound(chosen ?? defaultFormulaDockHeight(shared()));
   let drag: { id: number; y: number; height: number } | null = null;
   function apply() {
-    layout.style.setProperty('--formula-dock', bound(height) + 'px');
+    layout.style.setProperty('--formula-dock', height() + 'px');
     handle.setAttribute('aria-valuemax', String(limit()));
-    handle.setAttribute('aria-valuenow', String(bound(height)));
+    handle.setAttribute('aria-valuenow', String(height()));
   }
   function setHeight(value: number) {
-    height = bound(value);
+    chosen = bound(value);
     apply();
-    if (!drag) setting.save(String(height));
+    if (!drag) setting.save(String(chosen));
   }
   handle.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
     handle.focus({ preventScroll: true });
     handle.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, y: e.clientY, height: bound(height) };
+    drag = { id: e.pointerId, y: e.clientY, height: height() };
     layout.classList.add('resizing-dock');
   });
   handle.addEventListener('pointermove', e => {
@@ -132,12 +143,17 @@ function installFormulaDockSplitter(layout: HTMLElement, handle: HTMLElement) {
     handle.addEventListener(event, e => {
       if (e.pointerId !== drag?.id) return;
       drag = null;
-      setting.save(String(height));
+      if (chosen !== null) setting.save(String(chosen));
       layout.classList.remove('resizing-dock');
     });
-  handle.addEventListener('dblclick', () => setHeight(initial));
+  // Back to following the window.
+  handle.addEventListener('dblclick', () => {
+    chosen = null;
+    setting.clear();
+    apply();
+  });
   handle.addEventListener('keydown', e => {
-    const next = dockSplitterKeyHeight(e.key, bound(height), limit());
+    const next = dockSplitterKeyHeight(e.key, height(), limit());
     if (next === undefined) return;
     e.preventDefault();
     setHeight(next);

@@ -56,7 +56,7 @@ public sealed partial class InteractiveWorkbookReportTests
             Assert.That(html, Does.Not.Contain("beginWorkbookTransfer"));
             Assert.That(html, Does.Not.Contain("<script src="));
             Assert.That(html, Does.Contain("id=\"formula-list-panel\""));
-            Assert.That(html, Does.Match("""<div class="workbook-toolbar">\s*<div class="sheet-tools"><button id="formula-results-open"[^>]*>.*?</button><details class="sheet-legend">"""));
+            Assert.That(html, Does.Match("""<div class="bar"><div class="bar-row"><form id="jump".*?</form>\s*<div class="sheet-tools"><button id="formula-results-open"[^>]*>.*?</button><details class="sheet-legend">"""));
             Assert.That(html, Does.Match("""<div class="sheet-row">.*?<div id="tabs"[^>]*></div><button [^>]*id="workbook-view-formulas"[^>]*>数式一覧</button></div>"""));
             Assert.That(html, Does.Match("""<div class="selection-toolbar"><strong id="selected"[^>]*></strong>\s*<div class="cell-actions">"""));
             Assert.That(html, Does.Contain("<html lang=\"ja\" class=\"celltrace-report\">"));
