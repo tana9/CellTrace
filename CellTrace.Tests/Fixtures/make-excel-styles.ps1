@@ -1,4 +1,5 @@
 ﻿param([string]$Out)
+$ErrorActionPreference = 'Stop'
 # Excel's ThemeColor 1 is Background 1 (lt1), 2 Text 1 (dk1), 3 Background 2, 4 Text 2, 5 Accent 1.
 # Builds a small workbook with Excel itself, and prints the colours Excel reports for each cell. Column A holds
 # fills, colours, font styles and borders; C13 is an empty box and C15:D16 a merged area with a thick box around it.

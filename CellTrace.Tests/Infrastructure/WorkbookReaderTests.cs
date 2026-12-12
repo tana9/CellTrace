@@ -118,6 +118,8 @@ public sealed class WorkbookReaderTests
             Right: line(1, "solid"), Bottom: line(3, "double"), Left: line(1, "dotted"))), "the total, boxed with a double line below");
         Assert.That(looks("集計", "A1").FontScale, Is.EqualTo(1.27), "a 14pt title in an 11pt workbook");
         Assert.That(looks("作業用", "A3").Italic, Is.True);
+        Assert.That(looks("売上明細", "C4"), Is.EqualTo(new CellStyleSnapshot("#C6EFCE", Bold: true)), "a quantity over 10, by a conditional format");
+        Assert.That(looks("売上明細", "E4").Fill, Is.EqualTo("#63BE7B"), "the largest subtotal at the green end of its colour scale");
         Assert.That(looks("集計", "B15"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#C00000")));
         Assert.That(looks("集計", "B22"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#FF0000")), "-760 in red by its number format");
         Assert.That(workbook.Sheets[0].Cells.Single(c => c.Address == "B21").Style, Is.Null, "a positive number stays plain");
@@ -533,6 +535,33 @@ public sealed class WorkbookReaderTests
                 misses.Add($"{want.GetProperty("style").GetString()} {entry.Name}: {style} should be fill {fill}, font {font}, bold {want.GetProperty("bold").GetBoolean()}");
         }
         Assert.That(misses, Is.Empty);
+    }
+
+    /// <summary>
+    /// Fixtures/ExcelConditional.xlsx holds comparisons with constants, overlapping rules, a rule that stops the rest
+    /// and colour scales, saved by Excel with the colours it drew (Fixtures/make-excel-conditional.ps1).
+    /// </summary>
+    [Test]
+    public void ColoursConditionalFormatsAsExcelDrawsThem()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        var sheet = new ClosedXmlWorkbookReader().Read(Path.Combine(folder, "ExcelConditional.xlsx")).Sheets.Single();
+        using var expected = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "ExcelConditional.expected.json")));
+        var misses = new List<string>();
+        foreach (var entry in expected.RootElement.EnumerateObject())
+        {
+            var want = entry.Value;
+            var cell = sheet.Cells.Single(c => c.Address == entry.Name);
+            var style = cell.Style is { } id ? sheet.CellStyles![id] : new CellStyleSnapshot();
+            var fill = want.GetProperty("fill").GetString() is var f && f != "#FFFFFF" ? f : null;
+            var font = want.GetProperty("font").GetString() is var t && t != "#000000" ? t : null;
+            if (!SameColour(style.Fill, fill) || !SameColour(style.FontColor, font)
+                || (style.Bold ?? false) != want.GetProperty("bold").GetBoolean())
+                misses.Add($"{entry.Name}: {style} should be fill {fill}, font {font}, bold {want.GetProperty("bold").GetBoolean()}");
+        }
+        Assert.That(misses, Is.Empty);
+        Assert.That(sheet.Cells.Where(c => c.Address.StartsWith('H')).Select(c => c.Style), Is.All.Null,
+            "a rule with a formula is not evaluated");
     }
 
     private static bool SameColour(string? actual, string? expected)

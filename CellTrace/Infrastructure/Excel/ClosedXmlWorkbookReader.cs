@@ -48,7 +48,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         var sheets = workbook.Worksheets.Select(sheet =>
             ReadSheet(sheet, cellReader, metadata.Annotations[sheet.Name], tables[sheet.Name],
                 metadata.Layouts.GetValueOrDefault(sheet.Name) ?? SheetLayout.Default,
-                metadata.Gradients.GetValueOrDefault(sheet.Name),
+                metadata.Gradients.GetValueOrDefault(sheet.Name), metadata.Conditionals.GetValueOrDefault(sheet.Name) ?? [],
                 cancellationToken)).ToArray();
         return new WorkbookSnapshot(fileName, sheets, names, metadata.DefaultFontName, metadata.DefaultFontSize);
     }
@@ -62,12 +62,13 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
 
     private static SheetSnapshot ReadSheet(IXLWorksheet sheet, ExcelCellReader cellReader,
         IEnumerable<SheetAnnotation> annotations, TableSnapshot[]? tables, SheetLayout layout,
-        IReadOnlyDictionary<string, GradientStopColor[]>? gradients,
+        IReadOnlyDictionary<string, GradientStopColor[]>? gradients, ConditionalRule[] conditionals,
         CancellationToken cancellationToken)
     {
         var shapes = new FormulaShapes();
         var tableStyles = new ExcelTableStyles(sheet);
-        var styles = new ExcelCellStyles(sheet.Workbook.Theme, gradients, tableStyles, sheet.Workbook.Style.Font.FontSize);
+        var styles = new ExcelCellStyles(sheet.Workbook.Theme, gradients, tableStyles, sheet.Workbook.Style.Font.FontSize,
+            new ExcelConditionalFormatting(sheet, conditionals));
         var cells = sheet.CellsUsed(XLCellsUsedOptions.Contents)
             .Select(cell =>
             {

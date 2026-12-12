@@ -1,4 +1,5 @@
 ﻿param([string]$Out)
+$ErrorActionPreference = 'Stop'
 # Builds, with Excel itself, one small table in each of Excel's 60 built-in table styles, and writes beside the
 # workbook the colours Excel draws for each table's header, first and second data rows and totals row
 # (ExcelTables.expected.json). Run it again only to refresh the fixture; the tests read both files.

@@ -1,6 +1,7 @@
 param([string]$Path)
 # Excel writes the Office user's name as the author and the folder it saved to; remove both so a fixture names
 # no one.
+if (-not (Test-Path $Path)) { throw "No workbook at $Path" }
 Add-Type -AssemblyName System.IO.Compression
 $zip = [IO.Compression.ZipFile]::Open($Path, [IO.Compression.ZipArchiveMode]::Update)
 function Edit-Part($name, [scriptblock]$change) {

@@ -112,6 +112,7 @@ internal static class SalesSample
         Widths(book);
         Colours(summary, sales, settings, work);
         Fonts(summary, settings, work);
+        Conditionals(sales);
         book.SaveAs(path, new SaveOptions { EvaluateFormulasBeforeSaving = true });
         ApplyReadOnlyExamples(path);
     }
@@ -218,6 +219,18 @@ internal static class SalesSample
         summary.Range("A5:B5").Style.Border.BottomBorder = XLBorderStyleValues.Double;
         settings.Cell("B11").Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         work.Range("A3:B3").Style.Font.Italic = true;
+    }
+
+    /// <summary>
+    /// Conditional formats: large quantities in bold on green, and the subtotals in a colour scale from white to
+    /// green.
+    /// </summary>
+    private static void Conditionals(IXLWorksheet sales)
+    {
+        sales.Range("C4:C7").AddConditionalFormat().WhenGreaterThan(10)
+            .Fill.SetBackgroundColor(XLColor.FromHtml("#C6EFCE")).Font.SetBold(true);
+        sales.Range("E4:E7").AddConditionalFormat().ColorScale()
+            .LowestValue(XLColor.White).HighestValue(XLColor.FromHtml("#63BE7B"));
     }
 
     private static void Title(IXLWorksheet sheet, string value, string address)

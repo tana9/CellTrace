@@ -1,0 +1,352 @@
+{
+  "A1": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "A2": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "A3": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "A4": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "A5": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "A6": {
+    "fill": "#FFC7CE",
+    "font": "#9C0006",
+    "bold": false
+  },
+  "A7": {
+    "fill": "#FFC7CE",
+    "font": "#9C0006",
+    "bold": false
+  },
+  "A8": {
+    "fill": "#FFC7CE",
+    "font": "#9C0006",
+    "bold": false
+  },
+  "A9": {
+    "fill": "#FFC7CE",
+    "font": "#9C0006",
+    "bold": false
+  },
+  "A10": {
+    "fill": "#FFC7CE",
+    "font": "#9C0006",
+    "bold": false
+  },
+  "B1": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "B2": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "B3": {
+    "fill": "#FFEB9C",
+    "font": "#000000",
+    "bold": true
+  },
+  "B4": {
+    "fill": "#FFEB9C",
+    "font": "#000000",
+    "bold": true
+  },
+  "B5": {
+    "fill": "#FFEB9C",
+    "font": "#000000",
+    "bold": true
+  },
+  "B6": {
+    "fill": "#FFEB9C",
+    "font": "#000000",
+    "bold": true
+  },
+  "B7": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "B8": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "B9": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "B10": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "C1": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "C2": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "C3": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "C4": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "C5": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "C6": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "C7": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "C8": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "C9": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "C10": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "D1": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "D2": {
+    "fill": "#EEF8F1",
+    "font": "#000000",
+    "bold": false
+  },
+  "D3": {
+    "fill": "#DDF1E2",
+    "font": "#000000",
+    "bold": false
+  },
+  "D4": {
+    "fill": "#CBEAD3",
+    "font": "#000000",
+    "bold": false
+  },
+  "D5": {
+    "fill": "#BAE3C5",
+    "font": "#000000",
+    "bold": false
+  },
+  "D6": {
+    "fill": "#A9DBB6",
+    "font": "#000000",
+    "bold": false
+  },
+  "D7": {
+    "fill": "#97D4A7",
+    "font": "#000000",
+    "bold": false
+  },
+  "D8": {
+    "fill": "#86CD99",
+    "font": "#000000",
+    "bold": false
+  },
+  "D9": {
+    "fill": "#75C68A",
+    "font": "#000000",
+    "bold": false
+  },
+  "D10": {
+    "fill": "#63BE7B",
+    "font": "#000000",
+    "bold": false
+  },
+  "E1": {
+    "fill": "#F8696B",
+    "font": "#000000",
+    "bold": false
+  },
+  "E2": {
+    "fill": "#F98570",
+    "font": "#000000",
+    "bold": false
+  },
+  "E3": {
+    "fill": "#FBA276",
+    "font": "#000000",
+    "bold": false
+  },
+  "E4": {
+    "fill": "#FCBF7B",
+    "font": "#000000",
+    "bold": false
+  },
+  "E5": {
+    "fill": "#FEDC81",
+    "font": "#000000",
+    "bold": false
+  },
+  "E6": {
+    "fill": "#EEE683",
+    "font": "#000000",
+    "bold": false
+  },
+  "E7": {
+    "fill": "#CCDD82",
+    "font": "#000000",
+    "bold": false
+  },
+  "E8": {
+    "fill": "#A9D27F",
+    "font": "#000000",
+    "bold": false
+  },
+  "E9": {
+    "fill": "#86C97E",
+    "font": "#000000",
+    "bold": false
+  },
+  "E10": {
+    "fill": "#63BE7B",
+    "font": "#000000",
+    "bold": false
+  },
+  "F1": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "F2": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "F3": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "F4": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "F5": {
+    "fill": "#FFFFFF",
+    "font": "#0070C0",
+    "bold": false
+  },
+  "F6": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "F7": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "F8": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "F9": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "F10": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "G1": {
+    "fill": "#FFC7CE",
+    "font": "#000000",
+    "bold": false
+  },
+  "G2": {
+    "fill": "#FFC7CE",
+    "font": "#000000",
+    "bold": false
+  },
+  "G3": {
+    "fill": "#C6EFCE",
+    "font": "#000000",
+    "bold": true
+  },
+  "G4": {
+    "fill": "#C6EFCE",
+    "font": "#000000",
+    "bold": true
+  },
+  "G5": {
+    "fill": "#C6EFCE",
+    "font": "#000000",
+    "bold": true
+  },
+  "G6": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "G7": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "G8": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "G9": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  },
+  "G10": {
+    "fill": "#FFFFFF",
+    "font": "#000000",
+    "bold": false
+  }
+}

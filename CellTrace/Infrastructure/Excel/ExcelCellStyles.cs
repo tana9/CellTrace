@@ -12,9 +12,10 @@ namespace CellTrace.Infrastructure.Excel;
 /// <param name="gradients">The sheet's cells filled with a gradient, which ClosedXML does not read, by address.</param>
 /// <param name="tables">The sheet's table styles, which colour a table's cells where the cells set no colour.</param>
 /// <param name="usualFontSize">The workbook's usual font size in points, which other sizes are measured against.</param>
+/// <param name="conditionals">The sheet's conditional formats, which come before every other colour and font.</param>
 internal sealed class ExcelCellStyles(
     IXLTheme theme, IReadOnlyDictionary<string, GradientStopColor[]>? gradients = null, ExcelTableStyles? tables = null,
-    double usualFontSize = 11)
+    double usualFontSize = 11, ExcelConditionalFormatting? conditionals = null)
 {
     private static readonly (int R, int G, int B) White = (255, 255, 255);
     private static readonly (int R, int G, int B) Black = (0, 0, 0);
@@ -32,7 +33,8 @@ internal sealed class ExcelCellStyles(
         var value = cell.HasFormula ? cell.CachedValue : cell.Value;
         var format = cell.Style.NumberFormat;
         var numberColor = ExcelNumberFormatColor.For(ExcelCellFormatter.Code(format.Format, format.NumberFormatId), value);
-        var look = WithBorders(Read(cell.Style, gradient, numberColor, tables?.For(cell)) ?? new CellStyleSnapshot(), cell);
+        var conditional = conditionals?.For(cell, value, StopColor);
+        var look = WithBorders(Read(cell.Style, gradient, numberColor, tables?.For(cell), conditional) ?? new CellStyleSnapshot(), cell);
         return Plain(look) ? null : Number(look);
     }
 
@@ -43,7 +45,7 @@ internal sealed class ExcelCellStyles(
     public int? BlankId(IXLCell cell)
     {
         var gradient = gradients?.GetValueOrDefault(cell.Address.ToString()!);
-        var look = WithBorders(new CellStyleSnapshot(Read(cell.Style, gradient, null, tables?.For(cell))?.Fill), cell);
+        var look = WithBorders(new CellStyleSnapshot(Read(cell.Style, gradient, null, tables?.For(cell), null)?.Fill), cell);
         return Plain(look) ? null : Number(look);
     }
 
@@ -102,24 +104,25 @@ internal sealed class ExcelCellStyles(
 
     /// <param name="numberColor">The colour the number format gives the value, which Excel shows over the font's.</param>
     /// <param name="table">The table style's look for the cell; the cell's own fill and text colour come first.</param>
+    /// <param name="conditional">What the conditional formats give the cell, which Excel shows over all the rest.</param>
     private CellStyleSnapshot? Read(IXLStyle style, GradientStopColor[]? gradient, (int R, int G, int B)? numberColor,
-        TableCellLook? table)
+        TableCellLook? table, ConditionalLook? conditional)
     {
-        var fill = (gradient is null ? FillColor(style.Fill) : Average(gradient.Select(StopColor)))
+        var fill = conditional?.Fill ?? (gradient is null ? FillColor(style.Fill) : Average(gradient.Select(StopColor)))
             ?? (table?.Fill is { } tableFill ? Rgb(tableFill) : null);
         // Black is the font's usual colour, so it gives way to the table's text colour.
         var ownFont = Rgb(style.Font.FontColor);
-        var fontColor = numberColor ?? (ownFont is { } own && own != Black ? own : ((int R, int G, int B)?)null)
+        var fontColor = conditional?.FontColor ?? numberColor ?? (ownFont is { } own && own != Black ? own : ((int R, int G, int B)?)null)
             ?? (table?.FontColor is { } tableFont ? Rgb(tableFont) : null);
         var font = style.Font;
-        bool? bold = font.Bold || table?.Bold == true ? true : null;
+        bool? bold = conditional?.Bold ?? (font.Bold || table?.Bold == true) ? true : null;
         var shownFill = fill is { } f && f != White ? Format(f) : null;
         var shownFont = fontColor is { } c && c != Black ? Format(c) : null;
         var scale = usualFontSize > 0 ? Math.Round(font.FontSize / usualFontSize, 2) : 1;
         var look = new CellStyleSnapshot(shownFill, shownFont, bold,
-            font.Italic ? true : null,
-            font.Underline != XLFontUnderlineValues.None ? true : null,
-            font.Strikethrough ? true : null,
+            conditional?.Italic ?? font.Italic ? true : null,
+            conditional?.Underline ?? font.Underline != XLFontUnderlineValues.None ? true : null,
+            conditional?.Strikethrough ?? font.Strikethrough ? true : null,
             scale is > 0 and not 1 ? scale : null);
         return Plain(look) ? null : look;
     }

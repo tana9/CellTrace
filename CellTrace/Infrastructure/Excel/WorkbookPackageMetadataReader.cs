@@ -14,7 +14,8 @@ internal static class WorkbookPackageMetadataReader
         if (document.WorkbookPart is not { } workbook || workbook.Workbook?.Sheets is not { } sheets)
             return new(Array.Empty<SheetAnnotation>().ToLookup(a => a.Sheet),
                 new Dictionary<string, SheetLayout>(SheetNameComparison.Comparer), "Calibri", 11,
-                new Dictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>>(SheetNameComparison.Comparer));
+                new Dictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>>(SheetNameComparison.Comparer),
+                new Dictionary<string, ConditionalRule[]>(SheetNameComparison.Comparer));
         var (fontName, fontSize) = ReadDefaultFont(workbook);
         var people = workbook.WorkbookPersonParts
             .SelectMany(part => part.PersonList?.Elements<Threads.Person>() ?? [])
@@ -23,6 +24,7 @@ internal static class WorkbookPackageMetadataReader
         var layouts = new Dictionary<string, SheetLayout>(SheetNameComparison.Comparer);
         var gradientStyles = ExcelGradientFills.StyleStops(workbook);
         var gradients = new Dictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>>(SheetNameComparison.Comparer);
+        var conditionals = new Dictionary<string, ConditionalRule[]>(SheetNameComparison.Comparer);
 
         var annotations = sheets.Elements<Sheet>().SelectMany(sheet =>
         {
@@ -33,10 +35,13 @@ internal static class WorkbookPackageMetadataReader
                 ? new(ReadColumnLayout(worksheetXml, cancellationToken), ReadRowLayout(worksheetXml, cancellationToken))
                 : SheetLayout.Default;
             if (worksheet.Worksheet is { } gradientXml)
+            {
                 gradients[name] = ExcelGradientFills.Cells(gradientXml, gradientStyles, cancellationToken);
+                conditionals[name] = ExcelConditionalFormats.Read(gradientXml, workbook);
+            }
             return ReadSheet(name, worksheet, people);
         }).ToLookup(a => a.Sheet, SheetNameComparison.Comparer);
-        return new(annotations, layouts, fontName, fontSize, gradients);
+        return new(annotations, layouts, fontName, fontSize, gradients, conditionals);
     }
 
     private static (string Name, double Size) ReadDefaultFont(WorkbookPart workbook)
@@ -178,7 +183,8 @@ internal sealed record WorkbookPackageMetadata(
     IReadOnlyDictionary<string, SheetLayout> Layouts,
     string DefaultFontName,
     double DefaultFontSize,
-    IReadOnlyDictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>> Gradients);
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>> Gradients,
+    IReadOnlyDictionary<string, ConditionalRule[]> Conditionals);
 
 internal sealed record SheetLayout(SheetColumnLayout Columns, SheetRowLayout Rows)
 {
