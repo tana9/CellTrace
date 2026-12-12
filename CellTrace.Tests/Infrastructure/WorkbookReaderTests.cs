@@ -173,6 +173,45 @@ public sealed class WorkbookReaderTests
             JsonSerializer.Serialize(workbook, WebJson));
     }
 
+    /// <summary>
+    /// Writes a workbook near the cell limit (large.xlsx beside the tests) and times reading it twice; writes its
+    /// snapshot for measure-large.cjs, which times the viewer. A measurement, run on purpose:
+    /// $env:CELLTRACE_MEASURE='1'; dotnet test -c Release --filter FullyQualifiedName~MeasuresAWorkbookNearTheCellLimit
+    /// </summary>
+    [Test]
+    public void MeasuresAWorkbookNearTheCellLimit()
+    {
+        if (Environment.GetEnvironmentVariable("CELLTRACE_MEASURE") != "1")
+            Assert.Ignore("Set CELLTRACE_MEASURE=1 to measure.");
+        var filename = Path.Combine(AppContext.BaseDirectory, "large.xlsx");
+        using (var book = new XLWorkbook())
+        {
+            // Four sheets of 2,000 rows × 12 columns: 9 columns of numbers, 3 of formulas, 96,000 cells in all.
+            for (var s = 1; s <= 4; s++)
+            {
+                var sheet = book.AddWorksheet($"明細{s}");
+                for (var row = 1; row <= 2000; row++)
+                {
+                    for (var column = 1; column <= 9; column++)
+                        sheet.Cell(row, column).Value = row * column;
+                    sheet.Cell(row, 10).FormulaA1 = $"A{row}*B{row}+$C$1";
+                    sheet.Cell(row, 11).FormulaA1 = $"SUM(A{row}:I{row})";
+                    sheet.Cell(row, 12).FormulaA1 = row == 1 ? "J1" : $"L{row - 1}+J{row}";
+                }
+                sheet.Range("A1:I2000").Style.NumberFormat.Format = "#,##0";
+                sheet.Range("J1:L2000").Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF2CC");
+            }
+            book.SaveAs(filename);
+        }
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var workbook = new ClosedXmlWorkbookReader().Read(filename);
+        var first = watch.ElapsedMilliseconds;
+        watch.Restart();
+        _ = new ClosedXmlWorkbookReader().Read(filename);
+        TestContext.Out.WriteLine($"read {workbook.Sheets.Sum(s => s.Cells.Length)} cells: {first} ms, again {watch.ElapsedMilliseconds} ms");
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "large-snapshot.json"), JsonSerializer.Serialize(workbook, WebJson));
+    }
     [Test]
     public void SaysWhenASheetHasMoreFormattedEmptyCellsThanItSends()
     {
