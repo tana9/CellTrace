@@ -110,7 +110,7 @@ internal sealed class WorkbookWebView : IWorkbookView, IDisposable
     public async Task<bool> SwitchSheetAsync(int step)
     {
         var script = step < 0 ? "window.switchSheet(-1)" : "window.switchSheet(1)";
-        if (await _control.CoreWebView2.ExecuteScriptAsync(script) != "true")
+        if (await RunAsync(script) != "true")
             return false;
         // The shortcut may come from a toolbar button; continue in the sheet that is now shown.
         if (!_disposed)
@@ -120,8 +120,30 @@ internal sealed class WorkbookWebView : IWorkbookView, IDisposable
 
     public async Task<ReportStartCell?> SelectedCellAsync()
     {
-        var json = await _control.CoreWebView2.ExecuteScriptAsync("window.selectedCellForReport?.() ?? null");
-        return JsonSerializer.Deserialize<ReportStartCell>(json, WorkbookWireJson.Options);
+        var json = await RunAsync("window.selectedCellForReport?.() ?? null");
+        try
+        {
+            return JsonSerializer.Deserialize<ReportStartCell>(json, WorkbookWireJson.Options);
+        }
+        catch (JsonException ex)
+        {
+            throw new WorkbookViewException(ex);
+        }
+    }
+
+    /// <summary>Runs a script in the page; a page that has closed or failed is reported as <see cref="WorkbookViewException"/>.</summary>
+    private async Task<string> RunAsync(string script)
+    {
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return await _control.CoreWebView2.ExecuteScriptAsync(script);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException
+            or System.Runtime.InteropServices.COMException)
+        {
+            throw new WorkbookViewException(ex);
+        }
     }
 
     public void Dispose()

@@ -320,7 +320,7 @@ public sealed class MainWindowViewModelTests : IDisposable
 
         Assert.That(await state.SwitchSheetAsync(-1), Is.True);
         Assert.That(view.Steps, Is.EqualTo([-1]));
-        view.SwitchFailure = new InvalidOperationException();
+        view.SwitchFailure = new WorkbookViewException(new InvalidOperationException());
         Assert.That(await state.SwitchSheetAsync(1), Is.False);
         Assert.That(state.Status, Is.EqualTo("シートを切り替えられませんでした。"));
     }
@@ -333,12 +333,12 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.AttachViewAsync(new FakeView());
         await state.OpenAsync(Workbook("売上.xlsx"));
 
-        await state.ExportAsync(@"C:\out\売上-CellTrace.html", new WorkbookReportOptions());
+        await state.ReportExport.ExportAsync(@"C:\out\売上-CellTrace.html", new WorkbookReportOptions(), state.Workbook!);
         Assert.That(writer.Path, Is.EqualTo(@"C:\out\売上-CellTrace.html"));
         Assert.That(state.Status, Is.EqualTo("HTMLを保存しました: 売上-CellTrace.html"));
 
         writer.Failure = new InvalidOperationException("disk gone");
-        await state.ExportAsync(@"C:\out\again.html", new WorkbookReportOptions());
+        await state.ReportExport.ExportAsync(@"C:\out\again.html", new WorkbookReportOptions(), state.Workbook!);
         Assert.That(state.Status, Is.EqualTo("HTMLを保存できませんでした: disk gone"));
         Assert.That(state.IsBusy, Is.False);
     }
@@ -400,7 +400,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.AttachViewAsync(new FakeView());
         await state.OpenAsync(Workbook("売上.xlsx"));
 
-        var exporting = state.ExportAsync(@"C:\out\売上.html", new WorkbookReportOptions());
+        var exporting = state.ReportExport.ExportAsync(@"C:\out\売上.html", new WorkbookReportOptions(), state.Workbook!);
         try
         {
             Assert.That(started.Wait(TimeSpan.FromSeconds(5)), Is.True);

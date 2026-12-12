@@ -23,9 +23,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
     private readonly WorkbookChangeTracker _changes;
     private readonly IWorkbookDialogs? _dialogs;
     private IWorkbookView? _view;
-    private CancellationTokenSource? _loading;
-    private string? _pendingPath;
-    private string? _queuedPath;
+    private readonly WorkbookLoadQueue _loads = new();
     private bool _closed;
 
     /// <param name="fileWatcher">Reports saves of the shown workbook; it must report on the UI thread.</param>
@@ -99,7 +97,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
     [ObservableProperty]
     public partial bool IsReady { get; private set; }
 
-    public bool IsBusy => _loading is not null || ReportExport.IsBusy;
+    public bool IsBusy => _loads.IsRunning || ReportExport.IsBusy;
 
     public bool CanOpenWorkbook => IsReady && !IsBusy;
     public bool CanExportReport => CanOpenWorkbook && Workbook is not null;
@@ -117,8 +115,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
         {
             return await _view.SelectedCellAsync();
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException
-            or System.Runtime.InteropServices.COMException)
+        catch (WorkbookViewException)
         {
             // Without the page's answer the report opens on its first sheet, as it did before.
             return null;
@@ -131,11 +128,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
         _view = workbookView;
         IsReady = true;
         SetStatus("");
-        if (_pendingPath is { } path)
-        {
-            _pendingPath = null;
+        if (_loads.TakeWaiting() is { } path)
             await OpenAsync(path);
-        }
     }
 
     public void ReportViewUnavailable(string message) => SetStatus(message);
@@ -152,18 +146,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
     {
         if (_closed)
             return Task.CompletedTask;
-        if (_view is null)
+        if (_view is null || _loads.IsRunning)
         {
-            _pendingPath = path;
-            return Task.CompletedTask;
-        }
-        if (_loading is not null)
-        {
-            // A newer request wins: stop the current load and open this one as soon as it has stopped.
-            _queuedPath = path;
-            // Cancel() would finish the current load right here and start this request before a request made just
-            // after it is seen; CancelAsync lets the load finish later on the UI thread, so the newest request wins.
-            _ = _loading.CancelAsync();
+            // Opened once the view is ready, or once the running load has stopped.
+            _loads.Wait(path);
             return Task.CompletedTask;
         }
         if (IsBusy)
@@ -195,15 +181,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
         {
             return await _view.SwitchSheetAsync(step);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (WorkbookViewException)
         {
             SetStatus("シートを切り替えられませんでした。");
             return false;
         }
     }
-
-    public Task ExportAsync(string path, WorkbookReportOptions options) =>
-        Workbook is { } source ? ReportExport.ExportAsync(path, options, source) : Task.CompletedTask;
 
     /// <summary>Called (on the UI thread) when the shown workbook's file changes on disk.</summary>
     public void NotifyWorkbookFileChanged()
@@ -217,7 +200,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
     public void Close()
     {
         _closed = true;
-        _loading?.Cancel();
+        _loads.Cancel();
         _changes.Dispose();
     }
 
@@ -251,8 +234,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
     private async Task LoadOnceAsync(IWorkbookView view, Func<CancellationToken, Task<WorkbookSnapshot>> load,
         string fileName, string? path)
     {
-        using var cancel = new CancellationTokenSource();
-        BeginLoading(cancel, fileName);
+        var cancel = BeginLoading(fileName);
         WorkbookChangeTracker.Candidate? nextWatch = null;
         try
         {
@@ -261,10 +243,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
                 nextWatch = _changes.Watch(path);
 
             // Parsing cannot always stop mid-way; WaitAsync lets Cancel return to the previous workbook at once.
-            var next = await load(cancel.Token).WaitAsync(cancel.Token);
+            var next = await load(cancel).WaitAsync(cancel);
             var sameFile = path is not null && string.Equals(path, WorkbookPath, StringComparison.OrdinalIgnoreCase);
             await view.ShowWorkbookAsync(next, (loaded, total) => SetLoadProgress(new(next.FileName, loaded, total)),
-                sameFile, cancel.Token);
+                sameFile, cancel);
             if (_closed)
                 return;
             CompleteLoad(next, path, nextWatch);
@@ -287,18 +269,19 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
         }
     }
 
-    private void BeginLoading(CancellationTokenSource cancel, string fileName)
+    private CancellationToken BeginLoading(string fileName)
     {
-        _loading = cancel;
+        var cancel = _loads.Begin();
         OnPropertyChanged(nameof(IsBusy));
         NotifyWorkbookActions();
         LoadError = null;
         SetLoadProgress(new(fileName));
+        return cancel;
     }
 
     private void EndLoading()
     {
-        _loading = null;
+        _loads.End();
         LoadingWorkbook = null;
         OnPropertyChanged(nameof(IsBusy));
         NotifyWorkbookActions();
@@ -307,10 +290,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
     /// <summary>Opens the newest workbook requested while the last load was running.</summary>
     private Task OpenQueuedAsync()
     {
-        if (_queuedPath is not { } requested || _closed)
-            return Task.CompletedTask;
-        _queuedPath = null;
-        return OpenAsync(requested);
+        return _loads.TakeWaiting() is { } requested && !_closed ? OpenAsync(requested) : Task.CompletedTask;
     }
 
     /// <summary>The workbook is on screen: makes it the shown one, with its file's watch and a place in the recent list.</summary>
@@ -336,7 +316,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
     }
 
     [RelayCommand(CanExecute = nameof(IsLoadingWorkbook))]
-    private void CancelLoading() => _loading?.Cancel();
+    private void CancelLoading() => _loads.Cancel();
 
     [RelayCommand]
     private void OpenErrorLog() => _explorer.Reveal(_log.Path);
