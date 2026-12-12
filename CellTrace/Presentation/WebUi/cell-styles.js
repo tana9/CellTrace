@@ -30,12 +30,33 @@ function cellLook(style) {
         fontScale,
         borders: cellBorders(style),
         bar: style.bar && { length: style.bar.length, color: style.bar.color },
+        font: style.fontName && '"' + style.fontName.replaceAll('\\', '\\\\').replaceAll('"', '\\"') + '"',
     };
 }
 function cellBorders(style) {
     const css = (side) => side && side.width + 'px ' + side.line + ' ' + side.color;
-    const borders = { top: css(style.top), right: css(style.right), bottom: css(style.bottom), left: css(style.left) };
+    const borders = {
+        top: css(style.top),
+        right: css(style.right),
+        bottom: css(style.bottom),
+        left: css(style.left),
+        diagonals: cellDiagonals(style),
+    };
     return Object.values(borders).some(Boolean) ? borders : undefined;
+}
+/**
+ * The cell's diagonal lines as gradients: a line along one diagonal is the middle band of a gradient towards the other
+ * corner. Dashed and double lines are drawn solid.
+ */
+function cellDiagonals(style) {
+    const line = (side, direction) => {
+        if (!side)
+            return undefined;
+        const half = side.width / 2 + 'px';
+        return `linear-gradient(to ${direction}, transparent calc(50% - ${half}), ${side.color} calc(50% - ${half}), ${side.color} calc(50% + ${half}), transparent calc(50% + ${half}))`;
+    };
+    const lines = [line(style.diagonalDown, 'top right'), line(style.diagonalUp, 'bottom right')].filter(Boolean);
+    return lines.length ? lines.join(', ') : undefined;
 }
 /**
  * Puts the look's colours on the cell. The sheet shows them through the `styled` class, and under a mark through the
@@ -50,6 +71,8 @@ function applyCellLook(button, look) {
         button.style.setProperty('--cell-mark-ink', look.markInk);
     if (look?.fontScale)
         button.style.setProperty('--cell-font-scale', String(look.fontScale));
+    if (look?.font)
+        button.style.setProperty('--cell-font', look.font);
     if (look?.bar) {
         button.style.setProperty('--cell-bar-color', look.bar.color);
         button.style.setProperty('--cell-bar-length', look.bar.length + '%');
@@ -79,6 +102,8 @@ function applyCellBorders(td, look) {
     for (const side of ['top', 'right', 'bottom', 'left'])
         if (borders[side])
             td.style.setProperty('--border-' + side, borders[side]);
+    if (borders.diagonals)
+        td.style.setProperty('--diagonals', borders.diagonals);
 }
 /** The classes of the look's font (bold, italic, underline, strikethrough and its size) and of its data bar. */
 function cellFontClasses(look) {
@@ -89,7 +114,8 @@ function cellFontClasses(look) {
         (look.underline ? ' underline' : '') +
         (look.strikethrough ? ' strikethrough' : '') +
         (look.fontScale ? ' scaled' : '') +
-        (look.bar ? ' barred' : ''));
+        (look.bar ? ' barred' : '') +
+        (look.font ? ' fonted' : ''));
 }
 /** WCAG's contrast ratio of two #RRGGBB colours, from 1 to 21. */
 function contrastRatio(a, b) {

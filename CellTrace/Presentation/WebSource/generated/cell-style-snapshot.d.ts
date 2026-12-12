@@ -19,4 +19,7 @@ export interface CellStyleSnapshot {
   bottom?: CellBorderSnapshot;
   left?: CellBorderSnapshot;
   bar?: CellBarSnapshot;
+  diagonalUp?: CellBorderSnapshot;
+  diagonalDown?: CellBorderSnapshot;
+  fontName?: string;
 }

@@ -1114,6 +1114,21 @@ console.log('PASS: Excel\'s italic, underline, strikethrough, font size and bord
 }
 console.log('PASS: a conditional format\'s data bar shows its length and colour');
 {
+ const styled=(address,style)=>({address,value:address,valueType:'Text',valueState:'input',style});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Lines.xlsx',sheets:[{name:'S',mergedRanges:[],
+  cellStyles:[{diagonalUp:{width:1,line:'solid',color:'#FF0000'},diagonalDown:{width:2,line:'solid',color:'#000000'}},{fontName:'MS Gothic'}],
+  cells:[styled('A1',0),styled('A2',1)]}]})})`);
+ const gridCell=addr=>run(`grid.cells.find(c=>c.label===${JSON.stringify(addr)})`);
+ const cellOf=addr=>elements.grid.all().find(n=>n.tagName==='td'&&n.children.includes(gridCell(addr).button));
+ run("go(state('S','B1'))");
+ a.equal(cellOf('A1').className,'bordered','diagonal lines are drawn like borders');
+ a.match(cellOf('A1').style['--diagonals'],/^linear-gradient\(to top right,.*#000000.*\), linear-gradient\(to bottom right,.*#FF0000/,'both diagonals, the down one towards the top right corner');
+ a.ok(gridCell('A2').button.className.split(' ').includes('fonted'));
+ a.equal(gridCell('A2').button.style['--cell-font'],'"MS Gothic"');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: diagonal lines and fonts other than the usual one show');
+{
  run(`loadWorkbook(${JSON.stringify({fileName:'Lines.xlsx',sheets:[{name:'S',mergedRanges:[],
   cellStyles:[{fill:'#E2EFDA'},{fill:'#FCE4D6'},{fill:'#FFFF00'}],rowStyles:[{first:2,last:3,style:0}],columnStyles:[{first:2,last:2,style:1}],
   cells:[{address:'A3',value:'own',valueType:'Text',valueState:'input'},{address:'C2',valueType:'Blank',valueState:'blank',style:2}]}]})})`);

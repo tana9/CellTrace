@@ -68,7 +68,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         var shapes = new FormulaShapes();
         var tableStyles = new ExcelTableStyles(sheet, customTableStyles);
         var styles = new ExcelCellStyles(sheet.Workbook.Theme, gradients, tableStyles, sheet.Workbook.Style.Font.FontSize,
-            new ExcelConditionalFormatting(sheet, conditionals));
+            new ExcelConditionalFormatting(sheet, conditionals), sheet.Workbook.Style.Font.FontName);
         var cells = sheet.CellsUsed(XLCellsUsedOptions.Contents)
             .Select(cell =>
             {

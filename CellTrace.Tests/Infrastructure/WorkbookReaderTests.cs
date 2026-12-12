@@ -645,6 +645,39 @@ public sealed class WorkbookReaderTests
         Assert.That(bars.Select(b => b.Color).Distinct(), Is.EqualTo(["#638EC6"]), "Excel's first data bar colour");
     }
 
+    [Test]
+    public void ReadsDiagonalLinesAndFontsOtherThanTheUsualOne()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var book = new XLWorkbook())
+            {
+                var sheet = book.AddWorksheet("S");
+                foreach (var address in new[] { "A1", "A2", "A3", "A4" })
+                    sheet.Cell(address).Value = address;
+                sheet.Cell("A1").Style.Border.SetDiagonalUp().Border.SetDiagonalBorder(XLBorderStyleValues.Thin)
+                    .Border.SetDiagonalBorderColor(XLColor.FromHtml("#FF0000"));
+                sheet.Cell("A2").Style.Border.SetDiagonalDown().Border.SetDiagonalBorder(XLBorderStyleValues.Medium);
+                sheet.Cell("A3").Style.Font.FontName = "MS Gothic";
+                book.SaveAs(filename);
+            }
+
+            var read = new ClosedXmlWorkbookReader().Read(filename).Sheets.Single();
+            CellStyleSnapshot Look(string address) =>
+                read.Cells.Single(c => c.Address == address).Style is { } id ? read.CellStyles![id] : new CellStyleSnapshot();
+            Assert.That(Look("A1").DiagonalUp, Is.EqualTo(new CellBorderSnapshot(1, "solid", "#FF0000")));
+            Assert.That(Look("A1").DiagonalDown, Is.Null);
+            Assert.That(Look("A2").DiagonalDown, Is.EqualTo(new CellBorderSnapshot(2, "solid", "#000000")));
+            Assert.That(Look("A3").FontName, Is.EqualTo("MS Gothic"));
+            Assert.That(Look("A4"), Is.EqualTo(new CellStyleSnapshot()), "the usual font is not named");
+        }
+        finally
+        {
+            if (File.Exists(filename)) File.Delete(filename);
+        }
+    }
+
     /// <summary>Dates are compared with the day the workbook is read, as Excel does when it opens one.</summary>
     [Test]
     public void ColoursDatesInAPeriodAroundToday()

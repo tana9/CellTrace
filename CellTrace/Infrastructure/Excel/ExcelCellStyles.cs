@@ -13,9 +13,10 @@ namespace CellTrace.Infrastructure.Excel;
 /// <param name="tables">The sheet's table styles, which colour a table's cells where the cells set no colour.</param>
 /// <param name="usualFontSize">The workbook's usual font size in points, which other sizes are measured against.</param>
 /// <param name="conditionals">The sheet's conditional formats, which come before every other colour and font.</param>
+/// <param name="usualFontName">The workbook's usual font; a cell names its font only when it uses another.</param>
 internal sealed class ExcelCellStyles(
     IXLTheme theme, IReadOnlyDictionary<string, GradientStopColor[]>? gradients = null, ExcelTableStyles? tables = null,
-    double usualFontSize = 11, ExcelConditionalFormatting? conditionals = null)
+    double usualFontSize = 11, ExcelConditionalFormatting? conditionals = null, string? usualFontName = null)
 {
     private static readonly (int R, int G, int B) White = (255, 255, 255);
     private static readonly (int R, int G, int B) Black = (0, 0, 0);
@@ -82,6 +83,8 @@ internal sealed class ExcelCellStyles(
             Right = Side(right.RightBorder, right.RightBorderColor),
             Bottom = Side(bottom.BottomBorder, bottom.BottomBorderColor),
             Left = Side(border.LeftBorder, border.LeftBorderColor),
+            DiagonalUp = border.DiagonalUp ? Side(border.DiagonalBorder, border.DiagonalBorderColor) : null,
+            DiagonalDown = border.DiagonalDown ? Side(border.DiagonalBorder, border.DiagonalBorderColor) : null,
         };
     }
 
@@ -136,7 +139,9 @@ internal sealed class ExcelCellStyles(
             conditional?.Underline ?? font.Underline != XLFontUnderlineValues.None ? true : null,
             conditional?.Strikethrough ?? font.Strikethrough ? true : null,
             scale is > 0 and not 1 ? scale : null,
-            Bar: conditional?.Bar is { } bar ? new CellBarSnapshot(bar.Length, Format(bar.Color)) : null);
+            Bar: conditional?.Bar is { } bar ? new CellBarSnapshot(bar.Length, Format(bar.Color)) : null,
+            FontName: usualFontName is not null && !string.IsNullOrWhiteSpace(font.FontName)
+                && !string.Equals(font.FontName, usualFontName, StringComparison.OrdinalIgnoreCase) ? font.FontName : null);
         return Plain(look) ? null : look;
     }
 

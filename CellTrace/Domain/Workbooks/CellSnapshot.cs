@@ -26,12 +26,16 @@ internal sealed record CellSnapshot(
 /// font's size and the cell's borders. Each is left out when it looks as a plain cell does (no fill or white,
 /// automatic or black text, plain text in the workbook's usual size, no borders), so plain cells need no entry.
 /// </summary>
+/// <param name="DiagonalUp">A line from the bottom-left corner to the top-right one.</param>
+/// <param name="DiagonalDown">A line from the top-left corner to the bottom-right one.</param>
+/// <param name="FontName">The font, when it is not the workbook's usual one.</param>
 /// <param name="FontScale">The font's size as a share of the workbook's usual size, such as 1.5 for 16.5pt in an
 /// 11pt workbook.</param>
 internal sealed record CellStyleSnapshot(string? Fill = null, string? FontColor = null, bool? Bold = null,
     bool? Italic = null, bool? Underline = null, bool? Strikethrough = null, double? FontScale = null,
     CellBorderSnapshot? Top = null, CellBorderSnapshot? Right = null, CellBorderSnapshot? Bottom = null,
-    CellBorderSnapshot? Left = null, CellBarSnapshot? Bar = null);
+    CellBorderSnapshot? Left = null, CellBarSnapshot? Bar = null, CellBorderSnapshot? DiagonalUp = null,
+    CellBorderSnapshot? DiagonalDown = null, string? FontName = null);
 
 /// <summary>A conditional format's data bar: its length in percent of the cell's width, and its colour as #RRGGBB.</summary>
 internal sealed record CellBarSnapshot(int Length, string Color);

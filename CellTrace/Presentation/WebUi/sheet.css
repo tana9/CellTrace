@@ -13,7 +13,7 @@
 .cell.styled.barred{background:linear-gradient(to right,var(--cell-bar-color),#fff) 1px 50%/max(0px,calc(var(--cell-bar-length) - 2px)) calc(100% - 4px) no-repeat,var(--cell-fill,transparent)}.cell.styled:hover{filter:brightness(.95)}.cell.inked{color:var(--cell-mark-ink)}.cell.bold{font-weight:700}
 .cell.italic{font-style:italic}.cell.underline{text-decoration:underline}.cell.strikethrough{text-decoration:line-through}.cell.underline.strikethrough{text-decoration:underline line-through}.cell.scaled{font-size:calc(1em * var(--cell-font-scale,1))}
 /* Excel's borders, drawn over the grid lines on each side of the cell: a cell's top and left lines belong to the cells above and to its left. */
-.grid td.bordered{position:relative}.grid td.bordered::after{content:"";position:absolute;inset:-1px 0 0 -1px;border-top:var(--border-top,0 none);border-right:var(--border-right,0 none);border-bottom:var(--border-bottom,0 none);border-left:var(--border-left,0 none);pointer-events:none}
+.grid td.bordered{position:relative}.grid td.bordered::before{content:"";position:absolute;inset:0;background:var(--diagonals,none);pointer-events:none}.cell.fonted{font-family:var(--cell-font)}.grid td.bordered::after{content:"";position:absolute;inset:-1px 0 0 -1px;border-top:var(--border-top,0 none);border-right:var(--border-right,0 none);border-bottom:var(--border-bottom,0 none);border-left:var(--border-left,0 none);pointer-events:none}
 .cell-text{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cell.spills{overflow:visible}.cell.spills .cell-text{position:relative;z-index:1;width:max-content;max-width:calc(100% + var(--spill,0px));pointer-events:none}
 .cell.jump-target{--jump-outline:#00593f;animation:jump-target-outline .65s ease-out}
