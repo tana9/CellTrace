@@ -46,10 +46,8 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         using var annotationInput = new MemoryStream(content, writable: false);
         var metadata = WorkbookPackageMetadataReader.Read(annotationInput, cancellationToken);
         var sheets = workbook.Worksheets.Select(sheet =>
-            ReadSheet(sheet, cellReader, metadata.Annotations[sheet.Name], tables[sheet.Name],
-                metadata.Layouts.GetValueOrDefault(sheet.Name) ?? SheetLayout.Default,
-                metadata.Gradients.GetValueOrDefault(sheet.Name), metadata.Conditionals.GetValueOrDefault(sheet.Name) ?? [],
-                metadata.TableStyles, cancellationToken)).ToArray();
+            ReadSheet(sheet, cellReader, metadata.For(sheet.Name), tables[sheet.Name], metadata.TableStyles,
+                cancellationToken)).ToArray();
         return new WorkbookSnapshot(fileName, sheets, names, metadata.DefaultFontName, metadata.DefaultFontSize);
     }
 
@@ -60,15 +58,15 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
             throw WorkbookLimits.TooManyCells();
     }
 
-    private static SheetSnapshot ReadSheet(IXLWorksheet sheet, ExcelCellReader cellReader,
-        IEnumerable<SheetAnnotation> annotations, TableSnapshot[]? tables, SheetLayout layout,
-        IReadOnlyDictionary<string, GradientStopColor[]>? gradients, ConditionalRule[] conditionals,
-        IReadOnlyDictionary<string, CustomTableStyle> customTableStyles, CancellationToken cancellationToken)
+    private static SheetSnapshot ReadSheet(IXLWorksheet sheet, ExcelCellReader cellReader, SheetMetadata metadata,
+        TableSnapshot[]? tables, IReadOnlyDictionary<string, CustomTableStyle> customTableStyles,
+        CancellationToken cancellationToken)
     {
+        var layout = metadata.Layout;
         var shapes = new FormulaShapes();
         var tableStyles = new ExcelTableStyles(sheet, customTableStyles);
-        var styles = new ExcelCellStyles(sheet.Workbook.Theme, gradients, tableStyles, sheet.Workbook.Style.Font.FontSize,
-            new ExcelConditionalFormatting(sheet, conditionals), sheet.Workbook.Style.Font.FontName);
+        var styles = new ExcelCellStyles(sheet.Workbook.Theme, metadata.Gradients, tableStyles, sheet.Workbook.Style.Font.FontSize,
+            new ExcelConditionalFormatting(sheet, metadata.Conditionals), sheet.Workbook.Style.Font.FontName);
         var cells = sheet.CellsUsed(XLCellsUsedOptions.Contents)
             .Select(cell =>
             {
@@ -79,7 +77,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
             .ToDictionary(cell => cell.Address, StringComparer.OrdinalIgnoreCase);
         var blankCellsOmitted = !AddFilledBlankCells(sheet.CellsUsed(XLCellsUsedOptions.NormalFormats).Concat(tableStyles.Cells()),
             cells, styles, cancellationToken);
-        AttachAnnotations(cells, annotations);
+        AttachAnnotations(cells, metadata.Annotations);
         // Read after the cells so a cell's look keeps its number; the runs add their looks to the same list.
         var rowStyles = LineStyles(layout.Formats.Rows, line => sheet.Row(line).Style, styles);
         var columnStyles = LineStyles(layout.Formats.Columns, line => sheet.Column(line).Style, styles);
