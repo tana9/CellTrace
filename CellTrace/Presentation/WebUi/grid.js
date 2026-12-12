@@ -91,41 +91,6 @@ function buildGrid(s, frame) {
     applyGridSpill(view);
     return view;
 }
-/**
- * Text runs into the empty cells on its right, as in Excel: up to the next cell with content, a merged area
- * or the window's edge. Numbers, dates, TRUE/FALSE and errors stay in their cells.
- */
-function spillWidth(view, gridCell, mergeAt) {
-    const { r, c, item, merge } = gridCell;
-    if (merge || item?.valueType !== 'Text' || !display(item))
-        return 0;
-    let width = 0;
-    for (let j = c + 1; j < view.c0 + view.columns; j++) {
-        if (mergeAt[(r - view.r0) * view.columns + (j - view.c0)] || cell(view.sheet.name, a1(r, j)))
-            break;
-        width += view.sheet.widths.get(j) ?? defaultColumnWidth;
-    }
-    return width;
-}
-/** Sets how far each text cell runs over; again after a column is resized. */
-function applyGridSpill(view) {
-    const mergeAt = mergesInWindow(view.sheet.merges, view);
-    for (const gridCell of view.cells) {
-        gridCell.spill = spillWidth(view, gridCell, mergeAt);
-        if (!gridCell.spill && !gridCell.spillText)
-            continue;
-        if (!gridCell.spillText) {
-            gridCell.spillText = el('span', display(gridCell.item));
-            gridCell.spillText.className = 'cell-text';
-            gridCell.button.replaceChildren(gridCell.spillText);
-        }
-        gridCell.button.style.setProperty('--spill', gridCell.spill + 'px');
-        if (gridCell.spill)
-            gridCell.button.classList.add('spills');
-        else
-            gridCell.button.classList.remove('spills');
-    }
-}
 // The cell drawn at row r, column c; a merged area shows its top-left cell.
 function gridCellAt(sheet, r, c, merge) {
     const label = merge ? a1(merge.r1, merge.c1) : a1(r, c), item = cell(sheet, label);
@@ -152,68 +117,6 @@ function gridCellElement(gridCell, lastRow, lastColumn) {
         td.className = 'sum';
     td.append(gridCell.button);
     return td;
-}
-// Selection, highlight and review marks: everything that changes when the user moves within the window.
-function decorateGrid(view, p, addr, highlight) {
-    let selection = null;
-    for (const gridCell of view.cells) {
-        const b = gridCell.button;
-        const selected = gridCell.label === addr || Boolean(gridCell.merge && includes(gridCell.merge, p));
-        const { className, text, labelled } = cellDecoration(view.sheet, gridCell, selected, highlight);
-        b.className = className;
-        b.title = text;
-        if (labelled)
-            b.setAttribute('aria-label', text);
-        else
-            b.removeAttribute('aria-label');
-        b.tabIndex = selected ? 0 : -1;
-        b.setAttribute('aria-current', String(selected));
-        if (selected)
-            selection = b;
-    }
-    for (const [row, th] of view.rowHeads)
-        th.className = row === p.r ? 'active-head' : '';
-    for (const [column, th] of view.columnHeads)
-        th.className = column === p.c ? 'active-head' : '';
-    return selection;
-}
-/** A cell's classes and tooltip; the tooltip becomes its label when it says more than the address and value. */
-function cellDecoration(sheet, gridCell, selected, highlight) {
-    const { r, c, label, merge, item, title } = gridCell;
-    const highlighted = isHighlightedCell(r, c, merge, highlight.sources, nav.emphasis);
-    const dependent = isHighlightedCell(r, c, merge, highlight.dependents, null);
-    let className = 'cell' +
-        (item?.valueType === 'Number' ? ' number' : '') +
-        (gridCell.spill ? ' spills' : '') +
-        (selected ? ' selected' : '') +
-        (highlighted ? ' ref' : '') +
-        (dependent ? ' dependent' : '');
-    let text = title;
-    let labelled = false;
-    if (pinnedCells.has(cellId(sheet.name, label))) {
-        className += ' pinned';
-        text += '（ピン留め）';
-        labelled = true;
-    }
-    if (item?.annotations?.length) {
-        className += ' has-annotation';
-        text += '（メモ・コメントあり）';
-        labelled = true;
-    }
-    if (review.enabled && sheet.reviewByAddress.has(label)) {
-        className += ' needs-review';
-        text += '（数式の要確認候補）';
-        labelled = true;
-    }
-    if (highlighted) {
-        text += highlightShown.sources ? '（参照元または移動先の範囲）' : '（移動先の範囲）';
-        labelled = true;
-    }
-    if (dependent) {
-        text += '（影響先）';
-        labelled = true;
-    }
-    return { className, text, labelled };
 }
 function renderColumnHeaders(widths, first, last, table, scroll) {
     const columns = el('colgroup'), gutter = el('col');
@@ -270,42 +173,4 @@ function resizeCurrentGrid() {
         selection.focus({ preventScroll: true });
         keepCellVisible(scroll, table, selection);
     }
-}
-$('grid').addEventListener('keydown', e => {
-    if (isCopyShortcut(e)) {
-        e.preventDefault();
-        void copySelectedCell('value');
-        return;
-    }
-    if (!(e.target instanceof HTMLElement) || !e.target.classList.contains('cell') || e.altKey || e.metaKey || e.shiftKey)
-        return;
-    if (!isGridMoveKey(e))
-        return;
-    e.preventDefault();
-    const { sheet: name, addr } = here();
-    const sheet = book.sheets.get(norm(name));
-    const point = pt(addr);
-    if (!point || !sheet)
-        return;
-    const address = gridKeyTarget(e, point, sheet);
-    if (address && address !== selectionAddress(addr, sheet.merges))
-        go(state(name, address), { focusGrid: true, record: false });
-});
-/** Arrows, Home, Ctrl+End and PgUp/PgDn move in the grid. */
-function isGridMoveKey(e) {
-    // Ctrl+PgUp/PgDn switch sheets elsewhere; End alone is Excel's end mode, which is not supported.
-    const page = e.key === 'PageUp' || e.key === 'PageDown';
-    return arrowSteps.has(e.key) || e.key === 'Home' || (e.key === 'End' && e.ctrlKey) || (page && !e.ctrlKey);
-}
-/** Where a move key takes the selection from the given cell. */
-function gridKeyTarget(e, point, sheet) {
-    const step = arrowSteps.get(e.key);
-    return step && !e.ctrlKey
-        ? nextGridAddress(point, step, sheet.merges)
-        : keyboardTargetAddress(e.key, e.ctrlKey, point, sheet, gridCapacity.rows);
-}
-function isHighlightedCell(r, c, merge, refs, jumpedRange) {
-    const bounds = merge ?? { r1: r, r2: r, c1: c, c2: c };
-    const intersects = (range) => range.r1 <= bounds.r2 && range.r2 >= bounds.r1 && range.c1 <= bounds.c2 && range.c2 >= bounds.c1;
-    return Boolean(jumpedRange && intersects(jumpedRange)) || refs.some(intersects);
 }

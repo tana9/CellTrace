@@ -106,3 +106,36 @@ function keyboardTargetAddress(key, ctrl, point, sheet, pageRows) {
     const step = arrowSteps.get(key);
     return step && ctrl ? dataEdgeAddress(point, step, sheet) : null;
 }
+$('grid').addEventListener('keydown', e => {
+    if (isCopyShortcut(e)) {
+        e.preventDefault();
+        void copySelectedCell('value');
+        return;
+    }
+    if (!(e.target instanceof HTMLElement) || !e.target.classList.contains('cell') || e.altKey || e.metaKey || e.shiftKey)
+        return;
+    if (!isGridMoveKey(e))
+        return;
+    e.preventDefault();
+    const { sheet: name, addr } = here();
+    const sheet = book.sheets.get(norm(name));
+    const point = pt(addr);
+    if (!point || !sheet)
+        return;
+    const address = gridKeyTarget(e, point, sheet);
+    if (address && address !== selectionAddress(addr, sheet.merges))
+        go(state(name, address), { focusGrid: true, record: false });
+});
+/** Arrows, Home, Ctrl+End and PgUp/PgDn move in the grid. */
+function isGridMoveKey(e) {
+    // Ctrl+PgUp/PgDn switch sheets elsewhere; End alone is Excel's end mode, which is not supported.
+    const page = e.key === 'PageUp' || e.key === 'PageDown';
+    return arrowSteps.has(e.key) || e.key === 'Home' || (e.key === 'End' && e.ctrlKey) || (page && !e.ctrlKey);
+}
+/** Where a move key takes the selection from the given cell. */
+function gridKeyTarget(e, point, sheet) {
+    const step = arrowSteps.get(e.key);
+    return step && !e.ctrlKey
+        ? nextGridAddress(point, step, sheet.merges)
+        : keyboardTargetAddress(e.key, e.ctrlKey, point, sheet, gridCapacity.rows);
+}
