@@ -100,6 +100,9 @@ function defaultFormulaDockHeight(shared: number): number {
   return Math.max(formulaDockHeights.initial, Math.round(shared / 3));
 }
 
+/** Sizes the list below the sheet again once it is shown; set by installFormulaDockSplitter. */
+let refreshFormulaDock = () => {};
+
 /**
  * The boundary between the sheet and the formula list below it. Dragging it up gives the list more rows;
  * the sheet keeps at least a few. A chosen height is kept between visits; until then, and after a double
@@ -108,10 +111,16 @@ function defaultFormulaDockHeight(shared: number): number {
 function installFormulaDockSplitter(layout: HTMLElement, handle: HTMLElement) {
   const { min } = formulaDockHeights,
     minSheetHeight = 160,
-    // The page around the sheet and the list: header, jump bar, sheet tabs, the list's filters and pager.
+    // Before the page is laid out: the page around the sheet and the list, from header to the list's filters.
     chrome = 275;
   const setting = localSetting('celltrace.formulaDockHeight');
-  const shared = () => (globalThis.innerHeight ?? 900) - chrome;
+  // The sheet and the list share the height left to them, which they fill to the window's bottom edge.
+  const shared = () => {
+    const measured = layout.classList.contains('formula-docked')
+      ? $('sheet-scroll').clientHeight + $('formula-list-scroll').clientHeight
+      : 0;
+    return measured > 0 ? measured : (globalThis.innerHeight ?? 900) - chrome;
+  };
   const limit = () => Math.max(min, shared() - minSheetHeight);
   const bound = (value: number) => Math.max(min, Math.min(limit(), Math.round(value)));
   const saved = Number(setting.load() ?? NaN);
@@ -122,7 +131,10 @@ function installFormulaDockSplitter(layout: HTMLElement, handle: HTMLElement) {
     layout.style.setProperty('--formula-dock', height() + 'px');
     handle.setAttribute('aria-valuemax', String(limit()));
     handle.setAttribute('aria-valuenow', String(height()));
+    // The sheet above gives up or takes the height: it draws as many rows as now fit.
+    if (layout.classList.contains('formula-docked')) resizeCurrentGrid();
   }
+  refreshFormulaDock = apply;
   function setHeight(value: number) {
     chosen = bound(value);
     apply();

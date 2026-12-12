@@ -75,8 +75,10 @@ function setFormulaListLayout(layout: FormulaListLayout) {
   $('sheet-view').hidden = layout === 'full';
   $('formula-list-panel').hidden = layout === 'hidden';
   $('formula-dock-splitter').hidden = layout !== 'docked';
-  if (layout === 'docked') $('workspace').classList.add('formula-docked');
-  else $('workspace').classList.remove('formula-docked');
+  if (layout === 'docked') {
+    $('workspace').classList.add('formula-docked');
+    refreshFormulaDock();
+  } else $('workspace').classList.remove('formula-docked');
   // The open list closes from its own × button, so the button by the sheet tabs only opens it.
   $('workbook-view-formulas').hidden = layout !== 'hidden';
   const expand = $('formula-list-expand');

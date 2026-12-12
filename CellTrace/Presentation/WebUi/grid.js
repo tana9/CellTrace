@@ -8,13 +8,21 @@ function getGridCapacity() {
     const height = book.reportMode
         ? document.documentElement.clientHeight - 235
         : typeof getComputedStyle === 'function'
-            ? parseFloat(getComputedStyle(scroll).maxHeight)
+            ? sheetScrollHeight(scroll)
             : NaN;
     // Keep the usual window at 22 × 10; show more cells when there is space without making the DOM unbounded.
     return {
-        rows: Number.isFinite(height) ? Math.min(60, Math.max(22, Math.ceil((height - 28) / 28))) : 22,
+        rows: Number.isFinite(height) ? Math.min(100, Math.max(22, Math.ceil((height - 28) / 28))) : 22,
         columns: Math.min(32, Math.max(10, Math.ceil((scroll.clientWidth - rowHeadingWidth) / defaultColumnWidth) || 10)),
     };
+}
+/**
+ * The sheet's height: its cap in a narrow window, which scrolls the page; otherwise the height it is given, for
+ * the sheet stretches to the window's bottom edge.
+ */
+function sheetScrollHeight(scroll) {
+    const cap = parseFloat(getComputedStyle(scroll).maxHeight);
+    return Number.isFinite(cap) ? cap : scroll.clientHeight || NaN;
 }
 function gridWindow(p) {
     const { rows, columns } = gridCapacity;
