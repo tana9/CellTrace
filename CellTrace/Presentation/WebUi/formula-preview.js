@@ -125,6 +125,28 @@ function indirectReferences(analysis, lookup, context) {
     }
     return found;
 }
+/** The reason the analysis gives for INDIRECT, whose target is known only once the formula is calculated. */
+const indirectUndetermined = 'INDIRECT: 動的に決まる参照は未確定';
+/** The same reason once every INDIRECT of the formula was followed through the saved values. */
+const indirectEstimated = 'INDIRECT: 保存値から参照先を推定（再計算で変わることがあります）';
+/** Whether every INDIRECT of the formula leads somewhere through the saved values. */
+function indirectAllFollowed(analysis, lookup, context) {
+    const calls = (analysis.operands ?? []).filter(operand => operand.indirect);
+    return calls.length > 0 && calls.every(operand => indirectTarget(operand.indirect, lookup, context) !== null);
+}
+/** The reasons, with INDIRECT's marked as estimated when its targets were followed through the saved values. */
+function followedReasons(reasons, followed) {
+    return (followed && reasons ? reasons.map(r => (r === indirectUndetermined ? indirectEstimated : r)) : reasons);
+}
+function traceGapKind(reason) {
+    if (reason === indirectEstimated)
+        return 'estimated';
+    return reason.endsWith('未対応') || reason === '数式を解析できませんでした' ? 'unsupported' : 'undetermined';
+}
+/** Whether some reference of the formula is not known, beyond those estimated from the saved values. */
+function hasUnknownReferences(reasons) {
+    return (reasons ?? []).some(reason => traceGapKind(reason) !== 'estimated');
+}
 const previewTextLength = 40;
 function numberLiteral(text) {
     return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text) ? text : null;

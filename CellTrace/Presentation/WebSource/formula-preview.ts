@@ -169,6 +169,38 @@ function indirectReferences(
   return found;
 }
 
+/** The reason the analysis gives for INDIRECT, whose target is known only once the formula is calculated. */
+const indirectUndetermined = 'INDIRECT: 動的に決まる参照は未確定';
+/** The same reason once every INDIRECT of the formula was followed through the saved values. */
+const indirectEstimated = 'INDIRECT: 保存値から参照先を推定（再計算で変わることがあります）';
+
+/** Whether every INDIRECT of the formula leads somewhere through the saved values. */
+function indirectAllFollowed(
+  analysis: FormulaAnalysisDto,
+  lookup: (sheet: string, address: string) => CellDto | undefined,
+  context: FormulaPreviewContext,
+): boolean {
+  const calls = (analysis.operands ?? []).filter(operand => operand.indirect);
+  return calls.length > 0 && calls.every(operand => indirectTarget(operand.indirect!, lookup, context) !== null);
+}
+/** The reasons, with INDIRECT's marked as estimated when its targets were followed through the saved values. */
+function followedReasons<T extends readonly string[] | undefined>(reasons: T, followed: boolean): T {
+  return (followed && reasons ? reasons.map(r => (r === indirectUndetermined ? indirectEstimated : r)) : reasons) as T;
+}
+/**
+ * Why a reference cannot be followed: Excel features the viewer does not read (unsupported), references decided
+ * only by calculating (undetermined), or INDIRECT targets taken from the saved values (estimated).
+ */
+type TraceGapKind = 'unsupported' | 'undetermined' | 'estimated';
+function traceGapKind(reason: string): TraceGapKind {
+  if (reason === indirectEstimated) return 'estimated';
+  return reason.endsWith('未対応') || reason === '数式を解析できませんでした' ? 'unsupported' : 'undetermined';
+}
+/** Whether some reference of the formula is not known, beyond those estimated from the saved values. */
+function hasUnknownReferences(reasons: readonly string[] | undefined): boolean {
+  return (reasons ?? []).some(reason => traceGapKind(reason) !== 'estimated');
+}
+
 const previewTextLength = 40;
 
 function numberLiteral(text: string): string | null {

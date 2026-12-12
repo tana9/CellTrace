@@ -17,9 +17,11 @@ function renderCellSummary(sheet, addr, c) {
     $('address').removeAttribute('aria-invalid');
     $('selected').textContent = cellName(sheet, addr);
     $('value').textContent = display(c);
-    const unresolved = c?.analysis?.unresolvedReferences ?? [];
+    const unresolved = book.index.get(cellId(sheet, addr))?.unresolvedReferences ?? c?.analysis?.unresolvedReferences ?? [];
     $('formula-warning').hidden = !unresolved.length;
-    $('formula-warning').textContent = unresolved.length ? '参照未確定: ' + unresolved.join(' ／ ') : '';
+    $('formula-warning').textContent = unresolved.length
+        ? (hasUnknownReferences(unresolved) ? '追えない参照: ' : '') + unresolved.join(' ／ ')
+        : '';
     renderCopyButtons(c);
     $('formula-preview-panel').hidden = !c?.formula;
     renderFormulaLinks(sheet, c);

@@ -639,6 +639,31 @@ unresolvedLink.click();
 a.equal(elements.selected.textContent,'集計!B16');
 a.equal(elements['formula-results-panel'].hidden,false);
 console.log('PASS: unresolved source tab distinguishes dynamic references from ordinary IF and opens the cell');
+// Why a cell has no sources or dependents: a value, a formula without references, or references that cannot be followed.
+{
+ const at=address=>{elements.address.value=address;elements.jump.submit({preventDefault(){}});};
+ const links=()=>elements.links.all().map(n=>n.children.length?'':(n.textContent??'')).filter(Boolean).join('|');
+ run('loadWorkbook(workbook)');
+ a.equal(run(`book.sheets.get(norm('集計')).map.get('B16').analysis.unresolvedReferences[0]`),run('indirectUndetermined'),'the viewer knows the analyzer\'s INDIRECT reason');
+ at('集計!A3');elements.sources.click();a.equal(links(),'入力値のため参照元なし');
+ at('集計!B15');a.equal(links(),'参照を含まない数式','=1/0 refers to nothing');
+ at('集計!B16');a.match(links(),/INDIRECT（保存値から） → 集計!B3/);a.equal(elements.notice.textContent,run('indirectEstimated'));
+ at('集計!B3');elements.impact.click();a.equal(elements.notice.textContent,'INDIRECTは保存値から推定した参照先で数えています');
+ elements.sources.click();
+ const formula=(address,text,reasons,extra={})=>({address,formula:text,value:'0',valueType:'Number',valueState:'cached',analysis:{refs:[],warnings:reasons,unresolvedReferences:reasons,...extra}});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Gaps.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[
+  {address:'A1',value:'1',valueType:'Number',valueState:'input'},
+  formula('B1','=[Other.xlsx]S!A1',['外部ブックの参照は未対応']),
+  formula('B2','=INDIRECT(C1)',['INDIRECT: 動的に決まる参照は未確定'],{operands:[{start:1,length:12,linkOnly:true,indirect:[{sheet:'S',address:'C1'}]}]})]}]})})`);
+ at('S!B1');a.equal(links(),'特定できた参照元なし（理由は下に表示）');
+ a.equal(elements['formula-warning'].textContent,'追えない参照: 外部ブックの参照は未対応');
+ at('S!B2');a.equal(elements['formula-warning'].textContent,'追えない参照: INDIRECT: 動的に決まる参照は未確定','an INDIRECT whose cell is empty stays unknown');
+ at('S!A1');elements.impact.click();a.equal(links(),'特定できた影響先なし');
+ a.match(elements.notice.textContent,/参照先を特定できない数式が2件/);
+ elements.sources.click();
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: an empty source or dependent list says why: a value, no references, unsupported, unknown or estimated');
 
 ctx.getComputedStyle=()=>({maxHeight:'1165px'});
 elements['sheet-scroll'].clientWidth=1840;
@@ -1506,7 +1531,7 @@ console.log('PASS: formula preview shows text and TRUE/FALSE where they are comp
  a.ok(nodes().some(n=>n.className==='if-estimate'&&n.attrs['data-state']==='unknown'));
  run("go(state('集計','B16'))");
  a.equal(elements['formula-warning'].hidden,false);
- a.match(elements['formula-warning'].textContent,/参照未確定.*INDIRECT/);
+ a.equal(elements['formula-warning'].textContent,run('indirectEstimated'),'an INDIRECT followed through saved values is estimated, not unknown');
  elements['jump-to-detail'].click();
  a.ok(elements['detail-title'].focused&&elements['detail-title'].scrolled);
  elements['jump-to-grid'].click();

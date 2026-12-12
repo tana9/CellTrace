@@ -18,7 +18,7 @@ function createReferenceTree(root, api, view) {
         value.className = 'trace-value';
         value.title = api.display(item);
         const refs = api.refs?.(ref.sheet, ref.addr) ?? item?.analysis?.refs ?? [];
-        const warnings = item?.analysis?.warnings ?? [];
+        const warnings = api.warnings?.(ref.sheet, ref.addr) ?? item?.analysis?.warnings ?? [];
         const cycle = path.has(key);
         if (!cycle && depth < traceDepthLimit && (refs.length || warnings.length)) {
             const branch = new Set(path);
@@ -30,7 +30,7 @@ function createReferenceTree(root, api, view) {
             row.children[0].className = 'trace-badge';
         }
         else if (isRoot) {
-            node.append(message('検出した参照元なし', 'div'));
+            node.append(message(item?.formula ? '参照を含まない数式' : '入力値のため参照元なし', 'div'));
         }
         row.append(label, value);
         return node;
@@ -42,7 +42,7 @@ function createReferenceTree(root, api, view) {
         for (const warning of warnings)
             children.append(message(warning));
         if (!refs.length)
-            children.append(message('確定できた参照元なし'));
+            children.append(message('特定できた参照元なし'));
         return children;
     }
     function makeReference(ref, path, depth, branchKey) {

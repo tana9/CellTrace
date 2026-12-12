@@ -17,7 +17,8 @@ function collectFormulaResults(sheets: Iterable<SheetDto>): FormulaResultFinding
         found.error.push({ ...location, reason: cell.value ?? 'エラー' });
       else if (cell.valueState === 'missingCache')
         found.missing.push({ ...location, reason: '保存結果を取得できません' });
-      const unresolved = cell.analysis?.unresolvedReferences;
+      const unresolved =
+        book.index.get(cellId(sheet.name, cell.address))?.unresolvedReferences ?? cell.analysis?.unresolvedReferences;
       if (unresolved?.length) found.unresolved.push({ ...location, reason: unresolved.join(' ／ ') });
     }
   }

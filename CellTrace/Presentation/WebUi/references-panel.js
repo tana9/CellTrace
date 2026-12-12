@@ -69,14 +69,52 @@ function renderReferences(sheet, p, a) {
         if (nav.mode === 'impact')
             renderImpactPage(impactResults(sheet, p));
         else
-            renderReferenceRows(a.refs, a.warnings.length ? '確定できた参照元なし' : '検出した参照元なし', sheet);
+            renderReferenceRows(a.refs, noSourcesText(cell(sheet, p.addr), a.unresolvedReferences), sheet);
     }
-    $('notice').textContent = nav.mode === 'impact' ? '' : a.warnings.join(' ／ ');
+    $('notice').textContent = nav.mode === 'impact' ? impactNotice() : a.warnings.join(' ／ ');
+}
+/**
+ * What an empty source list means: a value typed in has no sources, a formula may refer to nothing, or what it refers
+ * to cannot be followed, for the reasons shown below the list.
+ */
+function noSourcesText(item, reasons) {
+    if (!item?.formula)
+        return '入力値のため参照元なし';
+    return hasUnknownReferences(reasons) ? '特定できた参照元なし（理由は下に表示）' : '参照を含まない数式';
+}
+/** The dependents' limits: formulas whose references are unknown, and INDIRECT targets taken from saved values. */
+const traceGapCounts = new WeakMap();
+function workbookTraceGaps() {
+    let counts = traceGapCounts.get(book.index);
+    if (!counts) {
+        counts = { unknown: 0, estimated: 0 };
+        for (const formula of book.index.values()) {
+            const reasons = formula.unresolvedReferences ?? [];
+            if (hasUnknownReferences(reasons))
+                counts.unknown++;
+            else if (reasons.length)
+                counts.estimated++;
+        }
+        traceGapCounts.set(book.index, counts);
+    }
+    return counts;
+}
+function impactNotice() {
+    const { unknown, estimated } = workbookTraceGaps();
+    const notes = [];
+    if (unknown)
+        notes.push('参照先を特定できない数式が' +
+            unknown.toLocaleString('ja-JP') +
+            '件あります。それらがこのセルを参照していても影響先には出ません');
+    if (estimated)
+        notes.push('INDIRECTは保存値から推定した参照先で数えています');
+    return notes.join(' ／ ');
 }
 function renderTraceTree(sheet, p) {
     $('trace-tree').replaceChildren(createReferenceTree(state(sheet, p.addr), {
         lookup: cell,
         refs: (s, a) => book.index.get(cellId(s, a))?.refs,
+        warnings: (s, a) => book.index.get(cellId(s, a))?.warnings,
         display,
         sheet: name => book.sheets.get(norm(name)),
         preview: (link, target) => sourcePreview.bind(link, target, sheet),
@@ -126,7 +164,7 @@ function renderImpactPage(results) {
         const bounds = rect(x.addr);
         return bounds ? [{ sheet: x.sheet, ...bounds }] : [];
     });
-    renderReferenceRows(range, '静的に特定できた影響先なし');
+    renderReferenceRows(range, workbookTraceGaps().unknown ? '特定できた影響先なし' : '影響先なし');
     const number = (value) => value.toLocaleString('ja-JP');
     $('impact-pager').hidden = total === 0;
     $('impact-page-status').textContent = total ? `${number(start + 1)}〜${number(end)}件 / 全${number(total)}件` : '';
