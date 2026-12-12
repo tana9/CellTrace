@@ -6,6 +6,30 @@ const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promis
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));},removeItem:k=>{stored.delete(k);}};
 for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'references-panel.js', 'grid-highlight.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
+// The sample's layout, read from its snapshot so that expectations follow the sample when rows are added to it.
+const layout=(()=>{
+ const column=c=>{let s='';for(;c>0;c=Math.floor((c-1)/26))s=String.fromCharCode(65+(c-1)%26)+s;return s;};
+ const point=address=>{const m=/^([A-Z]+)(\d+)$/.exec(address);return {r:+m[2],c:[...m[1]].reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0)};};
+ const address=(r,c)=>column(c)+r;
+ const sheetOf=name=>ctx.workbook.sheets.find(s=>s.name===name);
+ // Filled as the viewer counts it: a formula or a saved value; formatting alone does not count.
+ const filled=(name,r,c)=>{const cell=sheetOf(name).cells.find(x=>x.address===address(r,c));return !!cell&&(cell.formula!=null||(cell.valueState!=='blank'&&(cell.value??'')!==''));};
+ const hiddenRow=(name,r)=>(sheetOf(name).rowHeights??[]).some(h=>h.isHidden&&r>=h.firstRow&&r<=h.lastRow);
+ const hiddenColumn=(name,c)=>(sheetOf(name).columnWidths??[]).some(w=>w.isHidden&&c>=w.firstColumn&&c<=w.lastColumn);
+ const step=(name,p,dr,dc)=>{let q={r:p.r+dr,c:p.c+dc};while(q.r>=1&&q.c>=1&&(hiddenRow(name,q.r)||hiddenColumn(name,q.c)))q={r:q.r+dr,c:q.c+dc};return q.r>=1&&q.c>=1?q:null;};
+ /** The last filled row and column, merged areas included, as Ctrl+End finds them. */
+ const usedEnd=name=>{const s=sheetOf(name);let r=0,c=0;for(const cell of s.cells){const p=point(cell.address);if(!filled(name,p.r,p.c))continue;const m=s.mergedRanges.map(x=>x.split(':').map(point)).find(([f,l])=>p.r>=f.r&&p.r<=l.r&&p.c>=f.c&&p.c<=l.c);r=Math.max(r,m?m[1].r:p.r);c=Math.max(c,m?m[1].c:p.c);}return {r,c};};
+ /** Where Ctrl+arrow lands when a filled cell lies ahead: the end of the run, or the next filled cell. */
+ const ctrlStep=(name,from,dr,dc)=>{
+  let p=point(from),q=step(name,p,dr,dc);
+  if(filled(name,p.r,p.c)&&q&&filled(name,q.r,q.c)){for(;q&&filled(name,q.r,q.c);q=step(name,q,dr,dc))p=q;return address(p.r,p.c);}
+  const end=usedEnd(name);
+  for(;q&&q.r<=end.r&&q.c<=end.c;q=step(name,q,dr,dc))if(filled(name,q.r,q.c))return address(q.r,q.c);
+  throw Error('Nothing filled ahead of '+name+'!'+from);
+ };
+ const firstHiddenRow=name=>(sheetOf(name).rowHeights??[]).find(h=>h.isHidden)?.firstRow;
+ return {column,address,usedEnd,ctrlStep,firstHiddenRow};
+})();
 a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(elements.links.children[0].children[0].children[0].textContent,/SalesAmounts → 売上明細!E4:E6/);
 a.equal(elements.grid.attrs.role,'grid');a.equal(elements.grid.attrs['aria-rowcount'],'1048577');a.equal(elements.grid.attrs['aria-colcount'],'16385');
 {const selected=elements.grid.all().find(x=>x.attrs.role==='gridcell'&&x.tabIndex===0);a.equal(selected.attrs['aria-selected'],'true');a.equal(selected.attrs['aria-label'],'集計!B3: 11,240');a.equal(selected.attrs['aria-rowindex'],'4');a.equal(selected.attrs['aria-colindex'],'3');a.ok(elements.grid.all().some(x=>x.attrs['aria-selected']==='false'));}
@@ -61,8 +85,9 @@ console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and v
  const selected=()=>elements.selected.textContent;
  at('売上明細!E4');key('ArrowRight');a.equal(selected(),'売上明細!G4','an arrow passes over a hidden column');
  key('ArrowLeft');a.equal(selected(),'売上明細!E4');
- key('ArrowRight',{ctrlKey:true});a.equal(selected(),'売上明細!I4','Ctrl+arrow reads E and G as one run');
- key('ArrowLeft',{ctrlKey:true});a.equal(selected(),'売上明細!A4');
+ const runEnd=layout.ctrlStep('売上明細','E4',0,1);
+ key('ArrowRight',{ctrlKey:true});a.equal(selected(),'売上明細!'+runEnd,'Ctrl+arrow reads E and G as one run');
+ key('ArrowLeft',{ctrlKey:true});a.equal(selected(),'売上明細!'+layout.ctrlStep('売上明細',runEnd,0,-1));
  const cell=(address,value)=>({address,value,valueType:'Text',valueState:'input'});
  run(`loadWorkbook(${JSON.stringify({fileName:'Hidden.xlsx',sheets:[{name:'S',mergedRanges:['C2:E2'],
   columnWidths:[{firstColumn:1,lastColumn:1,width:10,isHidden:true},{firstColumn:4,lastColumn:4,width:10,isHidden:true},{firstColumn:6,lastColumn:6,width:10,isHidden:true}],
@@ -78,18 +103,19 @@ console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and v
 }
 console.log('PASS: arrows, Ctrl+arrows, Home and Ctrl+End pass over hidden columns');
 
-// Row heights: 設定 hides row 9, and every sample sheet's title row is 24pt against the default 15pt.
+// Row heights: 設定 hides one row, and every sample sheet's title row is 24pt against the default 15pt.
 {
  const at=address=>{elements.address.value=address;elements.jump.submit({preventDefault(){}});};
  const selected=()=>elements.selected.textContent;
- at('設定!A8');
+ const hidden=layout.firstHiddenRow('設定');
+ at('設定!A'+(hidden-1));
  const rows=elements.grid.children[2].children;
- a.equal(rows[8].className,'row-hidden','a row hidden in Excel collapses');
+ a.equal(rows[hidden-1].className,'row-hidden','a row hidden in Excel collapses');
  a.equal(rows[0].style['--row-height'],'45px','a 24pt title row is 24/15 of the grid row');
  a.equal(rows[1].style['--row-height'],undefined,'a row of the default height keeps the grid row');
- key('ArrowDown');a.equal(selected(),'設定!A10','an arrow passes over a hidden row');
- key('ArrowUp');a.equal(selected(),'設定!A8');
- key('ArrowDown',{ctrlKey:true});a.equal(selected(),'設定!A11','Ctrl+arrow passes over it too, to the end of A10:A11');
+ key('ArrowDown');a.equal(selected(),'設定!A'+(hidden+1),'an arrow passes over a hidden row');
+ key('ArrowUp');a.equal(selected(),'設定!A'+(hidden-1));
+ key('ArrowDown',{ctrlKey:true});a.equal(selected(),'設定!'+layout.ctrlStep('設定','A'+(hidden-1),1,0),'Ctrl+arrow passes over it too, to the end of the run below');
  const cell=(address,value)=>({address,value,valueType:'Text',valueState:'input'});
  run(`loadWorkbook(${JSON.stringify({fileName:'Rows.xlsx',sheets:[{name:'S',mergedRanges:[],defaultRowHeight:15,
   rowHeights:[{firstRow:1,lastRow:1,height:15,isHidden:true},{firstRow:3,lastRow:4,height:15,isHidden:true},{firstRow:6,lastRow:6,height:2,isHidden:false}],
@@ -103,18 +129,21 @@ console.log('PASS: arrows, Ctrl+arrows, Home and Ctrl+End pass over hidden colum
 }
 console.log('PASS: row heights in proportion, hidden rows collapsed and passed over by the keyboard');
 
-// Excel-style jumps on 集計: B3:B5 filled, B6 blank, B7 filled, B8 blank, B9:B13 filled; used range A1:D25.
+// Excel-style jumps on 集計, whose column B starts with runs of filled cells between blanks (B3:B5, B7, B9:B13).
 {
  const at=address=>{elements.address.value='集計!'+address;elements.jump.submit({preventDefault(){}});};
  const selected=()=>elements.selected.textContent;
- at('B3');a.equal(key('ArrowDown',{ctrlKey:true}),true);a.equal(selected(),'集計!B5','to the end of a filled run');
- key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B7','over blanks to the next filled cell');
- key('ArrowDown',{ctrlKey:true});key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B13');
- key('ArrowUp',{ctrlKey:true});a.equal(selected(),'集計!B9');
- at('B25');key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B1048576','past the used range: the sheet edge');
- at('C3');key('ArrowRight',{ctrlKey:true});a.equal(selected(),'集計!D3','nothing filled ahead: the used range edge');
+ const used=layout.usedEnd('集計');
+ const down=from=>layout.ctrlStep('集計',from,1,0);
+ const runEnd=down('B3'),next=down(runEnd),later=down(down(next));
+ at('B3');a.equal(key('ArrowDown',{ctrlKey:true}),true);a.equal(selected(),'集計!'+runEnd,'to the end of a filled run');
+ key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!'+next,'over blanks to the next filled cell');
+ key('ArrowDown',{ctrlKey:true});key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!'+later);
+ key('ArrowUp',{ctrlKey:true});a.equal(selected(),'集計!'+layout.ctrlStep('集計',later,-1,0));
+ at('B'+used.r);key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B1048576','past the used range: the sheet edge');
+ at('C3');key('ArrowRight',{ctrlKey:true});a.equal(selected(),'集計!'+layout.address(3,used.c),'nothing filled ahead: the used range edge');
  at('B9');a.equal(key('Home'),true);a.equal(selected(),'集計!A9');
- a.equal(key('End',{ctrlKey:true}),true);a.equal(selected(),'集計!D25');
+ a.equal(key('End',{ctrlKey:true}),true);a.equal(selected(),'集計!'+layout.address(used.r,used.c));
  a.equal(key('Home',{ctrlKey:true}),true);a.equal(selected(),'集計!A1');
  at('B3');a.equal(key('PageDown'),true);a.equal(selected(),'集計!B25');
  a.equal(key('PageUp'),true);a.equal(selected(),'集計!B3');
