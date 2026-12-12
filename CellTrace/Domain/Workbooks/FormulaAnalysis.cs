@@ -4,7 +4,8 @@ namespace CellTrace.Domain.Workbooks;
 
 internal sealed record FormulaAnalysis(
     FormulaReference[] Refs, string[] Warnings, FormulaOperand[]? Operands = null, bool HasStaticSumRanges = false,
-    string[]? UnresolvedReferences = null, IfAnalysis[]? Ifs = null, LookupCall[]? Lookups = null);
+    string[]? UnresolvedReferences = null, IfAnalysis[]? Ifs = null, LookupCall[]? Lookups = null,
+    ExternalCellReference[]? Externals = null);
 
 internal sealed record IfAnalysis(int Start, int Length, IfPart Condition, IfPart WhenTrue, IfPart WhenFalse,
     bool? BooleanLiteral = null, FormulaReference? BooleanCell = null);
@@ -57,3 +58,11 @@ internal sealed record LookupArgument(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Literal = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormulaReference? Reference = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LookupCall? Call = null);
+
+/// <summary>
+/// A cell or range in another workbook: the file's name, the sheet and the address, with the value this workbook kept
+/// for a single cell when it was saved. The other file is not opened, so its formulas cannot be followed.
+/// </summary>
+internal sealed record ExternalCellReference(
+    string Book, string Sheet, string Address,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null);

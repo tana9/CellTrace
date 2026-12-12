@@ -39,12 +39,12 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
 
         var names = ReadNames(workbook);
         var tables = workbook.Worksheets.ToDictionary(sheet => sheet.Name, WorksheetTables.Read, SheetNameComparison.Comparer);
-        var analyzer = new FormulaReferenceAnalyzer(workbook.Worksheets.Select(sheet => sheet.Name), names,
-            tables.SelectMany(entry => (entry.Value ?? []).Select(table => (entry.Key, table))));
-        var cellReader = new ExcelCellReader(analyzer,
-            new ExcelCellFormatter(CultureInfo.GetCultureInfo("ja-JP"), workbook.Use1904DateSystem));
         using var annotationInput = new MemoryStream(content, writable: false);
         var metadata = WorkbookPackageMetadataReader.Read(annotationInput, cancellationToken);
+        var analyzer = new FormulaReferenceAnalyzer(workbook.Worksheets.Select(sheet => sheet.Name), names,
+            tables.SelectMany(entry => (entry.Value ?? []).Select(table => (entry.Key, table))), metadata.ExternalBooks);
+        var cellReader = new ExcelCellReader(analyzer,
+            new ExcelCellFormatter(CultureInfo.GetCultureInfo("ja-JP"), workbook.Use1904DateSystem));
         var sheets = workbook.Worksheets.Select(sheet =>
             ReadSheet(sheet, cellReader, metadata.For(sheet.Name), tables[sheet.Name], metadata.TableStyles,
                 cancellationToken)).ToArray();

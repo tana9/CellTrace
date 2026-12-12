@@ -11,17 +11,21 @@ internal sealed class FormulaReferenceAnalyzer
 {
     private const string ParseWarning = "数式を解析できませんでした";
     private const string ConditionalAdvisory = "分岐によっては使われない参照を含みます";
+    private const string ExternalReason = "外部ブックの参照は、その先をたどれません";
 
     private readonly SheetAreas _areas;
     private readonly DefinedNameResolver _names;
     private readonly StructuredTableReferenceResolver _tableResolver;
+    private readonly IReadOnlyDictionary<int, ExternalWorkbookLink> _externalBooks;
 
     public FormulaReferenceAnalyzer(IEnumerable<string> sheetNames, IEnumerable<NameSnapshot> definedNames,
-        IEnumerable<(string Sheet, TableSnapshot Table)>? tables = null)
+        IEnumerable<(string Sheet, TableSnapshot Table)>? tables = null,
+        IReadOnlyDictionary<int, ExternalWorkbookLink>? externalBooks = null)
     {
         _areas = new SheetAreas(sheetNames);
         _names = new DefinedNameResolver(definedNames, _areas);
         _tableResolver = new StructuredTableReferenceResolver(tables ?? []);
+        _externalBooks = externalBooks ?? new Dictionary<int, ExternalWorkbookLink>();
     }
 
     public FormulaAnalysis Analyze(string formula, string sheet, string? formulaAddress = null)
@@ -86,7 +90,8 @@ internal sealed class FormulaReferenceAnalyzer
         if (found.Conditional)
             warnings.Add(ConditionalAdvisory);
         return new([.. references.Distinct()], [.. warnings], found.Operands.Count == 0 ? null : [.. found.Operands],
-            isStaticSum, unresolved, found.Ifs.Count == 0 ? null : [.. found.Ifs.Select(i => i.Build())]);
+            isStaticSum, unresolved, found.Ifs.Count == 0 ? null : [.. found.Ifs.Select(i => i.Build())],
+            Externals: found.Externals.Count == 0 ? null : [.. found.Externals.Distinct()]);
     }
 
     /// <summary>
@@ -116,8 +121,22 @@ internal sealed class FormulaReferenceAnalyzer
                 found.Warnings.Add(node.Text!);
                 canSubstitute = false;
                 break;
+            case FormulaNodeKind.ExternalReference:
+                found.Externals.Add(External(node));
+                found.Warnings.Add(ExternalReason);
+                break;
         }
         return node;
+    }
+
+    /// <summary>Another workbook's cell or range, named by its file, with the value this workbook kept for it.</summary>
+    private ExternalCellReference External(FormulaNode node)
+    {
+        var number = int.Parse(node.Text!, System.Globalization.CultureInfo.InvariantCulture);
+        var link = _externalBooks.GetValueOrDefault(number);
+        var address = node.Area.GetDisplayStringA1().Replace("$", "", StringComparison.Ordinal);
+        var value = address.Contains(':', StringComparison.Ordinal) ? null : link?.Value(node.Sheet!, address);
+        return new(link?.FileName ?? "[" + number + "]", node.Sheet!, address, value);
     }
 
     /// <summary>The one reference a cell, range, name or table reference stands for; null if it cannot be resolved.</summary>
@@ -222,6 +241,7 @@ internal sealed class FormulaReferenceAnalyzer
         public HashSet<string> Warnings { get; } = [with(StringComparer.Ordinal)];
         public List<FormulaOperand> Operands { get; } = [];
         public List<IfBuilder> Ifs { get; } = [];
+        public List<ExternalCellReference> Externals { get; } = [];
         public bool Conditional { get; set; }
     }
 

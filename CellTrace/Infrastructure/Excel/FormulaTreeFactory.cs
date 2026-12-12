@@ -7,7 +7,9 @@ internal enum FormulaNodeKind
     // A Literal's Text is a number or TRUE/FALSE as written, or a text value after a leading double quote.
     Expression, Literal, Reference, Name, StructuredColumn, Function, Unsupported,
     /// <summary>A comparison (= &lt;&gt; &lt; &gt; &lt;= &gt;=) or a text join (&amp;): its operands can be shown as text.</summary>
-    ComparisonOrJoin
+    ComparisonOrJoin,
+    /// <summary>A cell or range in another workbook: Text is the link's number in [1]Sheet!A1, Sheet the sheet.</summary>
+    ExternalReference
 }
 
 internal sealed record FormulaNode(
@@ -47,7 +49,7 @@ internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode,
     public FormulaNode Reference3D(int c, SymbolRange s, string first, string last, ReferenceArea area) =>
         Unsupported("複数シートをまとめた3D参照は未対応");
     public FormulaNode ExternalSheetReference(int c, SymbolRange s, int book, string sheet, ReferenceArea area) =>
-        Unsupported("外部ブックの参照は未対応");
+        new(FormulaNodeKind.ExternalReference, book.ToString(System.Globalization.CultureInfo.InvariantCulture), sheet, area, Span: s);
     public FormulaNode ExternalReference3D(int c, SymbolRange s, int book, string first, string last, ReferenceArea area) =>
         Unsupported("外部ブックの参照は未対応");
 

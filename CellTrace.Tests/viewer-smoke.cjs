@@ -670,10 +670,10 @@ console.log('PASS: unresolved source tab distinguishes dynamic references from o
  const formula=(address,text,reasons,extra={})=>({address,formula:text,value:'0',valueType:'Number',valueState:'cached',analysis:{refs:[],warnings:reasons,unresolvedReferences:reasons,...extra}});
  run(`loadWorkbook(${JSON.stringify({fileName:'Gaps.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[
   {address:'A1',value:'1',valueType:'Number',valueState:'input'},
-  formula('B1','=[Other.xlsx]S!A1',['外部ブックの参照は未対応']),
+  formula('B1','=[1]S!A1',['外部ブックの参照は、その先をたどれません']),
   formula('B2','=INDIRECT(C1)',['INDIRECT: 動的に決まる参照は未確定'],{operands:[{start:1,length:12,linkOnly:true,indirect:[{sheet:'S',address:'C1'}]}]})]}]})})`);
  at('S!B1');a.equal(links(),'特定できた参照元なし（理由は下に表示）');
- a.equal(elements['formula-warning'].textContent,'追えない参照: 外部ブックの参照は未対応');
+ a.equal(elements['formula-warning'].textContent,'追えない参照: 外部ブックの参照は、その先をたどれません');
  at('S!B2');a.equal(elements['formula-warning'].textContent,'追えない参照: INDIRECT: 動的に決まる参照は未確定','an INDIRECT whose cell is empty stays unknown');
  at('S!A1');elements.impact.click();a.equal(links(),'特定できた影響先なし');
  a.match(elements.notice.textContent,/参照先を特定できない数式が2件/);
@@ -2013,3 +2013,19 @@ console.log('PASS: pinned cells show the reference path to the selected cell');
  run("setReferenceMode('src')");
 }
 console.log('PASS: the reference tree copies as indented text');
+{
+ // Another workbook's cells are listed by file, sheet and address with the value kept for them.
+ const reason='外部ブックの参照は、その先をたどれません';
+ run(`loadWorkbook(${JSON.stringify({sheets:[{name:'S',mergedRanges:[],cells:[
+  {address:'A1',value:'1',valueType:'Number'},
+  {address:'B1',formula:'=[1]Data!B3+A1',value:'43',valueType:'Number',analysis:{refs:[{sheet:'S',addr:'A1',r1:1,r2:1,c1:1,c2:1}],warnings:[reason],unresolvedReferences:[reason],externals:[{book:'売上.xlsx',sheet:'Data',address:'B3',value:'42'},{book:'売上.xlsx',sheet:'Data',address:'C1:C9'}]}}]}]})})`);
+ run("go(state('S','B1'),{record:false})");
+ const rows=elements.links.children.map(r=>r.children.map(c=>c.textContent??c.children.map(x=>x.textContent).join('')));
+ a.deepEqual(rows.slice(1),[['[売上.xlsx]Data!B3（外部ブック）','42'],['[売上.xlsx]Data!C1:C9（外部ブック）','範囲']],JSON.stringify(rows));
+ run("setReferenceMode('trace')");
+ const tree=run("referenceTreeText($('trace-tree'))");
+ a.ok(tree.includes('[売上.xlsx]Data!B3（外部ブック）\t42'),tree);
+ run("setReferenceMode('src')");
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: other workbooks\' cells show with their kept values');

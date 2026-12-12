@@ -71,6 +71,14 @@ function referenceTreeText(tree: Element): string {
   return lines.join('\n');
 }
 
+/** [売上.xlsx]明細!B3（外部ブック）: how another workbook's cell is named in the source list and the tree. */
+function externalLabel(x: ExternalCellReferenceDto): string {
+  return `[${x.book}]${x.sheet}!${x.address}（外部ブック）`;
+}
+function externalValue(x: ExternalCellReferenceDto): string {
+  return x.value ?? (x.address.includes(':') ? '範囲' : '保存値なし');
+}
+
 function traceMessage(text: string, tag: 'li' | 'div' = 'li') {
   const node = el(tag, text);
   node.className = 'trace-message';
@@ -130,8 +138,9 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
     value.title = api.display(item);
     const refs = api.refs?.(ref.sheet, ref.addr) ?? item?.analysis?.refs ?? [];
     const warnings = api.warnings?.(ref.sheet, ref.addr) ?? item?.analysis?.warnings ?? [];
+    const externals = item?.analysis?.externals ?? [];
     const cycle = path.has(key);
-    if (!cycle && depth < traceDepthLimit && (refs.length || warnings.length)) {
+    if (!cycle && depth < traceDepthLimit && (refs.length || warnings.length || externals.length)) {
       const branch = new Set(path);
       branch.add(key);
       setBranch(
@@ -139,7 +148,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
         row,
         key,
         branchKey,
-        () => referenceList(refs, warnings, branch, depth, branchKey),
+        () => referenceList(refs, warnings, externals, branch, depth, branchKey),
         isRoot || depth < (view.openDepth ?? 0),
       );
     } else if (cycle || (depth >= traceDepthLimit && (refs.length || warnings.length))) {
@@ -154,18 +163,20 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
     return node;
   }
 
-  /** A cell's children: each reference, then the warnings. */
+  /** A cell's children: each reference, other workbooks' cells, then the warnings. */
   function referenceList(
     refs: readonly FormulaReferenceDto[],
     warnings: readonly string[],
+    externals: readonly ExternalCellReferenceDto[],
     path: Set<string>,
     depth: number,
     branchKey: string,
   ) {
     const children = el('ul');
     refs.forEach((child, i) => children.append(makeReference(child, path, depth + 1, branchKey + '/r' + i)));
+    for (const external of externals) children.append(textRow(externalLabel(external), externalValue(external)));
     for (const warning of warnings) children.append(traceMessage(warning));
-    if (!refs.length) children.append(traceMessage('特定できた参照元なし'));
+    if (!refs.length && !externals.length) children.append(traceMessage('特定できた参照元なし'));
     return children;
   }
 

@@ -74,7 +74,8 @@ function renderReferences(sheet: string, p: CellPosition, a: FormulaAnalysisDto)
   else {
     $('trace-tree').replaceChildren();
     if (nav.mode === 'impact') renderImpactPage(impactResults(sheet, p));
-    else renderReferenceRows(a.refs, noSourcesText(cell(sheet, p.addr), a.unresolvedReferences), sheet);
+    else
+      renderReferenceRows(a.refs, noSourcesText(cell(sheet, p.addr), a.unresolvedReferences), sheet, a.externals ?? []);
   }
   const followsDependents = nav.mode === 'impact' || (trace && nav.traceView.dependents === true);
   $('notice').textContent = followsDependents ? impactNotice() : a.warnings.join(' ／ ');
@@ -152,10 +153,20 @@ function renderTraceTree(sheet: string, p: CellPosition) {
   );
   setScroll($('trace-tree'), nav.traceView.scroll);
 }
-function renderReferenceRows(links: readonly FormulaReferenceDto[], emptyText: string, previewFrom?: string) {
-  $('links').replaceChildren(
-    ...(links.length ? links.map(r => referenceRow(r, previewFrom)) : [emptyReferenceRow(emptyText)]),
-  );
+function renderReferenceRows(
+  links: readonly FormulaReferenceDto[],
+  emptyText: string,
+  previewFrom?: string,
+  externals: readonly ExternalCellReferenceDto[] = [],
+) {
+  const rows = [...links.map(r => referenceRow(r, previewFrom)), ...externals.map(externalRow)];
+  $('links').replaceChildren(...(rows.length ? rows : [emptyReferenceRow(emptyText)]));
+}
+/** Another workbook's cell: shown as text with the value this workbook kept, since that file is not opened. */
+function externalRow(x: ExternalCellReferenceDto): HTMLTableRowElement {
+  const tr = el('tr');
+  tr.append(el('td', externalLabel(x)), el('td', externalValue(x)));
+  return tr;
 }
 // A reference and its value. A named constant shows its value; a sheet left out of a report cannot be opened.
 function referenceRow(r: FormulaReferenceDto, previewFrom?: string): HTMLTableRowElement {

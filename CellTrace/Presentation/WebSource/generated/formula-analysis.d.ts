@@ -7,6 +7,7 @@ import type { FormulaReference } from './formula-reference';
 import type { FormulaOperand } from './formula-operand';
 import type { IfAnalysis } from './if-analysis';
 import type { LookupCall } from './lookup-call';
+import type { ExternalCellReference } from './external-cell-reference';
 
 export interface FormulaAnalysis {
   refs: FormulaReference[];
@@ -16,4 +17,5 @@ export interface FormulaAnalysis {
   unresolvedReferences?: string[];
   ifs?: IfAnalysis[];
   lookups?: LookupCall[];
+  externals?: ExternalCellReference[];
 }

@@ -13,6 +13,7 @@ type WireCellBorder = import('./generated/cell-border-snapshot').CellBorderSnaps
 type WireStyleRun = import('./generated/style-run-snapshot').StyleRunSnapshot;
 type WireIfPart = import('./generated/if-part').IfPart;
 type LookupCallDto = DeepReadonly<import('./generated/lookup-call').LookupCall>;
+type ExternalCellReferenceDto = DeepReadonly<import('./generated/external-cell-reference').ExternalCellReference>;
 type LookupArgumentDto = DeepReadonly<import('./generated/lookup-argument').LookupArgument>;
 type WireTransferHeader = import('./generated/workbook-transfer-header').WorkbookTransferHeader;
 type WireReport = import('./generated/interactive-report-payload').InteractiveReportPayload;

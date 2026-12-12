@@ -51,6 +51,7 @@ public sealed class ExcelAnalysisTests
         Assert.That(Enumerable.Single(external.Refs).Addr, Is.EqualTo("B3"));
         Assert.That(external.Warnings, Has.Exactly(1).Items);
         Assert.That(Enumerable.Single(external.UnresolvedReferences!), Does.Contain("外部ブック"));
+        Assert.That(Enumerable.Single(external.Externals!), Is.EqualTo(new ExternalCellReference("[1]", "Data", "A1")));
         var table = _analyzer.Analyze("=SUM(Table1[Amount],C4)", "Summary");
         Assert.That(Enumerable.Single(table.Refs).Addr, Is.EqualTo("C4"));
         Assert.That(table.Warnings, Has.Exactly(1).Items);
