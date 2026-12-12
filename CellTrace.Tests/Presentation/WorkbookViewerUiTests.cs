@@ -68,6 +68,51 @@ public sealed class WorkbookViewerUiTests
         });
     }
 
+    [Test]
+    public void ShowsIfBranchesAndKeepsNavigationAvailableAtDifferentWidths()
+    {
+        RunViewer(async browser =>
+        {
+            Assert.That(await EvaluateAsync<bool>(browser, """
+                (() => {
+                    go(state('集計', 'B24'));
+                    document.querySelector('#if-analysis').open = true;
+                    const panel = document.querySelector('#detail-panel');
+                    const filler = document.createElement('div');
+                    filler.style.height = '1500px';
+                    document.querySelector('#inspector-body').append(filler);
+                    panel.scrollTop = 300;
+                    const selection = document.querySelector('.inspector-selection');
+                    const rect = selection.getBoundingClientRect();
+                    const top = panel.getBoundingClientRect().top;
+                    return document.querySelectorAll('.if-branch').length === 2
+                        && document.querySelectorAll('.if-estimate[data-state="estimated"]').length === 2
+                        && getComputedStyle(panel).overflowY === 'auto'
+                        && panel.scrollTop > 0 && rect.top >= top && rect.top <= top + 5
+                        && getComputedStyle(document.querySelector('#jump-to-detail')).display === 'none';
+                })()
+                """), Is.True, "The selected cell remains visible while scrolling IF details.");
+
+            await browser.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",
+                """{"width":800,"height":700,"deviceScaleFactor":1,"mobile":false}""");
+            Assert.That(await EvaluateAsync<bool>(browser, """
+                (() => {
+                    go(state('集計', 'B16'));
+                    const warning = document.querySelector('#formula-warning');
+                    const toDetail = document.querySelector('#jump-to-detail');
+                    const toGrid = document.querySelector('#jump-to-grid');
+                    if (warning.hidden || !warning.textContent.includes('INDIRECT')
+                        || getComputedStyle(toDetail).display === 'none') return false;
+                    toDetail.click();
+                    if (document.activeElement.id !== 'detail-title') return false;
+                    toGrid.click();
+                    return document.activeElement.matches('.cell[tabindex="0"]')
+                        && document.querySelector('#selected').textContent === '集計!B16';
+                })()
+                """), Is.True, "Compact navigation moves focus between the selected cell and its details.");
+        });
+    }
+
     private static void RunViewer(Func<CoreWebView2, Task> scenario)
     {
         if (Environment.GetEnvironmentVariable("CELLTRACE_RUN_UI_TESTS") != "1")

@@ -29,6 +29,9 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #
 .sheet-foot{background:#fbfdfb;border-top:1px solid var(--rule)}.tabs{display:flex;align-items:center;gap:6px;overflow:auto;padding:8px 11px}.tabs button{flex:none;white-space:nowrap;font-size:12px;border-color:transparent;background:transparent;color:#4a655a}.tabs button[aria-current=true]{background:var(--accent-bg);color:#055c44;border-color:#a9cfbf;font-weight:700}
 .status{padding:0 12px 8px;min-height:23px;font-size:11px;color:var(--sub)}
 .inspector-body{padding:10px 14px 14px}
+html:not(.celltrace-report) #detail-panel{max-height:max(300px,calc(100vh - 60px));overflow:auto}
+.inspector-selection{position:sticky;top:0;z-index:2;background:var(--white);padding-top:2px}
+.compact-panel-jump{display:none}
 .selection-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:8px}
 .summary{background:#f5faf7;border-left:3px solid #b7d9ca;border-radius:0 7px 7px 0;padding:5px 10px 7px;margin:0 0 12px}
 .summary[data-state=missingCache]{background:#fff8ea;border-color:#b5731b}
@@ -40,7 +43,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #
 .notice{background:#fff8eb;border:1px solid #efdfbb;border-radius:7px;padding:7px 8px;margin-top:10px;color:#6a4b1d;font-size:11px;overflow-wrap:anywhere}.notice:empty{display:none}
 .welcome{min-height:270px;display:grid;place-items:center;padding:28px;text-align:center;border-style:dashed;background:#fcfefc}.welcome h2{margin:8px 0 6px}.welcome-mark{font-size:22px;color:#0b6c51;font-weight:700}.welcome p+p{margin-top:8px}
 footer{margin-top:12px;color:var(--sub);font-size:11px}
-@media(max-width:850px){main{padding:15px 11px}.layout{grid-template-columns:1fr;gap:14px}.panel-splitter{display:none}.scroll{max-height:420px}}
+@media(max-width:850px){main{padding:15px 11px}.layout{grid-template-columns:1fr;gap:14px}.panel-splitter{display:none}.scroll{max-height:420px}html:not(.celltrace-report) #detail-panel{max-height:none;overflow:hidden}.inspector-selection{position:static}.compact-panel-jump{display:inline-block}#jump-to-detail{margin:0 12px 9px}}
 @media(forced-colors:active){.cell.selected{outline:2px solid Highlight;outline-offset:-2px}.cell.ref:not(.selected){outline:1px dashed LinkText;outline-offset:-2px}.cell.dependent,.swatch.dependent{outline:2px dotted CanvasText;outline-offset:-3px}.segment button[aria-pressed=true],.tabs button[aria-current=true]{border:1px solid Highlight}}
 .tabs button.has-reference::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:6px;border-radius:50%;background:var(--link);vertical-align:middle}
 /* Dependents: a ring instead of a dot, so the two marks differ in shape as well as colour; both make a ringed dot. */
@@ -63,6 +66,15 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .inline-help summary{width:max-content;cursor:pointer;color:var(--link)}
 .inline-help summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .inline-help p{margin-top:4px;padding-left:10px;border-left:2px solid var(--rule)}
+.formula-warning{margin:0 0 10px;padding:8px 10px;border:1px solid #d5ad76;border-left:3px solid #9a5c08;border-radius:6px;background:#fff8eb;color:#633f12;font-size:12px;overflow-wrap:anywhere}
+#if-analysis{font-size:12px}
+#if-analysis-content>.if-branch{margin-top:10px;padding:9px;border:1px solid var(--rule);border-radius:8px;background:#f9fcfa;overflow-wrap:anywhere}
+.if-branch h4{margin:0;color:var(--ink);font-size:12px}
+.if-formula{display:block;margin:4px 0;color:var(--ink);font:12px/1.5 Consolas,"Segoe UI",monospace;overflow-wrap:anywhere}
+#if-analysis .if-condition,#if-analysis .if-reference{margin-top:6px;padding:0;border:0}
+#if-analysis .if-estimate{margin:7px 0;padding:6px 8px;border:1px solid #b5d5c7;border-radius:5px;background:#eaf6ef;color:#174e39}
+#if-analysis .if-estimate[data-state=unknown]{border-color:#e1c28e;background:#fff8eb;color:#694417}
+@media(forced-colors:active){.formula-warning,#if-analysis .if-branch,#if-analysis .if-estimate{border-color:CanvasText;color:CanvasText}}
 
 .formula-value-link{display:inline;padding:0;border:0;border-radius:2px;background:transparent;color:#125b8b;font:inherit;line-height:inherit;text-decoration:underline;text-underline-offset:2px}
 .formula-value-link:hover,.formula-value-link:focus-visible{background:#e4eff7;color:#0b486f}

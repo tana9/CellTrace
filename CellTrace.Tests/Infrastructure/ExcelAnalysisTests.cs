@@ -60,6 +60,38 @@ public sealed class ExcelAnalysisTests
     }
 
     [Test]
+    public void SeparatesIfReferencesAcrossNestedBranchesWithoutLosingOverallReferences()
+    {
+        const string formula = "=IF(A1>0,B1,IF(C1,D1,B1))+B1";
+        var result = _analyzer.Analyze(formula, "Summary");
+        Assert.That(result.Ifs, Has.Length.EqualTo(2));
+        var outer = result.Ifs![0];
+        var inner = result.Ifs[1];
+        Assert.That(formula.Substring(outer.Condition.Start, outer.Condition.Length), Is.EqualTo("A1>0"));
+        Assert.That(outer.Condition.Refs.Select(r => r.Addr), Is.EqualTo(["A1"]));
+        Assert.That(outer.WhenTrue.Refs.Select(r => r.Addr), Is.EqualTo(["B1"]));
+        Assert.That(outer.WhenFalse.Refs.Select(r => r.Addr), Is.EqualTo(["C1", "D1", "B1"]));
+        Assert.That(inner.Condition.Refs.Select(r => r.Addr), Is.EqualTo(["C1"]));
+        Assert.That(inner.WhenTrue.Refs.Select(r => r.Addr), Is.EqualTo(["D1"]));
+        Assert.That(inner.WhenFalse.Refs.Select(r => r.Addr), Is.EqualTo(["B1"]));
+        Assert.That(outer.BooleanCell, Is.Null);
+        Assert.That(inner.BooleanCell?.Addr, Is.EqualTo("C1"));
+        Assert.That(result.Refs.Select(r => r.Addr), Is.EqualTo(["A1", "B1", "C1", "D1"]));
+    }
+
+    [Test]
+    public void RecordsOnlySimpleBooleanIfConditionsAsCandidates()
+    {
+        Assert.That(_analyzer.Analyze("=IF(TRUE,A1,B1)", "Summary").Ifs![0].BooleanLiteral, Is.True);
+        Assert.That(_analyzer.Analyze("=IF(FALSE,A1)", "Summary").Ifs![0].BooleanLiteral, Is.False);
+        var comparison = _analyzer.Analyze("=IF(A1=1,A2,A3)", "Summary").Ifs![0];
+        Assert.That(comparison.BooleanLiteral, Is.Null);
+        Assert.That(comparison.BooleanCell, Is.Null);
+        var dynamic = _analyzer.Analyze("=IF(A1,INDIRECT(\"B1\"),C1)", "Summary").Ifs![0];
+        Assert.That(dynamic.WhenTrue.Operands.Any(o => o.Indirect is not null), Is.True);
+    }
+
+    [Test]
     public void KeepsExactSpansForEachSubstitutableOperand()
     {
         const string formula = " =ROUND( 'O''Brien'!$C$5 + A1*A1 + Rate, 1)+SUM(A1:C4)+INDIRECT(A2)+ROW(B1) ";

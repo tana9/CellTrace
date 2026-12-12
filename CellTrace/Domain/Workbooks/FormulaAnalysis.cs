@@ -4,7 +4,12 @@ namespace CellTrace.Domain.Workbooks;
 
 internal sealed record FormulaAnalysis(
     FormulaReference[] Refs, string[] Warnings, FormulaOperand[]? Operands = null, bool HasStaticSumRanges = false,
-    string[]? UnresolvedReferences = null);
+    string[]? UnresolvedReferences = null, IfAnalysis[]? Ifs = null);
+
+internal sealed record IfAnalysis(int Start, int Length, IfPart Condition, IfPart WhenTrue, IfPart WhenFalse,
+    bool? BooleanLiteral = null, FormulaReference? BooleanCell = null);
+
+internal sealed record IfPart(int Start, int Length, FormulaReference[] Refs, FormulaOperand[] Operands);
 
 /// <param name="AcceptsText">
 /// The operand sits where Excel compares or joins values (a comparison, &amp;, or an IF-style argument),

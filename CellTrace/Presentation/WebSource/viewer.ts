@@ -118,6 +118,7 @@ function render(focusGrid = false, viewport: NavigationSnapshot | null = null, a
   $('inspector-body').hidden = !target;
   $('formula-list-no-detail').hidden = !!target;
   $('formula-list-open-cell').hidden = !formulaListIsOpen() || !target;
+  $('jump-to-grid').hidden = formulaListIsOpen() || !target;
   if (!target) {
     sourcePreview.clear();
     return;
@@ -145,6 +146,18 @@ function restoreViewport(viewport: NavigationSnapshot) {
 }
 
 // ---- Page wiring ----------------------------------------------------------------------------
+
+$('jump-to-detail').addEventListener('click', () => {
+  const heading = $('detail-title');
+  heading.scrollIntoView({ block: 'start' });
+  heading.focus({ preventScroll: true });
+});
+$('jump-to-grid').addEventListener('click', () => {
+  const selected = $('grid').querySelector<HTMLButtonElement>('.cell[tabindex="0"]');
+  if (!selected) return;
+  selected.focus({ preventScroll: true });
+  keepCellVisible($('sheet-scroll'), $('grid') as HTMLTableElement, selected);
+});
 
 /** The sheet list's entries: every sheet, marking the current one and the ones holding highlighted cells. */
 function sheetListEntries() {

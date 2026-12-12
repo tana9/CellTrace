@@ -106,6 +106,14 @@ public sealed class WorkbookReaderTests
         Assert.That(sampleMissing.Formula, Is.EqualTo("=B3+1"));
         Assert.That(sampleMissing.ValueState, Is.EqualTo(CellValueState.MissingCache));
         Assert.That(sampleMissing.Value, Is.Null);
+        var nestedIf = summary.Cells.Single(c => c.Address == "B24");
+        Assert.That((nestedIf.ValueState, nestedIf.Value), Is.EqualTo((CellValueState.Cached, "3600")));
+        Assert.That(nestedIf.Analysis!.Ifs, Has.Length.EqualTo(2));
+        Assert.That(nestedIf.Analysis.Ifs![0].Condition.Refs.Select(r => r.Addr), Is.EqualTo(["B5"]));
+        Assert.That(nestedIf.Analysis.Ifs[1].Condition.Refs.Select(r => r.Addr), Is.EqualTo(["B8"]));
+        var missingIf = summary.Cells.Single(c => c.Address == "B25");
+        Assert.That(missingIf.ValueState, Is.EqualTo(CellValueState.MissingCache));
+        Assert.That(missingIf.Analysis!.Ifs![0].Condition.Refs.Single().Addr, Is.EqualTo("B6"));
         var structured = summary.Cells.Single(c => c.Address == "B10").Analysis!;
         Assert.That(structured.HasStaticSumRanges, Is.True);
         Assert.That(Enumerable.Single(structured.Refs).Addr, Is.EqualTo("E4:E7"));

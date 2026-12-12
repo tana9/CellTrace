@@ -57,6 +57,8 @@ internal static class SalesSample
         settings.Cell("B5").Value = true;
         settings.Cell("A7").Value = "参照先のシート";
         settings.Cell("B7").Value = "売上明細";
+        settings.Cell("A8").Value = "特別ルートを使用";
+        settings.Cell("B8").Value = false;
         summary.Cell("A3").Value = "売上合計";
         summary.Cell("B3").FormulaA1 = "SUM(SalesAmounts)";
         summary.Cell("A4").Value = "加算額";
@@ -94,6 +96,10 @@ internal static class SalesSample
         summary.Cell("B21").FormulaA1 = "INDIRECT(\"'\"&設定!B7&\"'!E5\")";
         summary.Cell("A22").Value = "非表示シートを参照する例";
         summary.Cell("B22").FormulaA1 = "B3-作業用!B3";
+        summary.Cell("A24").Value = "IFの入れ子と真偽の参照";
+        summary.Cell("B24").FormulaA1 = "IF(設定!B5,IF(設定!B8,'売上明細'!E4,'売上明細'!E5),'売上明細'!E6)";
+        summary.Cell("A25").Value = "IFの条件が未取得";
+        summary.Cell("B25").FormulaA1 = "IF(設定!B6,'売上明細'!E4,'売上明細'!E6)";
         settings.Cell("A6").Value = "保存結果がない数式の例";
         settings.Cell("B6").FormulaA1 = "B3+1";
         summary.Range("B3:B13").Style.NumberFormat.Format = "#,##0";
@@ -123,6 +129,7 @@ internal static class SalesSample
             cell.DataType = null;
             cell.CellValue = new CellValue(value);
         }
+        summary.Descendants<Cell>().Single(cell => cell.CellReference?.Value == "B25").CellValue = null;
         summary.Save();
 
         // Keep this saved formula but deliberately omit its cached value for the demo.

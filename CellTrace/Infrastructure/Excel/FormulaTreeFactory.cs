@@ -86,11 +86,11 @@ internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode,
                     : FormulaNodeKind.Expression,
                 // "&" marks a text join, so INDIRECT can rebuild an address joined from pieces.
                 op == BinaryOperation.Concat ? "&" : null,
-                Children: [left, right]);
+                Children: [left, right], Span: s);
     public FormulaNode Unary(int c, SymbolRange s, UnaryOperation op, FormulaNode node) => op switch
     {
         UnaryOperation.SpillRange or UnaryOperation.ImplicitIntersection => Unsupported("動的なセル範囲は未確定"),
-        _ => new(FormulaNodeKind.Expression, Children: [node])
+        _ => new(FormulaNodeKind.Expression, Children: [node], Span: s)
     };
     public FormulaNode Nested(int c, SymbolRange s, FormulaNode node) => node;
 }

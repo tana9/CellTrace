@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict');
-class E{constructor(tagName='div'){this.tagName=tagName;this.children=[];this.value='';this.dataset={};this.attrs={};this.style={setProperty(k,v){this[k]=v}};this.classList={contains:name=>(this.className??'').split(' ').includes(name),add(){},remove(){}}}append(...c){this.children.push(...c)}insertBefore(child,before){this.children.splice(this.children.indexOf(before),0,child)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}addEventListener(k,v){this[k]=v}focus(){this.focused=true}setPointerCapture(){}getContext(type){if(this.tagName!=='canvas'||type!=='2d')return null;return {font:'',measureText(){return {width:this.font.includes('"Wide"')?8:7}}}}getBoundingClientRect(){return {left:41,top:28,right:133,bottom:56,width:92,height:28}}get tHead(){return {offsetHeight:28}}all(){return [this,...this.children.flatMap(c=>c.all())]}}
+class E{constructor(tagName='div'){this.tagName=tagName;this.children=[];this.value='';this.dataset={};this.attrs={};this.style={setProperty(k,v){this[k]=v}};this.classList={contains:name=>(this.className??'').split(' ').includes(name),add(){},remove(){}}}append(...c){this.children.push(...c)}insertBefore(child,before){this.children.splice(this.children.indexOf(before),0,child)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}addEventListener(k,v){this[k]=v}focus(){this.focused=true}scrollIntoView(){this.scrolled=true}querySelector(selector){if(selector==='button')return this.all().find(n=>n.tagName==='button')??null;if(selector==='.cell[tabindex="0"]')return this.all().find(n=>n.classList.contains('cell')&&n.tabIndex===0)??null;throw Error('Unexpected selector '+selector)}setPointerCapture(){}getContext(type){if(this.tagName!=='canvas'||type!=='2d')return null;return {font:'',measureText(){return {width:this.font.includes('"Wide"')?8:7}}}}getBoundingClientRect(){return {left:41,top:28,right:133,bottom:56,width:92,height:28}}get tHead(){return {offsetHeight:28}}all(){return [this,...this.children.flatMap(c=>c.all())]}}
 const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,document:{documentElement:{clientWidth:1280,clientHeight:840},addEventListener:(type,handler)=>documentEvents[type]=handler,createElement:tag=>new E(tag),getElementById:id=>elements[id]??=new E()},workbook:JSON.parse(fs.readFileSync('CellTrace.Tests/bin/Debug/net11.0-windows/sales-snapshot.json','utf8'))});
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
@@ -55,7 +55,7 @@ elements.address.value='集計!J22';elements.jump.submit({preventDefault(){}});
 key('ArrowRight');key('ArrowDown');a.equal(elements.selected.textContent,'集計!K23');
 console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and viewport shift');
 
-// Excel-style jumps on 集計: B3:B5 filled, B6 blank, B7 filled, B8 blank, B9:B13 filled; used range A1:D22.
+// Excel-style jumps on 集計: B3:B5 filled, B6 blank, B7 filled, B8 blank, B9:B13 filled; used range A1:D25.
 {
  const at=address=>{elements.address.value='集計!'+address;elements.jump.submit({preventDefault(){}});};
  const selected=()=>elements.selected.textContent;
@@ -63,10 +63,10 @@ console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and v
  key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B7','over blanks to the next filled cell');
  key('ArrowDown',{ctrlKey:true});key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B13');
  key('ArrowUp',{ctrlKey:true});a.equal(selected(),'集計!B9');
- at('B22');key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B1048576','past the used range: the sheet edge');
+ at('B25');key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B1048576','past the used range: the sheet edge');
  at('C3');key('ArrowRight',{ctrlKey:true});a.equal(selected(),'集計!D3','nothing filled ahead: the used range edge');
  at('B9');a.equal(key('Home'),true);a.equal(selected(),'集計!A9');
- a.equal(key('End',{ctrlKey:true}),true);a.equal(selected(),'集計!D22');
+ a.equal(key('End',{ctrlKey:true}),true);a.equal(selected(),'集計!D25');
  a.equal(key('Home',{ctrlKey:true}),true);a.equal(selected(),'集計!A1');
  at('B3');a.equal(key('PageDown'),true);a.equal(selected(),'集計!B25');
  a.equal(key('PageUp'),true);a.equal(selected(),'集計!B3');
@@ -1024,6 +1024,49 @@ run(`go(state('集計','B19'))`);
 const trueLink=elements['formula-preview'].children.find(part=>part.textContent==='TRUE');
 trueLink.click();a.equal(elements.selected.textContent,'設定!B5','TRUE links back to the cell it came from');
 console.log('PASS: formula preview shows text and TRUE/FALSE where they are compared, joined or chosen');
+
+{
+ run('loadWorkbook(workbook)');
+ const nodes=()=>elements['if-analysis-content'].all();
+ run("go(state('集計','B17'))");
+ a.equal(elements['if-analysis'].hidden,false);
+ a.equal(elements['formula-warning'].hidden,true,'ordinary conditional advisories are not unresolved references');
+ a.ok(nodes().some(n=>n.textContent?.includes('条件（保存値を代入）')));
+ a.ok(nodes().some(n=>n.textContent?.includes('判定不可')),'comparisons are not guessed');
+ a.ok(nodes().some(n=>n.textContent==='条件: '));
+ a.ok(nodes().some(n=>n.textContent==='真の場合: '));
+ a.ok(nodes().some(n=>n.textContent==='偽の場合: '));
+ a.equal(nodes().filter(n=>n.title==='集計!B3').length,3,'condition and true branch retain their own links');
+ a.ok(nodes().some(n=>n.title==='集計!B4'));
+ run("go(state('集計','B19'))");
+ a.ok(nodes().some(n=>n.textContent?.includes('保存値による分岐の推定: 真の場合')));
+ const ifItem=run("book.sheets.get(norm('集計')).map.get('B19').analysis.ifs[0]");
+ a.match(run('ifEstimate')({...ifItem,booleanLiteral:false}),/偽の場合/);
+ a.match(run('ifEstimate')({...ifItem,booleanCell:{...ifItem.booleanCell,addr:'B6'}}),/判定不可/,'missing formula cache is not treated as false');
+ run("go(state('集計','B24'))");
+ a.equal(elements['if-analysis-content'].children.filter(n=>n.tagName==='section').length,2,'the sample shows each nested IF');
+ a.ok(nodes().some(n=>n.className==='if-branch'));
+ a.ok(nodes().some(n=>n.className==='if-estimate'&&n.attrs['data-state']==='estimated'));
+ a.ok(nodes().some(n=>n.textContent?.includes('保存値による分岐の推定: 真の場合')));
+ a.ok(nodes().some(n=>n.textContent?.includes('保存値による分岐の推定: 偽の場合')));
+ for(const address of ['設定!B5','設定!B8','売上明細!E4','売上明細!E5','売上明細!E6'])
+  a.ok(nodes().some(n=>n.title===address),'the nested sample links '+address);
+ run("go(state('集計','B25'))");
+ a.ok(nodes().some(n=>n.textContent==='〔未取得〕'),'the sample shows the condition has no saved value');
+ a.ok(nodes().some(n=>n.textContent?.includes('判定不可')),'the unsaved condition cannot be estimated');
+ a.ok(nodes().some(n=>n.className==='if-estimate'&&n.attrs['data-state']==='unknown'));
+ run("go(state('集計','B16'))");
+ a.equal(elements['formula-warning'].hidden,false);
+ a.match(elements['formula-warning'].textContent,/参照未確定.*INDIRECT/);
+ elements['jump-to-detail'].click();
+ a.ok(elements['detail-title'].focused&&elements['detail-title'].scrolled);
+ elements['jump-to-grid'].click();
+ a.ok(elements.grid.all().find(n=>n.classList.contains('cell')&&n.tabIndex===0).focused);
+ run("go(state('集計','B3'))");
+ a.equal(elements['if-analysis'].hidden,true);
+ a.equal(elements['formula-warning'].hidden,true);
+}
+console.log('PASS: IF branches show separate references and conservative saved-value estimates');
 
 // Sheet list: every sheet in order, the current one marked, filter by name, Enter jumps, Esc closes.
 {
