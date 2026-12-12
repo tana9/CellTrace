@@ -865,15 +865,19 @@ console.log('PASS: the list starts on the sheet being viewed and follows it, unt
 
 {
  const text=(address,value,valueType='Text')=>({address,value,valueType,valueState:'input'});
- run(`loadWorkbook(${JSON.stringify({fileName:'Spill.xlsx',sheets:[{name:'S',mergedRanges:['E1:F1'],cells:[
-  text('A1','a long heading'),text('C1','next'),text('A2','runs to the merge'),text('A3','12345','Number'),text('A4','')
+ // B is wider in Excel and G is hidden there.
+ run(`loadWorkbook(${JSON.stringify({fileName:'Spill.xlsx',sheets:[{name:'S',mergedRanges:['E1:F1'],columnWidths:[{firstColumn:2,lastColumn:2,width:20,isHidden:false},{firstColumn:7,lastColumn:7,width:9,isHidden:true}],cells:[
+  text('A1','a long heading'),text('C1','next'),text('A2','runs to the merge'),text('A3','12345','Number'),text('A4',''),text('G1','hidden text')
  ]}]})})`);
  const spill=addr=>run(`grid.cells.find(c=>c.label===${JSON.stringify(addr)}).spill`);
  const width=run('defaultColumnWidth');
- a.equal(spill('A1'),width,'text runs over the empty B1 and stops at C1');
+ const columnB=run("columnWidth(book.sheets.get(norm('S')),2)");
+ a.ok(columnB>width,'B keeps its wider Excel width');
+ a.equal(spill('A1'),columnB,'text runs over the empty B1, as wide as B is, and stops at C1');
  a.equal(spill('C1'),width,'and C1 runs over D1 up to the merged E1:F1');
  a.equal(spill('A3'),0,'numbers stay in their cells');
  a.equal(spill('A4'),0,'empty text has nothing to run over');
+ a.equal(spill('G1'),0,"a hidden column's text does not run over its neighbours");
  a.equal(run("grid.cells.find(c=>c.label==='A1').button.className.includes('spills')"),true);
  run("go(state('S','B1'))");
  a.equal(run("grid.cells.find(c=>c.label==='A1').button.className.includes('spills')"),true,'moving keeps the run-over');
@@ -1321,8 +1325,9 @@ console.log('PASS: formula preview shows text and TRUE/FALSE where they are comp
  run("go(state('集計','B19'))");
  a.ok(nodes().some(n=>n.textContent?.includes('保存値による分岐の推定: 真の場合')));
  const ifItem=run("book.sheets.get(norm('集計')).map.get('B19').analysis.ifs[0]");
- a.match(run('ifEstimate')({...ifItem,booleanLiteral:false}),/偽の場合/);
- a.match(run('ifEstimate')({...ifItem,booleanCell:{...ifItem.booleanCell,addr:'B6'}}),/判定不可/,'missing formula cache is not treated as false');
+ const estimateOf=item=>run('ifEstimate')(run('ifEstimateValue')(item));
+ a.match(estimateOf({...ifItem,booleanLiteral:false}),/偽の場合/);
+ a.match(estimateOf({...ifItem,booleanCell:{...ifItem.booleanCell,addr:'B6'}}),/判定不可/,'missing formula cache is not treated as false');
  run("go(state('集計','B24'))");
  a.equal(elements['if-analysis-content'].children.filter(n=>n.tagName==='section').length,2,'the sample shows each nested IF');
  a.ok(nodes().some(n=>n.className==='if-branch'));

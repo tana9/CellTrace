@@ -73,12 +73,11 @@ function prepareSheets(
 /** Every formula's references, with the targets its INDIRECT calls had when saved (read from book.sheets). */
 function indexFormulas(sheets: readonly SheetDto[]): Map<CellId, IndexedFormula> {
   const index = new Map<CellId, IndexedFormula>();
-  const sheetName = (name: string) => book.sheets.get(norm(name))?.name ?? null;
   for (const s of sheets)
     for (const c of s.cells) {
       if (!c.analysis) continue;
       const indirect = c.analysis.operands?.some(o => o.indirect)
-        ? indirectReferences(c.analysis, cell, { sheet: s.name, sheetName })
+        ? indirectReferences(c.analysis, cell, formulaContext(s.name))
         : [];
       const refs = indirect.length ? [...c.analysis.refs, ...indirect] : c.analysis.refs;
       index.set(cellId(s.name, c.address), { sheet: s.name, addr: c.address, ...c.analysis, refs, order: index.size });

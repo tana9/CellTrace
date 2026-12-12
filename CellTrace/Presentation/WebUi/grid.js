@@ -153,8 +153,7 @@ function renderColumnHeaders(sheet, first, last, table, scroll) {
     };
     for (let column = first; column <= last; column++) {
         const col = el('col'), th = el('th', ab(column)), handle = el('span');
-        if (excelColumnWidth(sheet, column) === 0)
-            th.className = 'column-hidden';
+        th.className = columnHeadClass(sheet, column, undefined);
         col.style.width = width(column) + 'px';
         columns.append(col);
         th.scope = 'col';
@@ -165,8 +164,7 @@ function renderColumnHeaders(sheet, first, last, table, scroll) {
         attachColumnResizer(handle, () => width(column), pixels => {
             sheet.widths.set(column, pixels);
             col.style.width = pixels + 'px';
-            const active = pt(here().addr)?.c === column;
-            th.className = [active ? 'active-head' : '', pixels === 0 ? 'column-hidden' : ''].filter(Boolean).join(' ');
+            th.className = columnHeadClass(sheet, column, pt(here().addr)?.c);
             updateGridWidth();
             if (grid)
                 applyGridSpill(grid);

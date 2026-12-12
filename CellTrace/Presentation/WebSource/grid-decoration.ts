@@ -21,11 +21,7 @@ function decorateGrid(
     if (selected) selection = b;
   }
   for (const [row, th] of view.rowHeads) th.className = row === p.r ? 'active-head' : '';
-  for (const [column, th] of view.columnHeads) {
-    th.className = [column === p.c ? 'active-head' : '', columnIsHidden(view.sheet, column) ? 'column-hidden' : '']
-      .filter(Boolean)
-      .join(' ');
-  }
+  for (const [column, th] of view.columnHeads) th.className = columnHeadClass(view.sheet, column, p.c);
   return selection;
 }
 /** A cell's classes and its tooltip, which is also its label. */
@@ -60,6 +56,12 @@ function cellDecoration(sheet: ViewerSheet, gridCell: GridCell, selected: boolea
     text += '（影響先）';
   }
   return { className, text };
+}
+/** A column head's classes: the selected cell's column, and a column hidden in Excel or dragged to nothing. */
+function columnHeadClass(sheet: ViewerSheet, column: number, activeColumn: number | undefined): string {
+  return [column === activeColumn ? 'active-head' : '', columnIsHidden(sheet, column) ? 'column-hidden' : '']
+    .filter(Boolean)
+    .join(' ');
 }
 function isHighlightedCell(
   r: number,

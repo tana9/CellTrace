@@ -27,6 +27,10 @@ const pinnedCells = new Map();
 const historyLimit = 60;
 const impactPageSize = 50;
 const sheetKey = (s) => findSheetName(s, book.sheets);
+/** The formula's sheet, and the workbook's sheet names for the sheets its text names. */
+function formulaContext(sheet) {
+    return { sheet, sheetName: name => book.sheets.get(norm(name))?.name ?? null };
+}
 function cell(s, a) {
     return book.sheets.get(norm(s))?.map.get(a);
 }

@@ -39,6 +39,10 @@ const historyLimit = 60;
 const impactPageSize = 50;
 
 const sheetKey = (s: string) => findSheetName(s, book.sheets);
+/** The formula's sheet, and the workbook's sheet names for the sheets its text names. */
+function formulaContext(sheet: string): FormulaPreviewContext {
+  return { sheet, sheetName: name => book.sheets.get(norm(name))?.name ?? null };
+}
 function cell(s: string, a: string) {
   return book.sheets.get(norm(s))?.map.get(a);
 }

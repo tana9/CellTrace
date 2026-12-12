@@ -75,7 +75,7 @@ function renderFormulaLinks(currentSheet, cellSnapshot) {
         return;
     }
     const operands = cellSnapshot.analysis?.operands;
-    const context = { sheet: currentSheet, sheetName: (name) => book.sheets.get(norm(name))?.name ?? null };
+    const context = formulaContext(currentSheet);
     $('formula').replaceChildren(...formulaReferenceParts(formula, operands, cell, context).map(part => formulaPart(part, currentSheet, true)));
     $('formula-preview').replaceChildren(...formulaValueParts(formula, operands, cell, context).map(part => formulaPart(part, currentSheet, false)));
 }
