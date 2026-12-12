@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
@@ -117,6 +117,80 @@ public sealed class WorkbookViewerUiTests
         });
     }
 
+    [Test]
+    public void DrawsIconsAndRunsTheMainOperationsWithoutBlockedContent()
+    {
+        RunViewer(async browser =>
+        {
+            Assert.That(await EvaluateAsync<string[]>(browser, """
+                (() => {
+                    const done = [];
+                    go(state('集計', 'B3'));
+                    document.querySelector('#trace').click();
+                    if (nav.mode === 'trace' && document.querySelector('#trace-tree').textContent.includes('SalesAmounts'))
+                        done.push('trace');
+                    document.querySelector('#impact').click();
+                    if (nav.mode === 'impact') done.push('impact');
+                    document.querySelector('#sheet-list-toggle').click();
+                    if (!document.querySelector('#sheet-list').hidden) done.push('sheets');
+                    document.querySelector('#sheet-list-toggle').click();
+                    document.querySelector('#pin-current').click();
+                    if (document.querySelector('#pinned-list').children.length > 0) done.push('pin');
+                    document.querySelector('#workbook-view-formulas').click();
+                    if (!document.querySelector('#formula-list-panel').hidden) done.push('formulas');
+                    document.querySelector('#formula-list-close').click();
+                    return done;
+                })()
+                """), Is.EqualTo(new[] { "trace", "impact", "sheets", "pin", "formulas" }),
+                "The main panels open on the real page.");
+
+            await Task.Delay(300);
+            Assert.That(await EvaluateAsync<string[]>(browser, "window.cellTraceViolations"), Is.Empty,
+                "The page's content security policy blocks nothing it uses.");
+
+            var icons = await EvaluateAsync<IconBox[]>(browser, """
+                [...document.querySelectorAll('#back, #forward, #history-toggle')]
+                    .map(button => button.getBoundingClientRect())
+                    .filter(box => box.width > 0)
+                    .map(box => ({ X: box.x, Y: box.y, Width: box.width, Height: box.height }))
+                """);
+            Assert.That(icons, Is.Not.Empty, "The history buttons show.");
+            foreach (var icon in icons)
+            {
+                var share = await IconShareAsync(browser, icon);
+                Assert.That(share, Is.InRange(0.05, 0.8),
+                    $"An icon draws its shape: not blank, and not a filled square ({share:P0} drawn at {icon}).");
+            }
+        });
+    }
+
+    private sealed record IconBox(double X, double Y, double Width, double Height);
+
+    /// <summary>
+    /// The share of the pixels in the middle 16px of a button, where its icon is drawn, that are not white, from a
+    /// screenshot of the real page. A blocked icon image leaves none, or fills the whole square.
+    /// </summary>
+    private static async Task<double> IconShareAsync(CoreWebView2 browser, IconBox box)
+    {
+        var parameters = JsonSerializer.Serialize(new
+        {
+            format = "png",
+            clip = new { x = box.X + box.Width / 2 - 8, y = box.Y + box.Height / 2 - 8, width = 16, height = 16, scale = 1 }
+        });
+        using var shot = JsonDocument.Parse(await browser.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", parameters));
+        var png = Convert.FromBase64String(shot.RootElement.GetProperty("data").GetString()!);
+        var frame = System.Windows.Media.Imaging.BitmapDecoder.Create(new MemoryStream(png),
+            System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames[0];
+        var pixels = new System.Windows.Media.Imaging.FormatConvertedBitmap(frame, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        var bytes = new byte[pixels.PixelWidth * pixels.PixelHeight * 4];
+        pixels.CopyPixels(bytes, pixels.PixelWidth * 4, 0);
+        var drawn = 0;
+        for (var i = 0; i < bytes.Length; i += 4)
+            if (Math.Min(bytes[i], Math.Min(bytes[i + 1], bytes[i + 2])) < 200)
+                drawn++;
+        return drawn / (double)(bytes.Length / 4);
+    }
+
     private static void RunViewer(Func<CoreWebView2, Task> scenario)
     {
         if (Environment.GetEnvironmentVariable("CELLTRACE_RUN_UI_TESTS") != "1")
@@ -147,6 +221,13 @@ public sealed class WorkbookViewerUiTests
                 window.Show();
                 RunWithDispatcher(async () =>
                 {
+                    // Record every blocked load or script from the page's start, before the viewer navigates to it.
+                    await preview.EnsureCoreWebView2Async().WaitAsync(TimeSpan.FromSeconds(30));
+                    await preview.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync("""
+                        window.cellTraceViolations = [];
+                        document.addEventListener('securitypolicyviolation', event =>
+                            window.cellTraceViolations.push(event.effectiveDirective + ' ' + event.blockedURI));
+                        """);
                     await viewer.InitializeAsync().WaitAsync(TimeSpan.FromSeconds(30));
                     var sample = Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx");
                     var workbook = new ClosedXmlWorkbookReader().Read(sample);
