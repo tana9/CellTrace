@@ -790,12 +790,16 @@ console.log('PASS: workbook and column counts, bounded formula list, review/sear
  a.equal(e('sheet').value,':current');
  a.equal(e('sheet').children[0].textContent,'表示中のシート（Inputs・0件）');
  a.equal(e('rows').children.length,0);
+ a.equal(e('pager').hidden,true,'one page needs no pager');
  a.equal(elements['formula-match-nav'].hidden,true,'following the sheet is not a search to step through');
  run("go(state('Orders','E2'))");
  a.equal(e('sheet').children[0].textContent,'表示中のシート（Orders・206件）','the list follows the sheet');
  a.equal(e('rows').children.length,100);
  a.equal(e('count').textContent,'1〜100件 / 206件');
+ a.equal(e('table').classList.contains('one-sheet'),true,'one sheet\'s list hides the sheet column');
+ a.equal(e('pager').hidden,false,'a second page shows the pager');
  e('sheet').value='';e('sheet').change();
+ a.equal(e('table').classList.contains('one-sheet'),false,'全シート shows the sheet column');
  run("go(state('Inputs','B2'))");
  a.equal(e('count').textContent,'1〜100件 / 206件','全シート stays when the sheet changes');
  e('sheet').value='Orders';e('sheet').change();
@@ -814,6 +818,24 @@ console.log('PASS: workbook and column counts, bounded formula list, review/sear
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: the list starts on the sheet being viewed and follows it, until a sheet or 全シート is chosen');
+
+{
+ const text=(address,value,valueType='Text')=>({address,value,valueType,valueState:'input'});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Spill.xlsx',sheets:[{name:'S',mergedRanges:['E1:F1'],cells:[
+  text('A1','a long heading'),text('C1','next'),text('A2','runs to the merge'),text('A3','12345','Number'),text('A4','')
+ ]}]})})`);
+ const spill=addr=>run(`grid.cells.find(c=>c.label===${JSON.stringify(addr)}).spill`);
+ const width=run('defaultColumnWidth');
+ a.equal(spill('A1'),width,'text runs over the empty B1 and stops at C1');
+ a.equal(spill('C1'),width,'and C1 runs over D1 up to the merged E1:F1');
+ a.equal(spill('A3'),0,'numbers stay in their cells');
+ a.equal(spill('A4'),0,'empty text has nothing to run over');
+ a.equal(run("grid.cells.find(c=>c.label==='A1').button.className.includes('spills')"),true);
+ run("go(state('S','B1'))");
+ a.equal(run("grid.cells.find(c=>c.label==='A1').button.className.includes('spills')"),true,'moving keeps the run-over');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: text runs over the empty cells on its right, up to the next cell with content or a merged area');
 
 {
  const shaped=(address,formula,shape,extra={})=>({address,formula,value:'1',valueType:'Number',valueState:'cached',formulaShape:shape,...extra});

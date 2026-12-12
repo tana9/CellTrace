@@ -79,7 +79,44 @@ function buildGrid(s, frame) {
         body.append(tr);
     }
     table.replaceChildren(colgroup, head, body);
-    return { sheet: s, r0, c0, rows, columns, cells, rowHeads, columnHeads };
+    const view = { sheet: s, r0, c0, rows, columns, cells, rowHeads, columnHeads };
+    applyGridSpill(view);
+    return view;
+}
+/**
+ * Text runs into the empty cells on its right, as in Excel: up to the next cell with content, a merged area
+ * or the window's edge. Numbers, dates, TRUE/FALSE and errors stay in their cells.
+ */
+function spillWidth(view, gridCell, mergeAt) {
+    const { r, c, item, merge } = gridCell;
+    if (merge || item?.valueType !== 'Text' || !display(item))
+        return 0;
+    let width = 0;
+    for (let j = c + 1; j < view.c0 + view.columns; j++) {
+        if (mergeAt[(r - view.r0) * view.columns + (j - view.c0)] || cell(view.sheet.name, a1(r, j)))
+            break;
+        width += view.sheet.widths.get(j) ?? defaultColumnWidth;
+    }
+    return width;
+}
+/** Sets how far each text cell runs over; again after a column is resized. */
+function applyGridSpill(view) {
+    const mergeAt = mergesInWindow(view.sheet.merges, view);
+    for (const gridCell of view.cells) {
+        gridCell.spill = spillWidth(view, gridCell, mergeAt);
+        if (!gridCell.spill && !gridCell.spillText)
+            continue;
+        if (!gridCell.spillText) {
+            gridCell.spillText = el('span', display(gridCell.item));
+            gridCell.spillText.className = 'cell-text';
+            gridCell.button.replaceChildren(gridCell.spillText);
+        }
+        gridCell.button.style.setProperty('--spill', gridCell.spill + 'px');
+        if (gridCell.spill)
+            gridCell.button.classList.add('spills');
+        else
+            gridCell.button.classList.remove('spills');
+    }
 }
 // The cell drawn at row r, column c; a merged area shows its top-left cell.
 function gridCellAt(sheet, r, c, merge) {
@@ -92,6 +129,7 @@ function gridCellAt(sheet, r, c, merge) {
         merge,
         item,
         title: cellName(sheet, label) + (item ? ': ' + display(item) : ''),
+        spill: 0,
     };
 }
 // The table cell holding the cell's button; a merged area spans up to the window's last row and column.
@@ -138,6 +176,7 @@ function cellDecoration(sheet, gridCell, selected, highlight) {
     const dependent = isHighlightedCell(r, c, merge, highlight.dependents, null);
     let className = 'cell' +
         (item?.valueType === 'Number' ? ' number' : '') +
+        (gridCell.spill ? ' spills' : '') +
         (selected ? ' selected' : '') +
         (highlighted ? ' ref' : '') +
         (dependent ? ' dependent' : '');
@@ -190,6 +229,8 @@ function renderColumnHeaders(widths, first, last, table, scroll) {
             widths.set(column, pixels);
             col.style.width = pixels + 'px';
             updateGridWidth();
+            if (grid)
+                applyGridSpill(grid);
         }, scroll);
         th.append(handle);
         top.append(th);

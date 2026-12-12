@@ -11,6 +11,10 @@ interface GridCell {
   merge?: Bounds;
   item?: CellDto;
   title: string;
+  /** How many pixels the cell's text may run into the empty cells on its right; 0 keeps it in its cell. */
+  spill: number;
+  /** The text in its own element, once it may run over: the button clips it, this element does not. */
+  spillText?: HTMLElement;
 }
 interface GridView {
   sheet: ViewerSheet;
@@ -105,7 +109,39 @@ function buildGrid(s: ViewerSheet, frame: GridFrame): GridView {
     body.append(tr);
   }
   table.replaceChildren(colgroup, head, body);
-  return { sheet: s, r0, c0, rows, columns, cells, rowHeads, columnHeads };
+  const view = { sheet: s, r0, c0, rows, columns, cells, rowHeads, columnHeads };
+  applyGridSpill(view);
+  return view;
+}
+/**
+ * Text runs into the empty cells on its right, as in Excel: up to the next cell with content, a merged area
+ * or the window's edge. Numbers, dates, TRUE/FALSE and errors stay in their cells.
+ */
+function spillWidth(view: GridView, gridCell: GridCell, mergeAt: readonly (Bounds | undefined)[]): number {
+  const { r, c, item, merge } = gridCell;
+  if (merge || item?.valueType !== 'Text' || !display(item)) return 0;
+  let width = 0;
+  for (let j = c + 1; j < view.c0 + view.columns; j++) {
+    if (mergeAt[(r - view.r0) * view.columns + (j - view.c0)] || cell(view.sheet.name, a1(r, j))) break;
+    width += view.sheet.widths.get(j) ?? defaultColumnWidth;
+  }
+  return width;
+}
+/** Sets how far each text cell runs over; again after a column is resized. */
+function applyGridSpill(view: GridView) {
+  const mergeAt = mergesInWindow(view.sheet.merges, view);
+  for (const gridCell of view.cells) {
+    gridCell.spill = spillWidth(view, gridCell, mergeAt);
+    if (!gridCell.spill && !gridCell.spillText) continue;
+    if (!gridCell.spillText) {
+      gridCell.spillText = el('span', display(gridCell.item!));
+      gridCell.spillText.className = 'cell-text';
+      gridCell.button.replaceChildren(gridCell.spillText);
+    }
+    gridCell.button.style.setProperty('--spill', gridCell.spill + 'px');
+    if (gridCell.spill) gridCell.button.classList.add('spills');
+    else gridCell.button.classList.remove('spills');
+  }
 }
 
 // The cell drawn at row r, column c; a merged area shows its top-left cell.
@@ -120,6 +156,7 @@ function gridCellAt(sheet: string, r: number, c: number, merge: Bounds | undefin
     merge,
     item,
     title: cellName(sheet, label) + (item ? ': ' + display(item) : ''),
+    spill: 0,
   };
 }
 
@@ -167,6 +204,7 @@ function cellDecoration(sheet: ViewerSheet, gridCell: GridCell, selected: boolea
   let className =
     'cell' +
     (item?.valueType === 'Number' ? ' number' : '') +
+    (gridCell.spill ? ' spills' : '') +
     (selected ? ' selected' : '') +
     (highlighted ? ' ref' : '') +
     (dependent ? ' dependent' : '');
@@ -231,6 +269,7 @@ function renderColumnHeaders(
         widths.set(column, pixels);
         col.style.width = pixels + 'px';
         updateGridWidth();
+        if (grid) applyGridSpill(grid);
       },
       scroll,
     );

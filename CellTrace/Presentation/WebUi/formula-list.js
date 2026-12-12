@@ -370,6 +370,10 @@ function renderFormulaListPager(start, end) {
         : lines === cells
             ? range + '件 / ' + formulaCountText(cells) + '件'
             : range + '行 / ' + formulaCountText(lines) + '行（数式' + formulaCountText(cells) + '件）';
+    // The pager's row shows only when there is another page; the count sits with the filters.
+    $('formula-list-pager').hidden = lines <= formulaListPageSize;
+    // One sheet's formulas need no sheet column.
+    $('formula-list-table').className = 'formula-list-table' + (formulaListSheet() ? ' one-sheet' : '');
     $('formula-list-empty').hidden = cells > 0;
     $('formula-list-empty').textContent = !formulaList.inventory?.total
         ? 'このブックに数式はありません。'

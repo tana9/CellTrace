@@ -13,7 +13,7 @@ namespace CellTrace.Presentation.ViewModels;
 /// </summary>
 internal sealed partial class MainWindowViewModel : ObservableObject
 {
-    private const string ReadOnlyStatus = "読み取り専用";
+    private const string ReadOnlyStatus = "読み取り専用 · 再計算なし";
 
     private readonly OpenWorkbook _openWorkbook;
     private readonly ExportWorkbookReport _exportReport;

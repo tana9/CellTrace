@@ -106,7 +106,7 @@ public sealed class MainWindowViewModelTests : IDisposable
 
         await state.AttachViewAsync(view);
         Assert.That(Enumerable.Single(view.Shown).FileName, Is.EqualTo("起動時.xlsx"));
-        Assert.That(state.Status, Is.EqualTo("読み取り専用"));
+        Assert.That(state.Status, Is.EqualTo("読み取り専用 · 再計算なし"));
         Assert.That(state.HasLoadError, Is.False);
     }
 
@@ -131,7 +131,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         Assert.That(view.Shown.Select(w => w.FileName), Is.EqualTo(["三つ目.xlsx"]));
         Assert.That(state.HasLoadError, Is.False);
         Assert.That(state.IsBusy, Is.False);
-        Assert.That(state.Status, Is.EqualTo("読み取り専用"));
+        Assert.That(state.Status, Is.EqualTo("読み取り専用 · 再計算なし"));
     });
 
     [Test]
@@ -154,7 +154,7 @@ public sealed class MainWindowViewModelTests : IDisposable
 
         state.DismissLoadErrorCommand.Execute(null);
         Assert.That(state.HasLoadError, Is.False);
-        Assert.That(state.Status, Is.EqualTo("読み取り専用"));
+        Assert.That(state.Status, Is.EqualTo("読み取り専用 · 再計算なし"));
 
         reader.Failure = new InvalidOperationException("parser bug");
         await state.OpenAsync(Workbook("変.xlsx"));

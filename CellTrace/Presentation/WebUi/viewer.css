@@ -13,12 +13,15 @@ p{margin:0;color:var(--sub)}
 .swatch{width:9px;height:9px;border:1px solid #178262;border-radius:2px;background:var(--accent-bg)}.swatch.ref{border-color:#3683bd;background:var(--link-bg)}.swatch.dependent{border:1px dashed var(--dependent);background:var(--dependent-bg)}.swatch.review{border-color:#d9e3de;background:#fff;box-shadow:inset 3px 0 #ca801c}.swatch.note{position:relative;border-color:#d9e3de;background:#fff}.swatch.note::after{content:"";position:absolute;top:-1px;right:-1px;border-top:6px solid #7455a7;border-left:6px solid transparent}
 .bar{padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}.actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.actions label{font-size:11px;color:var(--sub);font-weight:650;margin-left:4px}
 button,input{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #cad9d1;background:white;border-radius:7px;padding:5px 9px;line-height:1.4}button:hover{background:#f1f8f4}button:focus-visible,input:focus-visible{outline:2px solid #087354;outline-offset:2px}button:disabled{opacity:.48;cursor:default}input{padding:5px 8px;border:1px solid #b9ccc1;border-radius:7px;width:124px;font:12px/1.7 Consolas,monospace}input[aria-invalid=true]{border-color:#a23623}
-.scroll{overflow:auto;max-height:max(250px,calc(100vh - 208px));scrollbar-color:#b4c6bd #f4f7f5}
+.scroll{overflow:auto;max-height:max(250px,calc(100vh - 155px));scrollbar-color:#b4c6bd #f4f7f5}
 .grid{border-spacing:0;table-layout:fixed;isolation:isolate}.grid thead{position:sticky;top:0;z-index:3}.grid td,.grid th{border-right:1px solid var(--line);border-bottom:1px solid var(--line);height:28px;padding:0}
 .grid th{background:#f0f5f2;color:#4e685d;font-size:11px;font-weight:650;text-align:center}.grid th:first-child{width:41px;position:sticky;left:0;z-index:2}.grid thead th:first-child{z-index:4}.grid th.active-head{background:#dcf0e5;color:#04563f;font-weight:750}
 .grid td{background:#fff}.grid .merged{background:#eaf3ee}.grid .sum{color:#0b5241;font-weight:660}
 .cell{width:100%;height:27px;border:0;border-radius:0;background:transparent;padding:1px 7px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 .cell.number{text-align:right;font-variant-numeric:tabular-nums}.cell:hover{background:#f1f7f3}.cell.ref{background:var(--link-bg);box-shadow:inset 0 0 0 1px #4b8dbb}.cell.selected{box-shadow:inset 0 0 0 2px #087354;background:var(--accent-bg)}.cell.selected.ref{box-shadow:inset 0 0 0 2px #087354,inset 0 0 0 4px #a4cbe7}.cell.dependent{background:var(--dependent-bg);outline:1px dashed var(--dependent);outline-offset:-2px}.cell:focus-visible{outline-offset:-3px}.merged .cell{font-weight:700}
+/* Text runs over the empty cells on its right as in Excel; clicks there still reach those cells. */
+.cell-text{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell.spills{overflow:visible}.cell.spills .cell-text{position:relative;z-index:1;width:max-content;max-width:calc(100% + var(--spill,0px));pointer-events:none}
 .cell.jump-target{--jump-outline:#00593f;animation:jump-target-outline .65s ease-out}
 @keyframes jump-target-outline{
   0%,25%{outline:4px solid var(--jump-outline);outline-offset:-4px}
@@ -27,7 +30,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #
 @media(prefers-reduced-motion:reduce){.cell.jump-target{animation-timing-function:steps(1,end)}}
 @media(forced-colors:active){.cell.jump-target{--jump-outline:Highlight}}
 .sheet-foot{background:#fbfdfb;border-top:1px solid var(--rule)}.tabs{display:flex;align-items:center;gap:6px;overflow:auto;padding:8px 11px}.tabs button{flex:none;white-space:nowrap;font-size:12px;border-color:transparent;background:transparent;color:#4a655a}.tabs button[aria-current=true]{background:var(--accent-bg);color:#055c44;border-color:#a9cfbf;font-weight:700}
-.status{padding:0 12px 8px;min-height:23px;font-size:11px;color:var(--sub)}
+/* The visible range and short notices sit in the sheet tabs' row, before 数式一覧. */
+.status{flex:0 1 auto;min-width:0;padding-inline:8px;font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inspector-body{padding:10px 14px 14px}
 .selection-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:8px}
 .summary{background:#f5faf7;border-left:3px solid #b7d9ca;border-radius:0 7px 7px 0;padding:5px 10px 7px;margin:0 0 12px}
@@ -41,6 +45,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #
 main:has(>#welcome:not([hidden])){min-height:100vh;display:flex;flex-direction:column}main:has(>#welcome:not([hidden]))>.welcome{flex:1}
 .welcome{min-height:270px;display:grid;place-items:center;padding:28px;text-align:center;border-style:dashed;background:#fcfefc}.welcome h2{margin:8px 0 6px}.welcome-mark{font-size:22px;color:#0b6c51;font-weight:700}.welcome p+p{margin-top:8px}
 footer{margin-top:12px;color:var(--sub);font-size:11px}
+/* In the app the window's header says so; only an exported report, which has no header, keeps the footer. */
+html:not(.celltrace-report) footer{display:none}
 @media(max-width:850px){main{padding:15px 11px}.layout{grid-template-columns:1fr;gap:14px}.panel-splitter{display:none}.scroll{max-height:420px}}
 @media(forced-colors:active){.cell.selected{outline:2px solid Highlight;outline-offset:-2px}.cell.ref:not(.selected){outline:1px dashed LinkText;outline-offset:-2px}.cell.dependent,.swatch.dependent{outline:2px dotted CanvasText;outline-offset:-3px}.segment button[aria-pressed=true],.tabs button[aria-current=true]{border:1px solid Highlight}}
 .tabs button.has-reference::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:6px;border-radius:50%;background:var(--link);vertical-align:middle}
@@ -113,7 +119,7 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 /* At the end of the sheet tabs, right above where the list opens. */
 .formula-list-toggle{flex:none;margin-inline:6px 11px}
 /* The formula list below the sheet: the sheet gives up the list's height, and the boundary between them drags. */
-.formula-docked #sheet-scroll{max-height:max(160px,calc(100vh - 330px - var(--formula-dock,260px)))}
+.formula-docked #sheet-scroll{max-height:max(160px,calc(100vh - 275px - var(--formula-dock,260px)))}
 .formula-docked #formula-list-scroll{height:var(--formula-dock,260px);max-height:none}
 .formula-docked #formula-list-panel{border-top:1px solid var(--rule)}
 .formula-dock-splitter{position:relative;height:9px;margin-top:-1px;cursor:row-resize;touch-action:none;background:#f3f7f5;border-top:1px solid var(--rule)}
@@ -140,7 +146,7 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 /* The filters, the check and the layout buttons share one row; the buttons keep to its end. */
 .formula-list-review-status{color:var(--sub)}.formula-list-review-status:empty{display:none}
 .formula-list-filters button,.formula-list-pager button,#formula-list-open-cell{font-size:11px}
-.formula-list-scroll{overflow:auto;max-height:max(230px,calc(100vh - 265px))}
+.formula-list-scroll{overflow:auto;max-height:max(230px,calc(100vh - 237px))}
 .formula-list-table{width:100%;min-width:495px;border-spacing:0;table-layout:fixed;text-align:left;font-size:12px}
 .formula-list-table thead{position:sticky;top:0;z-index:1;background:#f0f5f2}
 .formula-list-table th,.formula-list-table td{padding:5px 7px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -166,10 +172,14 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .formula-match-query{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .formula-match-query:empty{display:none}
 #formula-match-position{min-width:74px;text-align:center;font-variant-numeric:tabular-nums}
-.formula-list-pager{justify-content:space-between;color:var(--sub);border-top:1px solid var(--line)}
+.formula-list-pager{justify-content:flex-end;color:var(--sub);border-top:1px solid var(--line)}
+.formula-list-count{margin-inline-start:auto;color:var(--sub);font-weight:600}.formula-list-count+.formula-list-expand{margin-inline-start:0}
+/* A list of one sheet hides the sheet column; the selected line's mark moves to the address. */
+.formula-list-table.one-sheet :is(th,td):first-child{display:none}
+.formula-list-table.one-sheet tbody tr[data-selected=true] td:nth-child(2){box-shadow:inset 3px 0 var(--accent)}
 .formula-list-empty{padding:12px 14px;font-size:12px}
 @media(max-width:850px){.formula-list-scroll{max-height:380px}}
-@media(forced-colors:active){.formula-list-table tbody tr[data-selected=true] td:first-child{border-bottom:2px solid Highlight}}
+@media(forced-colors:active){.formula-list-table tbody tr[data-selected=true] td:first-child,.formula-list-table.one-sheet tbody tr[data-selected=true] td:nth-child(2){border-bottom:2px solid Highlight}}
 
 #review-toggle,.review-detail,.review-panel{color:#704811;background:#fff9ec;border:1px solid #ebd6a8;border-radius:7px}
 #review-toggle{font-size:11px;font-weight:700}

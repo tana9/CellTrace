@@ -109,7 +109,7 @@ function installFormulaDockSplitter(layout: HTMLElement, handle: HTMLElement) {
   const { min } = formulaDockHeights,
     minSheetHeight = 160,
     // The page around the sheet and the list: header, jump bar, sheet tabs, the list's filters and pager.
-    chrome = 330;
+    chrome = 275;
   const setting = localSetting('celltrace.formulaDockHeight');
   const shared = () => (globalThis.innerHeight ?? 900) - chrome;
   const limit = () => Math.max(min, shared() - minSheetHeight);
