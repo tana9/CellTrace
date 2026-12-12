@@ -218,6 +218,11 @@ function cellDecoration(sheet: ViewerSheet, gridCell: GridCell, selected: boolea
     (dependent ? ' dependent' : '');
   let text = title;
   let labelled = false;
+  if (pinnedCells.has(cellId(sheet.name, label))) {
+    className += ' pinned';
+    text += '（ピン留め）';
+    labelled = true;
+  }
   if (item?.annotations?.length) {
     className += ' has-annotation';
     text += '（メモ・コメントあり）';

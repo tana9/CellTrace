@@ -11,12 +11,19 @@ function togglePinnedCell(target) {
         pinnedCells.set(key, target);
     renderPinnedCells();
     renderPinButton();
+    markPinnedCells();
 }
 function unpinCell(key) {
     pinnedCells.delete(key);
     renderPinnedCells();
     renderPinButton();
+    markPinnedCells();
     $('pin-current').focus({ preventScroll: true });
+}
+/** The sheet marks its pinned cells: they are redrawn as a pin comes or goes. */
+function markPinnedCells() {
+    if (nav.current && !formulaList.open)
+        render();
 }
 function renderPinButton() {
     const pinButton = $('pin-current');

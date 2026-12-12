@@ -312,3 +312,7 @@ html:not(.celltrace-report) #workspace:not(.formula-docked) #formula-list-scroll
 .cell-menu-hint{margin-inline-start:auto;color:var(--sub);font-size:11px}
 .cell-menu-separator{height:1px;margin:4px 6px;background:var(--line)}
 @media(forced-colors:active){.cell-menu button:focus{outline:2px solid Highlight;outline-offset:-2px}}
+/* A pinned cell: a blue corner at the top left, apart from the comment's corner at the top right. */
+.cell.pinned{position:relative}.cell.pinned::before,.swatch.pin::before{content:"";position:absolute;top:0;left:0;border-top:11px solid #2f6fae;border-right:11px solid transparent;pointer-events:none}
+.swatch.pin{position:relative;overflow:hidden;border-color:#d9e3de;background:#fff}.swatch.pin::before{border-top-width:6px;border-right-width:6px}
+@media(forced-colors:active){.cell.pinned::before,.swatch.pin::before{border-top-color:CanvasText}}

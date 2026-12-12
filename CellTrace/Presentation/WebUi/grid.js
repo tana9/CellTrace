@@ -190,6 +190,11 @@ function cellDecoration(sheet, gridCell, selected, highlight) {
         (dependent ? ' dependent' : '');
     let text = title;
     let labelled = false;
+    if (pinnedCells.has(cellId(sheet.name, label))) {
+        className += ' pinned';
+        text += '（ピン留め）';
+        labelled = true;
+    }
     if (item?.annotations?.length) {
         className += ' has-annotation';
         text += '（メモ・コメントあり）';

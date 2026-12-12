@@ -862,9 +862,15 @@ console.log('PASS: text runs over the empty cells on its right, up to the next c
  a.equal(menu.hidden,true,'a choice closes the menu');
  open('B2');item('ピン留め').click();
  a.equal(run('pinnedCells.has(cellId("S","B2"))'),true);
+ a.equal(cellButton('B2').className.split(' ').includes('pinned'),true,'the sheet marks a pinned cell');
+ a.ok(cellButton('B2').attrs['aria-label'].includes('（ピン留め）'),'and says so');
+ a.equal(cellButton('B1').className.split(' ').includes('pinned'),false);
  open('B2');
  a.ok(item('ピン留めを解除'),'a pinned cell offers to unpin');
- item('影響先を表示').click();
+ item('ピン留めを解除').click();
+ a.equal(cellButton('B2').className.split(' ').includes('pinned'),false,'unpinning takes the mark away');
+ open('B2');item('ピン留め').click();
+ open('B2');item('影響先を表示').click();
  a.equal(run('nav.mode'),'impact');
  open('B2');item('同じ形の数式（B1:B3）を強調').click();
  a.equal(run('nav.emphasis.addr'),'B1:B3','the filled range is marked');
