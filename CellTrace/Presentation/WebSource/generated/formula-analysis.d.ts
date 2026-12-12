@@ -6,6 +6,7 @@
 import type { FormulaReference } from './formula-reference';
 import type { FormulaOperand } from './formula-operand';
 import type { IfAnalysis } from './if-analysis';
+import type { LookupCall } from './lookup-call';
 
 export interface FormulaAnalysis {
   refs: FormulaReference[];
@@ -14,4 +15,5 @@ export interface FormulaAnalysis {
   hasStaticSumRanges: boolean;
   unresolvedReferences?: string[];
   ifs?: IfAnalysis[];
+  lookups?: LookupCall[];
 }

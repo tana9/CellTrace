@@ -1,10 +1,10 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 
 namespace CellTrace.Domain.Workbooks;
 
 internal sealed record FormulaAnalysis(
     FormulaReference[] Refs, string[] Warnings, FormulaOperand[]? Operands = null, bool HasStaticSumRanges = false,
-    string[]? UnresolvedReferences = null, IfAnalysis[]? Ifs = null);
+    string[]? UnresolvedReferences = null, IfAnalysis[]? Ifs = null, LookupCall[]? Lookups = null);
 
 internal sealed record IfAnalysis(int Start, int Length, IfPart Condition, IfPart WhenTrue, IfPart WhenFalse,
     bool? BooleanLiteral = null, FormulaReference? BooleanCell = null);
@@ -38,3 +38,22 @@ internal sealed record FormulaReference(
     string? Sheet = null, string? Addr = null,
     int R1 = 0, int R2 = 0, int C1 = 0, int C2 = 0,
     string? Alias = null, string? Literal = null);
+
+/// <summary>
+/// A lookup function call (VLOOKUP, MATCH, ...) and what each of its arguments is, so the viewer can work out
+/// from the saved values which cells it used. Calls inside another one appear as that call's arguments.
+/// </summary>
+/// <param name="Function">The function's name in capitals, without the file's prefixes.</param>
+/// <param name="Whole">The call is the whole formula, so its result is the cell's saved value.</param>
+internal sealed record LookupCall(
+    string Function, LookupArgument[] Arguments,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Whole = false);
+
+/// <summary>
+/// One argument: a constant as written (a number, TRUE/FALSE, or text after a leading double quote), a cell or
+/// range, or another lookup call. None of them when the argument is something else, such as a calculation.
+/// </summary>
+internal sealed record LookupArgument(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Literal = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormulaReference? Reference = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LookupCall? Call = null);

@@ -27,7 +27,7 @@ function render({ focusGrid = false, viewport = null, announceJump = false, reve
   const point = pt(addr),
     sheetData = book.sheets.get(norm(sheet));
   if (!point || !sheetData) return;
-  const relationship = book.index.get(cellId(sheet, addr)) ?? { refs: [], warnings: [] };
+  const relationship = tracedFormula(sheet, addr) ?? { refs: [], warnings: [] };
   renderSelection(sheet, addr, cell(sheet, addr), relationship.refs);
   renderReviewDetail(sheet, review.enabled ? sheetData.reviewByAddress.get(addr) : undefined, openReviewCell);
   const selection = formulaListIsOpen() ? null : drawCurrentGrid(sheetData, point);

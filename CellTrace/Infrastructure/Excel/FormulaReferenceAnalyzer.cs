@@ -33,7 +33,8 @@ internal sealed class FormulaReferenceAnalyzer
         }
 
         var source = new Source(formula, offset, sheet, formulaAddress);
-        return ToAnalysis(source, root, Walk(source, root));
+        var lookups = FormulaLookups.Collect(root, node => ResolveAlone(source, node));
+        return ToAnalysis(source, root, Walk(source, root)) with { Lookups = lookups };
     }
 
     /// <summary>Visits every node in formula order and collects what each one refers to.</summary>
@@ -117,6 +118,15 @@ internal sealed class FormulaReferenceAnalyzer
                 break;
         }
         return node;
+    }
+
+    /// <summary>The one reference a cell, range, name or table reference stands for; null if it cannot be resolved.</summary>
+    private FormulaReference? ResolveAlone(Source source, FormulaNode node)
+    {
+        var found = new Findings();
+        var canSubstitute = false;
+        Resolve(source, node, ref canSubstitute, false, found);
+        return found.Warnings.Count == 0 && found.References is [var reference] ? reference : null;
     }
 
     /// <summary>Adds the cells a table reference covers, or why they cannot be found; returns the node as read.</summary>

@@ -90,7 +90,8 @@ internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode,
     public FormulaNode Unary(int c, SymbolRange s, UnaryOperation op, FormulaNode node) => op switch
     {
         UnaryOperation.SpillRange or UnaryOperation.ImplicitIntersection => Unsupported("動的なセル範囲は未確定"),
-        _ => new(FormulaNodeKind.Expression, Children: [node], Span: s)
+        // "-" marks a minus sign, so a lookup can read MATCH(x, A:A, -1).
+        _ => new(FormulaNodeKind.Expression, op == UnaryOperation.Minus ? "-" : null, Children: [node], Span: s)
     };
     public FormulaNode Nested(int c, SymbolRange s, FormulaNode node) => node;
 }

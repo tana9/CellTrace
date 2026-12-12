@@ -4,7 +4,7 @@ const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,do
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));},removeItem:k=>{stored.delete(k);}};
-for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'references-panel.js', 'trace-inputs.js', 'grid-highlight.js', 'range-selection.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'lookup-estimate.js', 'references-panel.js', 'trace-inputs.js', 'grid-highlight.js', 'range-selection.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 // A workbook saved in manual calculation says its saved results may be older than their inputs.
 a.equal(elements['calc-notice'].hidden,true);run('loadWorkbook({...workbook,manualCalculation:true})');a.equal(elements['calc-notice'].hidden,false);run('loadWorkbook(workbook)');a.equal(elements['calc-notice'].hidden,true);
@@ -1907,3 +1907,37 @@ console.log('PASS: the reference tree follows dependents level by level');
  run("setReferenceMode('src')");
 }
 console.log('PASS: a result lists the input cells it finally comes from');
+{
+ // A lookup's row is estimated from the saved values and shown as a source with a note.
+ const ref=(sheet,addr)=>{const [s,e]=addr.split(':');const p=run('pt')(s),q=run('pt')(e??s);return {sheet,addr,r1:p.r,r2:q.r,c1:p.c,c2:q.c}};
+ const arg=x=>typeof x==='string'&&x.includes('!')?{reference:ref(...x.split('!'))}:x&&typeof x==='object'?x:{literal:String(x)};
+ const call=(fn,args,whole=true)=>({function:fn,arguments:args.map(arg),whole});
+ const formula=(address,value,lookups,refs)=>({address,formula:'=…',value:String(value),valueType:typeof value==='number'?'Number':'Text',analysis:{refs,warnings:[],lookups}});
+ const text=(address,value)=>({address,value,valueType:'Text'}),num=(address,value)=>({address,value:String(value),valueType:'Number'});
+ run(`loadWorkbook(${JSON.stringify({sheets:[
+  {name:'商品',mergedRanges:[],cells:[text('A1','品名'),text('B1','区分'),text('C1','単価'),text('A2','ペン'),text('A3','ノート'),text('A4','消しゴム'),text('A5','ノート'),num('C2',100),num('C3',200),num('C4',60),num('C5',250),num('E2',0),num('E3',1000),num('E4',5000),num('F2',0.01),num('F3',0.02),num('F4',0.03)]},
+  {name:'集計',mergedRanges:[],cells:[text('B2','ノート'),num('B3',3200),
+   formula('C2',200,[call('VLOOKUP',['集計!B2','商品!A2:C5',3,'FALSE'])],[ref('集計','B2'),ref('商品','A2:C5')]),
+   formula('C3',0.02,[call('VLOOKUP',['集計!B3','商品!E2:F4',2,'TRUE'])],[ref('集計','B3'),ref('商品','E2:F4')]),
+   formula('C4',250,[call('XLOOKUP',['"ノート','商品!A2:A5','商品!C2:C5','"なし',0,-1])],[ref('商品','A2:A5'),ref('商品','C2:C5')]),
+   formula('C5',3,[call('MATCH',['"消*','商品!A2:A5',0])],[ref('商品','A2:A5')]),
+   formula('C6',999,[call('VLOOKUP',['"ノート','商品!A2:C5',{call:call('MATCH',['"単価','商品!A1:C1',0],false)},'FALSE'])],[ref('商品','A2:C5'),ref('商品','A1:C1')]),
+   formula('C7','x',[call('VLOOKUP',['"鉛筆','商品!A2:C5',3,'FALSE'])],[ref('商品','A2:C5')])]}]})})`);
+ const traced=addr=>run(`tracedFormula('集計','${addr}')`);
+ const estimated=addr=>[...traced(addr).refs].filter(r=>r.alias?.endsWith('（保存値から）')).map(r=>r.sheet+'!'+r.addr);
+ a.deepEqual(estimated('C2'),['商品!C3'],'exact VLOOKUP takes the first ノート');
+ a.ok(traced('C2').warnings.some(w=>w.includes('商品!A3')&&w.includes('保存値から推定')),traced('C2').warnings.join());
+ a.deepEqual(estimated('C3'),['商品!F3'],'approximate VLOOKUP takes the last row not above the key');
+ a.deepEqual(estimated('C4'),['商品!C5'],'XLOOKUP searching from the end takes the last ノート');
+ a.deepEqual(estimated('C5'),['商品!A4'],'MATCH with a wildcard');
+ a.deepEqual(estimated('C6'),['商品!C3'],'a nested MATCH gives the column');
+ a.ok(traced('C6').warnings.some(w=>w.includes('合わない')),'a result that differs from the saved value is pointed out');
+ a.ok(!traced('C2').warnings.some(w=>w.includes('合わない')));
+ a.deepEqual(estimated('C7'),[]);
+ a.ok(traced('C7').warnings.some(w=>w.includes('見つかりません')));
+ run("go(state('集計','C2'),{record:false})");
+ a.ok(elements.links.all().some(n=>n.textContent==='VLOOKUP（保存値から） → 商品!C3'),'the estimated cell is listed among the sources');
+ a.ok(elements.notice.textContent.includes('保存値から推定'));
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: lookups show the row they used, estimated from saved values');

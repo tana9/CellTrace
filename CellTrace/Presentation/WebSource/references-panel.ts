@@ -134,8 +134,8 @@ function renderTraceTree(sheet: string, p: CellPosition) {
       state(sheet, p.addr),
       {
         lookup: cell,
-        refs: dependents ? dependentReferences : (s, a) => book.index.get(cellId(s, a))?.refs,
-        warnings: dependents ? () => [] : (s, a) => book.index.get(cellId(s, a))?.warnings,
+        refs: dependents ? dependentReferences : (s, a) => tracedFormula(s, a)?.refs,
+        warnings: dependents ? () => [] : (s, a) => tracedFormula(s, a)?.warnings,
         emptyRoot: dependents ? () => (workbookTraceGaps().unknown ? '特定できた影響先なし' : '影響先なし') : undefined,
         display,
         sheet: name => book.sheets.get(norm(name)),
