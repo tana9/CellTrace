@@ -484,7 +484,7 @@ public sealed class WorkbookReaderTests
                 Is.EqualTo(sheet.Cells.Single(c => c.Address == "A1").Style), "one look is listed once");
             Assert.That(style("A3"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#C00000")));
             var accent = XLWorkbook.OpenFromTemplate(filename).Theme.ResolveThemeColor(XLThemeColor.Accent1).Color;
-            var (r, g, b) = ExcelCellStyles.Tinted(accent.R, accent.G, accent.B, 0.4);
+            var (r, g, b) = ExcelColors.Tinted(accent.R, accent.G, accent.B, 0.4);
             Assert.That(style("A4"), Is.EqualTo(new CellStyleSnapshot($"#{r:X2}{g:X2}{b:X2}")));
             Assert.That((r, g, b), Is.Not.EqualTo((accent.R, accent.G, accent.B)), "the tint lightens the theme colour");
             Assert.That(style("A5"), Is.Null, "a white fill and black text look plain");
@@ -874,7 +874,7 @@ public sealed class WorkbookReaderTests
     [TestCase(68, 114, 196, 1, 255, 255, 255)]
     [TestCase(68, 114, 196, -1, 0, 0, 0)]
     public void TintsLikeExcel(int red, int green, int blue, double tint, int r, int g, int b) =>
-        Assert.That(ExcelCellStyles.Tinted(red, green, blue, tint), Is.EqualTo((r, g, b)));
+        Assert.That(ExcelColors.Tinted(red, green, blue, tint), Is.EqualTo((r, g, b)));
 
     private sealed class ZeroStream(long length, bool seekable) : Stream
     {

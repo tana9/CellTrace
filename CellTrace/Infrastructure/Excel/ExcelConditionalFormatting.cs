@@ -253,10 +253,7 @@ internal sealed class ExcelConditionalFormatting
                 continue;
             var span = points[i] - points[i - 1];
             var share = span <= 0 ? 1 : (value - points[i - 1]) / span;
-            var (low, high) = (colours[i - 1]!.Value, colours[i]!.Value);
-            return ((int)Math.Round(low.R + (high.R - low.R) * share),
-                (int)Math.Round(low.G + (high.G - low.G) * share),
-                (int)Math.Round(low.B + (high.B - low.B) * share));
+            return ExcelColors.Mix(colours[i - 1]!.Value, colours[i]!.Value, share);
         }
         return colours[^1];
     }
