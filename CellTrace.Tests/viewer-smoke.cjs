@@ -680,6 +680,18 @@ console.log('PASS: an empty source or dependent list says why: a value, no refer
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: references and INDIRECT targets match what Excel traces and evaluates');
+// A sheet with more formatted empty cells than the reader sends says so beside the visible range.
+{
+ run('loadWorkbook(workbook)');
+ a.doesNotMatch(elements.status.textContent,/省略/,'the sample sends every formatted empty cell');
+ a.equal(elements.status.attrs.title,undefined);
+ run(`loadWorkbook(${JSON.stringify({fileName:'Many.xlsx',sheets:[{name:'S',mergedRanges:[],blankCellsOmitted:true,cells:[{address:'A1',value:'1',valueType:'Number',valueState:'input'}]}]})})`);
+ a.match(elements.status.textContent,/^表示範囲 A1〜.*（空のセルの書式を一部省略）$/);
+ a.match(elements.status.attrs.title,/1万件/);
+ run('loadWorkbook(workbook)');
+ a.equal(elements.status.attrs.title,undefined,'the note goes with the sheet');
+}
+console.log('PASS: the status line says when a sheet\'s formatted empty cells were cut off');
 
 ctx.getComputedStyle=()=>({maxHeight:'1165px'});
 elements['sheet-scroll'].clientWidth=1840;

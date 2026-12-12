@@ -95,12 +95,23 @@ function drawCurrentGrid(sheet: ViewerSheet, point: CellPosition) {
     grid.columns !== frame.columns
   )
     grid = buildGrid(sheet, frame);
-  showGridRange(frame);
+  showGridRange(frame, sheet);
   return decorateGrid(grid, point, addr, currentGridHighlight());
 }
-function showGridRange({ r0, c0, rows, columns }: GridFrame) {
-  $('status').textContent = '表示範囲 ' + a1(r0, c0) + '〜' + a1(r0 + rows - 1, c0 + columns - 1);
+/** The window's range, and whether the sheet had too many formatted empty cells to show them all. */
+function showGridRange({ r0, c0, rows, columns }: GridFrame, sheet: ViewerSheet) {
+  const status = $('status');
+  status.textContent =
+    '表示範囲 ' +
+    a1(r0, c0) +
+    '〜' +
+    a1(r0 + rows - 1, c0 + columns - 1) +
+    (sheet.blankCellsOmitted ? '（空のセルの書式を一部省略）' : '');
+  if (sheet.blankCellsOmitted) status.setAttribute('title', omittedBlankCellsNote);
+  else status.removeAttribute('title');
 }
+const omittedBlankCellsNote =
+  '塗りや罫線だけのセルが1シートの上限（1万件）を超えたため、一部のセルは書式なしで表示しています。値・数式のあるセルと、行・列全体の書式は省略していません。';
 type GridFrame = ReturnType<typeof gridWindow>;
 /** The merge covering each cell of the window, looked up once instead of scanning every merge for every cell. */
 function mergesInWindow(merges: readonly Bounds[], { r0, c0, rows, columns }: GridFrame): (Bounds | undefined)[] {

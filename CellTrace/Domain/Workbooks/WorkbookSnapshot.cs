@@ -6,12 +6,15 @@ internal sealed record WorkbookSnapshot(
 /// <param name="CellStyles">The distinct looks of the sheet's cells; each cell names its own by index.</param>
 /// <param name="DefaultRowHeight">The height in points of a row with no height of its own.</param>
 /// <param name="RowHeights">The rows whose height differs from the default or that are hidden, as runs of rows.</param>
+/// <param name="BlankCellsOmitted">
+/// The sheet has more empty cells with a fill or borders than one sheet sends: some of them are shown plain.
+/// </param>
 internal sealed record SheetSnapshot(
     string Name, CellSnapshot[] Cells, string[] MergedRanges, FormulaReviewFinding[]? ReviewFindings = null, bool IsHidden = false,
     TableSnapshot[]? Tables = null, double DefaultColumnWidth = 8.43, bool DefaultColumnWidthIsOpenXml = false,
     ColumnWidthSnapshot[]? ColumnWidths = null, CellStyleSnapshot[]? CellStyles = null,
     double DefaultRowHeight = 15, RowHeightSnapshot[]? RowHeights = null,
-    StyleRunSnapshot[]? RowStyles = null, StyleRunSnapshot[]? ColumnStyles = null);
+    StyleRunSnapshot[]? RowStyles = null, StyleRunSnapshot[]? ColumnStyles = null, bool BlankCellsOmitted = false);
 
 internal sealed record ColumnWidthSnapshot(int FirstColumn, int LastColumn, double Width, bool IsHidden = false);
 

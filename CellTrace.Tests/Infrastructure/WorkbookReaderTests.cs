@@ -174,6 +174,38 @@ public sealed class WorkbookReaderTests
     }
 
     [Test]
+    public void SaysWhenASheetHasMoreFormattedEmptyCellsThanItSends()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var book = new XLWorkbook())
+            {
+                var many = book.AddWorksheet("多い");
+                many.Cell("D1").Value = "値";
+                // 10,002 empty cells with a fill of their own, not a whole row or column.
+                many.Range("A1:B5001").Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF2CC");
+                var few = book.AddWorksheet("少ない");
+                few.Cell("A1").Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF2CC");
+                book.SaveAs(filename);
+            }
+
+            var workbook = new ClosedXmlWorkbookReader().Read(filename);
+
+            var cut = workbook.Sheets.Single(s => s.Name == "多い");
+            Assert.That(cut.BlankCellsOmitted, Is.True);
+            Assert.That(cut.Cells.Count(c => c.ValueState == CellValueState.Blank),
+                Is.EqualTo(WorkbookLimits.MaximumFilledBlankCellsPerSheet));
+            Assert.That(cut.Cells.Single(c => c.Address == "D1").Value, Is.EqualTo("値"));
+            Assert.That(workbook.Sheets.Single(s => s.Name == "少ない").BlankCellsOmitted, Is.False);
+        }
+        finally
+        {
+            if (File.Exists(filename)) File.Delete(filename);
+        }
+    }
+
+    [Test]
     public void ReadsWorkbookKeptOpenForWritingByAnotherProgram()
     {
         var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");

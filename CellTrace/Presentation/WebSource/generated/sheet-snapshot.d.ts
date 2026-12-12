@@ -26,4 +26,5 @@ export interface SheetSnapshot {
   rowHeights?: RowHeightSnapshot[];
   rowStyles?: StyleRunSnapshot[];
   columnStyles?: StyleRunSnapshot[];
+  blankCellsOmitted: boolean;
 }

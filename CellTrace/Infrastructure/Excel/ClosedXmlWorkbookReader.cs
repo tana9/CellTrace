@@ -77,8 +77,8 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
                 return cellReader.Read(cell, sheet.Name, shapes) with { Style = styles.Id(cell) };
             })
             .ToDictionary(cell => cell.Address, StringComparer.OrdinalIgnoreCase);
-        AddFilledBlankCells(sheet.CellsUsed(XLCellsUsedOptions.NormalFormats).Concat(tableStyles.Cells()), cells, styles,
-            cancellationToken);
+        var blankCellsOmitted = !AddFilledBlankCells(sheet.CellsUsed(XLCellsUsedOptions.NormalFormats).Concat(tableStyles.Cells()),
+            cells, styles, cancellationToken);
         AttachAnnotations(cells, annotations);
         // Read after the cells so a cell's look keeps its number; the runs add their looks to the same list.
         var rowStyles = LineStyles(layout.Formats.Rows, line => sheet.Row(line).Style, styles);
@@ -89,7 +89,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
             DefaultColumnWidth: layout.Columns.DefaultWidth,
             DefaultColumnWidthIsOpenXml: layout.Columns.DefaultWidthIsOpenXml, ColumnWidths: layout.Columns.Widths,
             CellStyles: styles.Styles, DefaultRowHeight: layout.Rows.DefaultHeight, RowHeights: layout.Rows.Heights,
-            RowStyles: rowStyles, ColumnStyles: columnStyles);
+            RowStyles: rowStyles, ColumnStyles: columnStyles, BlankCellsOmitted: blankCellsOmitted);
     }
 
     /// <summary>The looks of whole rows or columns, in runs; none when no row or column has one.</summary>
@@ -106,8 +106,9 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
     /// Adds the cells that have a fill or borders but no value, such as input boxes, bands and a table's empty cells, up to
     /// <see cref="WorkbookLimits.MaximumFilledBlankCellsPerSheet"/> so a sheet formatted to its last row stays small.
     /// A whole row or column formatted at once is sent as a run instead (see <see cref="LineStyles"/>).
+    /// Returns false when the limit left some out.
     /// </summary>
-    private static void AddFilledBlankCells(IEnumerable<IXLCell> candidates, Dictionary<string, CellSnapshot> cells,
+    private static bool AddFilledBlankCells(IEnumerable<IXLCell> candidates, Dictionary<string, CellSnapshot> cells,
         ExcelCellStyles styles, CancellationToken cancellationToken)
     {
         var added = 0;
@@ -119,9 +120,10 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
             if (cells.ContainsKey(address) || styles.BlankId(cell) is not { } style)
                 continue;
             if (++added > WorkbookLimits.MaximumFilledBlankCellsPerSheet)
-                break;
+                return false;
             cells.Add(address, new CellSnapshot(address, null, null, CellValueType.Blank, CellValueState.Blank, "", 0, Style: style));
         }
+        return true;
     }
 
     /// <summary>Puts each note and comment on its cell, adding a blank cell where the cell itself is empty.</summary>
