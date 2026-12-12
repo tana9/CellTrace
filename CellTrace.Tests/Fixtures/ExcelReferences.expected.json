@@ -1,0 +1,160 @@
+{
+  "計算!A1": {
+    "formula": "=入力!A1+入力!A2",
+    "precedents": [
+      "入力!A1",
+      "入力!A2"
+    ],
+    "text": "300"
+  },
+  "計算!A2": {
+    "formula": "=SUM(入力!A1:A5)",
+    "precedents": [
+      "入力!A1:A5"
+    ],
+    "text": "1500"
+  },
+  "計算!A3": {
+    "formula": "=SUM(単価)*税率",
+    "precedents": [
+      "入力!A1:A5"
+    ],
+    "text": "150.0"
+  },
+  "計算!A4": {
+    "formula": "=SUM(売上[金額])",
+    "precedents": [
+      "入力!G2:G4"
+    ],
+    "text": "270"
+  },
+  "計算!A5": {
+    "formula": "=売上[[#Totals],[金額]]",
+    "precedents": [
+      "入力!G5"
+    ],
+    "text": "270"
+  },
+  "計算!A6": {
+    "formula": "=A1*2",
+    "precedents": [
+      "計算!A1"
+    ],
+    "text": "600"
+  },
+  "計算!A7": {
+    "formula": "=IF(入力!A1>150,入力!A2,入力!A3)",
+    "precedents": [
+      "入力!A1",
+      "入力!A2",
+      "入力!A3"
+    ],
+    "text": "300"
+  },
+  "計算!A8": {
+    "formula": "=VLOOKUP(\"ペン\",入力!B1:A5,1,FALSE)",
+    "precedents": [
+      "入力!A1:B5"
+    ],
+    "text": "#N/A"
+  },
+  "計算!A9": {
+    "formula": "=INDEX(入力!A1:A5,3)",
+    "precedents": [
+      "入力!A1:A5"
+    ],
+    "text": "300"
+  },
+  "計算!A10": {
+    "formula": "=INDIRECT(\"入力!A4\")",
+    "precedents": [],
+    "text": "400",
+    "indirect": "入力!A4"
+  },
+  "計算!A11": {
+    "formula": "=INDIRECT(\"入力!\"&入力!C1)",
+    "precedents": [
+      "入力!C1"
+    ],
+    "text": "300",
+    "indirect": "入力!A3"
+  },
+  "計算!A12": {
+    "formula": "=OFFSET(入力!A1,2,0)",
+    "precedents": [
+      "入力!A1"
+    ],
+    "text": "300"
+  },
+  "計算!A13": {
+    "formula": "=SUMPRODUCT(入力!A1:A3,入力!A3:A5)",
+    "precedents": [
+      "入力!A1:A3",
+      "入力!A3:A5"
+    ],
+    "text": "260000"
+  },
+  "計算!A14": {
+    "formula": "=入力!A1/7",
+    "precedents": [
+      "入力!A1"
+    ],
+    "text": "1428.57%"
+  },
+  "計算!A15": {
+    "formula": "=DATE(2026,4,1)+入力!A1",
+    "precedents": [
+      "入力!A1"
+    ],
+    "text": "2026/7/10"
+  },
+  "計算!A16": {
+    "formula": "=入力!B2&\"・\"&入力!B3",
+    "precedents": [
+      "入力!B2",
+      "入力!B3"
+    ],
+    "text": "ペン・ファイル"
+  },
+  "計算!A17": {
+    "formula": "=1/0",
+    "precedents": [],
+    "text": "#DIV/0!"
+  },
+  "計算!A18": {
+    "formula": "=COUNTIF(入力!A1:A5,\">\"&A6)",
+    "precedents": [
+      "入力!A1:A5",
+      "計算!A6"
+    ],
+    "text": "0"
+  },
+  "入力!G2": {
+    "formula": "=[@数量]*10",
+    "precedents": [
+      "入力!F2"
+    ],
+    "text": "60"
+  },
+  "入力!G3": {
+    "formula": "=[@数量]*10",
+    "precedents": [
+      "入力!F3"
+    ],
+    "text": "90"
+  },
+  "入力!G4": {
+    "formula": "=[@数量]*10",
+    "precedents": [
+      "入力!F4"
+    ],
+    "text": "120"
+  },
+  "入力!G5": {
+    "formula": "=SUBTOTAL(109,[金額])",
+    "precedents": [
+      "入力!G2:G4"
+    ],
+    "text": "270"
+  }
+}

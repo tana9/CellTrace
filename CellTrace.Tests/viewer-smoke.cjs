@@ -664,6 +664,22 @@ console.log('PASS: unresolved source tab distinguishes dynamic references from o
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: an empty source or dependent list says why: a value, no references, unsupported, unknown or estimated');
+// The workbook Excel saved with the precedents its trace finds (Fixtures/make-excel-references.ps1). The viewer's
+// references are Excel's, plus where INDIRECT pointed when saved, which Excel's trace leaves out.
+{
+ const expected=JSON.parse(fs.readFileSync('CellTrace.Tests/Fixtures/ExcelReferences.expected.json','utf8'));
+ ctx.excelReferences=JSON.parse(fs.readFileSync('CellTrace.Tests/bin/Debug/net11.0-windows/excel-references-snapshot.json','utf8'));
+ run('loadWorkbook(excelReferences)');
+ const range=reference=>{const at=reference.lastIndexOf('!');return reference.slice(0,at)+'!'+run(`rect(${JSON.stringify(reference.slice(at+1).replaceAll('$',''))}).addr`);};
+ for(const [name,entry] of Object.entries(expected)){
+  const [sheet,addr]=name.split('!');
+  const refs=run(`(book.index.get(cellId(${JSON.stringify(sheet)},${JSON.stringify(addr)}))?.refs??[]).filter(r=>!r.literal).map(r=>r.sheet+'!'+r.addr)`).map(range).sort();
+  const traced=[...entry.precedents,...(entry.indirect?[entry.indirect]:[])].map(range).sort();
+  a.deepEqual([...new Set(refs)],[...new Set(traced)],name+' '+entry.formula);
+ }
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: references and INDIRECT targets match what Excel traces and evaluates');
 
 ctx.getComputedStyle=()=>({maxHeight:'1165px'});
 elements['sheet-scroll'].clientWidth=1840;

@@ -567,6 +567,51 @@ public sealed class WorkbookReaderTests
             "a rule with a formula is not evaluated");
     }
 
+    /// <summary>
+    /// Fixtures/ExcelReferences.xlsx holds formulas of each kind CellTrace follows, saved by Excel with the
+    /// precedents Excel's trace finds and the text Excel shows (Fixtures/make-excel-references.ps1). The cells each
+    /// formula refers to must be the ones Excel traces, and the saved value must read as Excel shows it.
+    /// </summary>
+    [Test]
+    public void TracesReferencesAndShowsValuesAsExcelDoes()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        var workbook = new ClosedXmlWorkbookReader().Read(Path.Combine(folder, "ExcelReferences.xlsx"));
+        using var expected = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "ExcelReferences.expected.json")));
+        var misses = new List<string>();
+        foreach (var entry in expected.RootElement.EnumerateObject())
+        {
+            var (sheetName, address) = (entry.Name.Split('!')[0], entry.Name.Split('!')[1]);
+            var cell = workbook.Sheets.Single(s => s.Name == sheetName).Cells.Single(c => c.Address == address);
+            var text = entry.Value.GetProperty("text").GetString();
+            var shown = cell.FormattedValue ?? cell.Value;
+            if (shown != text)
+                misses.Add($"{entry.Name} shows {shown}, Excel {text}");
+            var traced = entry.Value.GetProperty("precedents").EnumerateArray()
+                .SelectMany(p => Cells(p.GetString()!)).ToHashSet();
+            var found = (cell.Analysis?.Refs ?? []).Where(r => r.Literal is null)
+                .SelectMany(r => Cells($"{r.Sheet}!{r.Addr}")).ToHashSet();
+            if (!found.SetEquals(traced))
+                misses.Add($"{entry.Name} {cell.Formula} refers to [{string.Join(", ", found.Order())}], Excel traces [{string.Join(", ", traced.Order())}]");
+        }
+        Assert.That(misses, Is.Empty);
+        // The viewer adds INDIRECT's saved target to these references; viewer-smoke.cjs checks it against Excel.
+        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "excel-references-snapshot.json"),
+            JsonSerializer.Serialize(workbook, WebJson));
+    }
+
+    /// <summary>The cells of a reference such as 入力!A1:B3, each as sheet!address.</summary>
+    private static IEnumerable<string> Cells(string reference)
+    {
+        var (sheet, area) = (reference[..reference.LastIndexOf('!')], reference[(reference.LastIndexOf('!') + 1)..]);
+        var corners = area.Replace("$", "").Split(':');
+        CellPoint.TryParse(corners[0], out var first);
+        CellPoint.TryParse(corners[^1], out var last);
+        for (var row = Math.Min(first.Row, last.Row); row <= Math.Max(first.Row, last.Row); row++)
+            for (var column = Math.Min(first.Column, last.Column); column <= Math.Max(first.Column, last.Column); column++)
+                yield return $"{sheet}!{new CellPoint(row, column).ToA1()}";
+    }
+
     private static bool SameColour(string? actual, string? expected)
     {
         if (actual is null || expected is null)
