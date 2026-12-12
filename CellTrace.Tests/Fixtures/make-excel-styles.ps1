@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 # Excel's ThemeColor 1 is Background 1 (lt1), 2 Text 1 (dk1), 3 Background 2, 4 Text 2, 5 Accent 1.
 # Builds a small workbook with Excel itself, and prints the colours Excel reports for each cell. Column A holds
 # fills, colours, font styles and borders; C13 is an empty box and C15:D16 a merged area with a thick box around it.
+# Row 25 and column F are formatted as a whole.
 $excel = New-Object -ComObject Excel.Application
 $excel.Visible = $false
 $excel.DisplayAlerts = $false
@@ -48,6 +49,11 @@ try {
     $merged.Merge()
     $merged.Value2 = 'merged box'
     $merged.BorderAround(1, 4) | Out-Null
+    # A whole row and a whole column filled, as Excel saves them: on the row and column, not on their cells.
+    $ws.Rows(25).Interior.Color = (Rgb 226 239 218)
+    $column = $ws.Columns('F')
+    $column.Interior.Color = (Rgb 252 228 214)
+    $column.Borders.Item(7).LineStyle = 1
     $book.SaveAs($Out, 51)
     $book.Close($false)
 }

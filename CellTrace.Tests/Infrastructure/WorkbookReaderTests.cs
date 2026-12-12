@@ -118,6 +118,9 @@ public sealed class WorkbookReaderTests
             Right: line(1, "solid"), Bottom: line(3, "double"), Left: line(1, "dotted"))), "the total, boxed with a double line below");
         Assert.That(looks("集計", "A1").FontScale, Is.EqualTo(1.27), "a 14pt title in an 11pt workbook");
         Assert.That(looks("作業用", "A3").Italic, Is.True);
+        var band = workbook.Sheets.Single(s => s.Name == "作業用");
+        Assert.That(band.RowStyles!.Select(run => (run.First, run.Last, band.CellStyles![run.Style])),
+            Is.EqualTo(new[] { (2, 2, new CellStyleSnapshot("#F2F2F2")) }), "a whole row filled as a band");
         Assert.That(looks("売上明細", "C4"), Is.EqualTo(new CellStyleSnapshot("#C6EFCE", Bold: true)), "a quantity over 10, by a conditional format");
         Assert.That(looks("売上明細", "E4").Fill, Is.EqualTo("#63BE7B"), "the largest subtotal at the green end of its colour scale");
         Assert.That(looks("集計", "B15"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#C00000")));
@@ -578,6 +581,27 @@ public sealed class WorkbookReaderTests
     {
         var sheet = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "Fixtures", "ExcelStyles.xlsx")).Sheets.Single();
         Assert.That(sheet.Cells.Single(c => c.Address == "A12").Style, Is.Null);
+    }
+
+    /// <summary>
+    /// Row 25 and column F of Fixtures/ExcelStyles.xlsx are formatted as a whole: Excel saves the format on the row
+    /// and the column, and only their crossing as a cell.
+    /// </summary>
+    [Test]
+    public void ReadsTheFormatsOfWholeRowsAndColumns()
+    {
+        var sheet = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "Fixtures", "ExcelStyles.xlsx")).Sheets.Single();
+        var row = sheet.RowStyles!.Single();
+        var column = sheet.ColumnStyles!.Single();
+        var columnLook = new CellStyleSnapshot("#FCE4D6", Left: new CellBorderSnapshot(1, "solid", "#000000"));
+        Assert.Multiple(() =>
+        {
+            Assert.That((row.First, row.Last, sheet.CellStyles![row.Style]), Is.EqualTo((25, 25, new CellStyleSnapshot("#E2EFDA"))));
+            Assert.That((column.First, column.Last, sheet.CellStyles![column.Style]), Is.EqualTo((6, 6, columnLook)));
+            Assert.That(sheet.Cells.Any(c => c.Address == "A25"), Is.False, "the row's empty cells are not sent one by one");
+            Assert.That(sheet.CellStyles![sheet.Cells.Single(c => c.Address == "F25").Style!.Value], Is.EqualTo(columnLook),
+                "Excel saves the crossing as a cell in the format applied last");
+        });
     }
 
     /// <summary>The font styles and borders Excel saved in Fixtures/ExcelStyles.xlsx (A13:A20, C13, C15:D16).</summary>

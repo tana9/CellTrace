@@ -85,7 +85,7 @@ function buildGrid(s, frame) {
             if (m && (i !== Math.max(r0, m.r1) || j !== Math.max(c0, m.c1)))
                 continue;
             const gridCell = gridCellAt(s.name, i, j, m);
-            gridCell.look = gridCell.item?.style === undefined ? undefined : s.looks[gridCell.item.style];
+            gridCell.look = cellLookAt(s, gridCell);
             applyCellLook(gridCell.button, gridCell.look);
             cells.push(gridCell);
             const td = gridCellElement(gridCell, rN, cN);

@@ -49,6 +49,18 @@ internal sealed class ExcelCellStyles(
         return Plain(look) ? null : Number(look);
     }
 
+    /// <summary>
+    /// The number of a whole row's or column's look for its empty cells: its fill and borders, as for an empty cell.
+    /// </summary>
+    public int? LineId(IXLStyle style)
+    {
+        var border = style.Border;
+        var look = new CellStyleSnapshot(Read(style, null, null, null, null)?.Fill,
+            Top: Side(border.TopBorder, border.TopBorderColor), Right: Side(border.RightBorder, border.RightBorderColor),
+            Bottom: Side(border.BottomBorder, border.BottomBorderColor), Left: Side(border.LeftBorder, border.LeftBorderColor));
+        return Plain(look) ? null : Number(look);
+    }
+
     private static bool Plain(CellStyleSnapshot look) => look == new CellStyleSnapshot();
 
     /// <summary>

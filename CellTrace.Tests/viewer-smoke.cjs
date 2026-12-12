@@ -985,6 +985,21 @@ console.log('PASS: Excel\'s fill, font colour and bold show, readable, and give 
 }
 console.log('PASS: Excel\'s italic, underline, strikethrough, font size and borders show');
 {
+ run(`loadWorkbook(${JSON.stringify({fileName:'Lines.xlsx',sheets:[{name:'S',mergedRanges:[],
+  cellStyles:[{fill:'#E2EFDA'},{fill:'#FCE4D6'},{fill:'#FFFF00'}],rowStyles:[{first:2,last:3,style:0}],columnStyles:[{first:2,last:2,style:1}],
+  cells:[{address:'A3',value:'own',valueType:'Text',valueState:'input'},{address:'C2',valueType:'Blank',valueState:'blank',style:2}]}]})})`);
+ const fill=addr=>run(`grid.cells.find(c=>c.label===${JSON.stringify(addr)})`).button.style['--cell-fill'];
+ run("go(state('S','E5'))");
+ a.equal(fill('A2'),'#E2EFDA','an empty cell of a formatted row shows the row\'s fill');
+ a.equal(fill('B2'),'#E2EFDA','the row\'s format comes before the column\'s');
+ a.equal(fill('B5'),'#FCE4D6','an empty cell of a formatted column shows the column\'s fill');
+ a.equal(fill('C2'),'#FFFF00','a cell\'s own format comes first');
+ a.equal(fill('A3'),undefined,'a cell Excel saved without a format stays plain');
+ a.equal(fill('A5'),undefined);
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: empty cells of whole rows and columns show their format, a row\'s before a column\'s');
+{
  const shaped=(address,formula,shape)=>({address,formula,value:'1',valueType:'Number',valueState:'cached',formulaShape:shape});
  run(`loadWorkbook(${JSON.stringify({fileName:'Menu.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[
   {address:'A1',value:'1',valueType:'Number',valueState:'input'},

@@ -9,6 +9,7 @@ import type { TableSnapshot } from './table-snapshot';
 import type { ColumnWidthSnapshot } from './column-width-snapshot';
 import type { CellStyleSnapshot } from './cell-style-snapshot';
 import type { RowHeightSnapshot } from './row-height-snapshot';
+import type { StyleRunSnapshot } from './style-run-snapshot';
 
 export interface SheetSnapshot {
   name: string;
@@ -23,4 +24,6 @@ export interface SheetSnapshot {
   cellStyles?: CellStyleSnapshot[];
   defaultRowHeight: number;
   rowHeights?: RowHeightSnapshot[];
+  rowStyles?: StyleRunSnapshot[];
+  columnStyles?: StyleRunSnapshot[];
 }

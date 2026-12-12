@@ -32,7 +32,8 @@ internal static class WorkbookPackageMetadataReader
                 || !workbook.TryGetPartById(relationship, out var part) || part is not WorksheetPart worksheet)
                 return [];
             layouts[name] = worksheet.Worksheet is { } worksheetXml
-                ? new(ReadColumnLayout(worksheetXml, cancellationToken), ReadRowLayout(worksheetXml, cancellationToken))
+                ? new(ReadColumnLayout(worksheetXml, cancellationToken), ReadRowLayout(worksheetXml, cancellationToken),
+                    ReadLineFormats(worksheetXml, cancellationToken))
                 : SheetLayout.Default;
             if (worksheet.Worksheet is { } gradientXml)
             {
@@ -134,6 +135,44 @@ internal static class WorkbookPackageMetadataReader
         return new(defaultHeight, [.. ranges]);
     }
 
+    /// <summary>
+    /// The rows and columns formatted as a whole, in runs that share one cell format. Excel saves such a format on
+    /// the row or column rather than on each of its cells, so empty cells there have no format of their own.
+    /// </summary>
+    private static SheetLineFormats ReadLineFormats(Worksheet worksheet, CancellationToken cancellationToken)
+    {
+        var rows = new List<LineFormat>();
+        var index = 0;
+        foreach (var row in worksheet.GetFirstChild<SheetData>()?.Elements<Row>() ?? [])
+        {
+            if ((index++ & 1023) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            var rowIndex = row.RowIndex?.Value ?? 0;
+            if (row.CustomFormat?.Value != true || row.StyleIndex?.Value is not { } style || style == 0
+                || rowIndex is 0 or > 1_048_576)
+                continue;
+            Extend(rows, (int)rowIndex, (int)rowIndex, style);
+        }
+        var columns = new List<LineFormat>();
+        foreach (var column in worksheet.Elements<Columns>().SelectMany(c => c.Elements<Column>()).OrderBy(c => c.Min?.Value))
+        {
+            var minimum = column.Min?.Value ?? 0;
+            var maximum = column.Max?.Value ?? 0;
+            if (column.Style?.Value is not { } style || style == 0 || minimum is 0 or > 16_384 || maximum < minimum)
+                continue;
+            Extend(columns, (int)minimum, (int)Math.Min(maximum, 16_384u), style);
+        }
+        return new([.. rows], [.. columns]);
+    }
+
+    private static void Extend(List<LineFormat> runs, int first, int last, uint style)
+    {
+        if (runs.Count > 0 && runs[^1].Last + 1 == first && runs[^1].StyleIndex == style)
+            runs[^1] = runs[^1] with { Last = last };
+        else
+            runs.Add(new(first, last, style));
+    }
+
     private static IEnumerable<SheetAnnotation> ReadSheet(
         string sheet, WorksheetPart part, ILookup<string, Threads.Person> people)
     {
@@ -186,10 +225,15 @@ internal sealed record WorkbookPackageMetadata(
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>> Gradients,
     IReadOnlyDictionary<string, ConditionalRule[]> Conditionals);
 
-internal sealed record SheetLayout(SheetColumnLayout Columns, SheetRowLayout Rows)
+internal sealed record SheetLayout(SheetColumnLayout Columns, SheetRowLayout Rows, SheetLineFormats Formats)
 {
-    public static readonly SheetLayout Default = new(new(8.43, false, []), new(15, []));
+    public static readonly SheetLayout Default = new(new(8.43, false, []), new(15, []), new([], []));
 }
+
+internal sealed record SheetLineFormats(LineFormat[] Rows, LineFormat[] Columns);
+
+/// <summary>Rows or columns from First to Last that share the cell format numbered StyleIndex in the file.</summary>
+internal sealed record LineFormat(int First, int Last, uint StyleIndex);
 
 internal sealed record SheetColumnLayout(double DefaultWidth, bool DefaultWidthIsOpenXml, ColumnWidthSnapshot[] Widths);
 

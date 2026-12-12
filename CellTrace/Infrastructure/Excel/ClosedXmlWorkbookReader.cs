@@ -80,18 +80,32 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         AddFilledBlankCells(sheet.CellsUsed(XLCellsUsedOptions.NormalFormats).Concat(tableStyles.Cells()), cells, styles,
             cancellationToken);
         AttachAnnotations(cells, annotations);
+        // Read after the cells so a cell's look keeps its number; the runs add their looks to the same list.
+        var rowStyles = LineStyles(layout.Formats.Rows, line => sheet.Row(line).Style, styles);
+        var columnStyles = LineStyles(layout.Formats.Columns, line => sheet.Column(line).Style, styles);
         return new(sheet.Name, [.. cells.Values],
             [.. sheet.MergedRanges.Select(range => range.RangeAddress.ToString()!)],
             IsHidden: sheet.Visibility != XLWorksheetVisibility.Visible, Tables: tables,
             DefaultColumnWidth: layout.Columns.DefaultWidth,
             DefaultColumnWidthIsOpenXml: layout.Columns.DefaultWidthIsOpenXml, ColumnWidths: layout.Columns.Widths,
-            CellStyles: styles.Styles, DefaultRowHeight: layout.Rows.DefaultHeight, RowHeights: layout.Rows.Heights);
+            CellStyles: styles.Styles, DefaultRowHeight: layout.Rows.DefaultHeight, RowHeights: layout.Rows.Heights,
+            RowStyles: rowStyles, ColumnStyles: columnStyles);
+    }
+
+    /// <summary>The looks of whole rows or columns, in runs; none when no row or column has one.</summary>
+    private static StyleRunSnapshot[]? LineStyles(LineFormat[] formats, Func<int, IXLStyle> style, ExcelCellStyles styles)
+    {
+        var runs = formats
+            .Select(format => styles.LineId(style(format.First)) is { } id ? new StyleRunSnapshot(format.First, format.Last, id) : null)
+            .OfType<StyleRunSnapshot>()
+            .ToArray();
+        return runs.Length == 0 ? null : runs;
     }
 
     /// <summary>
     /// Adds the cells that have a fill or borders but no value, such as input boxes, bands and a table's empty cells, up to
     /// <see cref="WorkbookLimits.MaximumFilledBlankCellsPerSheet"/> so a sheet formatted to its last row stays small.
-    /// A fill or border set on a whole row or column, rather than on its cells, is not read.
+    /// A whole row or column formatted at once is sent as a run instead (see <see cref="LineStyles"/>).
     /// </summary>
     private static void AddFilledBlankCells(IEnumerable<IXLCell> candidates, Dictionary<string, CellSnapshot> cells,
         ExcelCellStyles styles, CancellationToken cancellationToken)

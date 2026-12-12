@@ -10,12 +10,19 @@ internal sealed record SheetSnapshot(
     string Name, CellSnapshot[] Cells, string[] MergedRanges, FormulaReviewFinding[]? ReviewFindings = null, bool IsHidden = false,
     TableSnapshot[]? Tables = null, double DefaultColumnWidth = 8.43, bool DefaultColumnWidthIsOpenXml = false,
     ColumnWidthSnapshot[]? ColumnWidths = null, CellStyleSnapshot[]? CellStyles = null,
-    double DefaultRowHeight = 15, RowHeightSnapshot[]? RowHeights = null);
+    double DefaultRowHeight = 15, RowHeightSnapshot[]? RowHeights = null,
+    StyleRunSnapshot[]? RowStyles = null, StyleRunSnapshot[]? ColumnStyles = null);
 
 internal sealed record ColumnWidthSnapshot(int FirstColumn, int LastColumn, double Width, bool IsHidden = false);
 
 /// <param name="Height">The rows' height in points.</param>
 internal sealed record RowHeightSnapshot(int FirstRow, int LastRow, double Height, bool IsHidden = false);
+
+/// <summary>
+/// Whole rows or columns formatted in Excel, from First to Last, with the number of their look in the sheet's cell
+/// styles. An empty cell in them shows that look: its row's when the row has one, otherwise its column's.
+/// </summary>
+internal sealed record StyleRunSnapshot(int First, int Last, int Style);
 
 // The table's geometry is read through methods: properties would be sent to the viewer as well.
 internal sealed record TableSnapshot(string Name, TableColumnSnapshot[] Columns,

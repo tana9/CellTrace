@@ -75,6 +75,23 @@ function applyCellLook(button: HTMLElement, look: CellLook | undefined) {
   if (look?.fontScale) button.style.setProperty('--cell-font-scale', String(look.fontScale));
 }
 /**
+ * The look a grid cell shows: its own, or for a cell Excel saved nothing for, its row's look and otherwise its
+ * column's, as Excel draws empty cells of a formatted row or column.
+ */
+function cellLookAt(sheet: ViewerSheet, gridCell: Pick<GridCell, 'r' | 'c' | 'item'>): CellLook | undefined {
+  if (gridCell.item) return gridCell.item.style === undefined ? undefined : sheet.looks[gridCell.item.style];
+  const line = (runs: readonly DeepReadonly<WireStyleRun>[] | undefined, at: number) =>
+    runs &&
+    sortedRunAt(
+      runs,
+      at,
+      run => run.first,
+      run => run.last,
+    )?.style;
+  const style = line(sheet.rowStyles, gridCell.r) ?? line(sheet.columnStyles, gridCell.c);
+  return style === undefined ? undefined : sheet.looks[style];
+}
+/**
  * Draws the cell's borders over the grid lines around it. Each side lies on the line it shares with the neighbouring
  * cell, so a border either cell sets shows the same way.
  */

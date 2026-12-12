@@ -207,7 +207,7 @@ internal static class SalesSample
 
     /// <summary>
     /// Fonts and borders: larger titles, the totals boxed with a double line under the total, an input box drawn
-    /// as a box, and a note in italics.
+    /// as a box, a note in italics, and a whole row filled as a band.
     /// </summary>
     private static void Fonts(IXLWorksheet summary, IXLWorksheet settings, IXLWorksheet work)
     {
@@ -219,6 +219,8 @@ internal static class SalesSample
         summary.Range("A5:B5").Style.Border.BottomBorder = XLBorderStyleValues.Double;
         settings.Cell("B11").Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         work.Range("A3:B3").Style.Font.Italic = true;
+        // A band under the title, formatted on the whole row as Excel saves it, not on the row's cells.
+        work.Row(2).Style.Fill.BackgroundColor = XLColor.FromHtml("#F2F2F2");
     }
 
     /// <summary>
