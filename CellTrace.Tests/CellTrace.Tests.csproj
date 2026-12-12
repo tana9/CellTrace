@@ -17,7 +17,7 @@
     <ProjectReference Include="..\CellTrace\CellTrace.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Workbooks saved by Excel itself; see Fixtures\make-excel-styles.ps1. -->
-    <None Update="Fixtures\*.xlsx" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Workbooks saved by Excel itself, with what Excel showed; see the scripts in Fixtures. -->
+    <None Update="Fixtures\*.xlsx;Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -10,7 +10,9 @@ namespace CellTrace.Infrastructure.Excel;
 /// number format gives the value, such as red for negative numbers, takes the font colour's place.
 /// </summary>
 /// <param name="gradients">The sheet's cells filled with a gradient, which ClosedXML does not read, by address.</param>
-internal sealed class ExcelCellStyles(IXLTheme theme, IReadOnlyDictionary<string, GradientStopColor[]>? gradients = null)
+/// <param name="tables">The sheet's table styles, which colour a table's cells where the cells set no colour.</param>
+internal sealed class ExcelCellStyles(
+    IXLTheme theme, IReadOnlyDictionary<string, GradientStopColor[]>? gradients = null, ExcelTableStyles? tables = null)
 {
     private static readonly (int R, int G, int B) White = (255, 255, 255);
     private static readonly (int R, int G, int B) Black = (0, 0, 0);
@@ -28,14 +30,14 @@ internal sealed class ExcelCellStyles(IXLTheme theme, IReadOnlyDictionary<string
         var value = cell.HasFormula ? cell.CachedValue : cell.Value;
         var format = cell.Style.NumberFormat;
         var numberColor = ExcelNumberFormatColor.For(ExcelCellFormatter.Code(format.Format, format.NumberFormatId), value);
-        return Read(cell.Style, gradient, numberColor) is { } style ? Number(style) : null;
+        return Read(cell.Style, gradient, numberColor, tables?.For(cell)) is { } style ? Number(style) : null;
     }
 
     /// <summary>The number of a cell's fill when it has no value: font colour and bold do not show without text.</summary>
     public int? FillId(IXLCell cell)
     {
         var gradient = gradients?.GetValueOrDefault(cell.Address.ToString()!);
-        return Read(cell.Style, gradient, null)?.Fill is { } fill ? Number(new CellStyleSnapshot(fill)) : null;
+        return Read(cell.Style, gradient, null, tables?.For(cell))?.Fill is { } fill ? Number(new CellStyleSnapshot(fill)) : null;
     }
 
     private int Number(CellStyleSnapshot style)
@@ -50,11 +52,17 @@ internal sealed class ExcelCellStyles(IXLTheme theme, IReadOnlyDictionary<string
     }
 
     /// <param name="numberColor">The colour the number format gives the value, which Excel shows over the font's.</param>
-    private CellStyleSnapshot? Read(IXLStyle style, GradientStopColor[]? gradient, (int R, int G, int B)? numberColor)
+    /// <param name="table">The table style's look for the cell; the cell's own fill and text colour come first.</param>
+    private CellStyleSnapshot? Read(IXLStyle style, GradientStopColor[]? gradient, (int R, int G, int B)? numberColor,
+        TableCellLook? table)
     {
-        var fill = gradient is null ? FillColor(style.Fill) : Average(gradient.Select(StopColor));
-        var fontColor = numberColor ?? Rgb(style.Font.FontColor);
-        bool? bold = style.Font.Bold ? true : null;
+        var fill = (gradient is null ? FillColor(style.Fill) : Average(gradient.Select(StopColor)))
+            ?? (table?.Fill is { } tableFill ? Rgb(tableFill) : null);
+        // Black is the font's usual colour, so it gives way to the table's text colour.
+        var ownFont = Rgb(style.Font.FontColor);
+        var fontColor = numberColor ?? (ownFont is { } own && own != Black ? own : ((int R, int G, int B)?)null)
+            ?? (table?.FontColor is { } tableFont ? Rgb(tableFont) : null);
+        bool? bold = style.Font.Bold || table?.Bold == true ? true : null;
         var shownFill = fill is { } f && f != White ? Format(f) : null;
         var shownFont = fontColor is { } c && c != Black ? Format(c) : null;
         return shownFill is null && shownFont is null && bold is null ? null : new(shownFill, shownFont, bold);

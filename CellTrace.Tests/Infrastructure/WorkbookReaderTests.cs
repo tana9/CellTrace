@@ -504,6 +504,40 @@ public sealed class WorkbookReaderTests
         }
     }
 
+    /// <summary>
+    /// Fixtures/ExcelTables.xlsx holds a table in each of Excel's 60 built-in table styles, saved by Excel with the
+    /// colours it drew for each table's header, data rows and totals (Fixtures/make-excel-tables.ps1).
+    /// </summary>
+    [Test]
+    public void ColoursTablesAsExcelDrawsTheirStyles()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        var sheet = new ClosedXmlWorkbookReader().Read(Path.Combine(folder, "ExcelTables.xlsx")).Sheets.Single();
+        using var expected = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "ExcelTables.expected.json")));
+        var misses = new List<string>();
+        foreach (var entry in expected.RootElement.EnumerateObject())
+        {
+            var want = entry.Value;
+            var cell = sheet.Cells.Single(c => c.Address == entry.Name);
+            var style = cell.Style is { } id ? sheet.CellStyles![id] : new CellStyleSnapshot();
+            var fill = want.GetProperty("fill").GetString() is var f && f != "#FFFFFF" ? f : null;
+            var font = want.GetProperty("font").GetString() is var t && t != "#000000" ? t : null;
+            if (!SameColour(style.Fill, fill) || !SameColour(style.FontColor, font)
+                || (style.Bold ?? false) != want.GetProperty("bold").GetBoolean())
+                misses.Add($"{want.GetProperty("style").GetString()} {entry.Name}: {style} should be fill {fill}, font {font}, bold {want.GetProperty("bold").GetBoolean()}");
+        }
+        Assert.That(misses, Is.Empty);
+    }
+
+    private static bool SameColour(string? actual, string? expected)
+    {
+        if (actual is null || expected is null)
+            return actual == expected;
+        var channels = (string hex) => Enumerable.Range(0, 3).Select(i => Convert.ToInt32(hex.Substring(1 + i * 2, 2), 16));
+        // Excel's own rounding of tints differs from the exact one by up to 3 of 255 in a channel, which cannot be seen.
+        return channels(actual).Zip(channels(expected)).All(pair => Math.Abs(pair.First - pair.Second) <= 3);
+    }
+
     [Test]
     public void ExcelPlainCellHasNoStyle()
     {

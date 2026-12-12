@@ -66,7 +66,8 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         CancellationToken cancellationToken)
     {
         var shapes = new FormulaShapes();
-        var styles = new ExcelCellStyles(sheet.Workbook.Theme, gradients);
+        var tableStyles = new ExcelTableStyles(sheet);
+        var styles = new ExcelCellStyles(sheet.Workbook.Theme, gradients, tableStyles);
         var cells = sheet.CellsUsed(XLCellsUsedOptions.Contents)
             .Select(cell =>
             {
@@ -75,7 +76,8 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
                 return cellReader.Read(cell, sheet.Name, shapes) with { Style = styles.Id(cell) };
             })
             .ToDictionary(cell => cell.Address, StringComparer.OrdinalIgnoreCase);
-        AddFilledBlankCells(sheet, cells, styles, cancellationToken);
+        AddFilledBlankCells(sheet.CellsUsed(XLCellsUsedOptions.NormalFormats).Concat(tableStyles.Cells()), cells, styles,
+            cancellationToken);
         AttachAnnotations(cells, annotations);
         return new(sheet.Name, [.. cells.Values],
             [.. sheet.MergedRanges.Select(range => range.RangeAddress.ToString()!)],
@@ -86,15 +88,15 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
     }
 
     /// <summary>
-    /// Adds the cells that have a fill but no value, such as coloured input boxes and bands, up to
+    /// Adds the cells that have a fill but no value, such as coloured input boxes, bands and a table's empty cells, up to
     /// <see cref="WorkbookLimits.MaximumFilledBlankCellsPerSheet"/> so a sheet formatted to its last row stays small.
     /// A fill set on a whole row or column, rather than on its cells, is not read.
     /// </summary>
-    private static void AddFilledBlankCells(IXLWorksheet sheet, Dictionary<string, CellSnapshot> cells,
+    private static void AddFilledBlankCells(IEnumerable<IXLCell> candidates, Dictionary<string, CellSnapshot> cells,
         ExcelCellStyles styles, CancellationToken cancellationToken)
     {
         var added = 0;
-        foreach (var cell in sheet.CellsUsed(XLCellsUsedOptions.NormalFormats))
+        foreach (var cell in candidates)
         {
             if ((added & 1023) == 0)
                 cancellationToken.ThrowIfCancellationRequested();
