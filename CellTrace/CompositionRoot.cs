@@ -36,7 +36,7 @@ internal static class CompositionRoot
 
         // Workbook use cases and the libraries behind them.
         services.AddSingleton<IWorkbookReader, ClosedXmlWorkbookReader>();
-        services.AddSingleton<IFormulaReview, FormulaPatternReview>();
+        services.AddSingleton<IFormulaReview>(new CombinedFormulaReview(new FormulaPatternReview(), new SumRangeReview()));
         services.AddSingleton<IWorkbookReportWriter, HtmlWorkbookReportWriter>();
         services.AddSingleton<OpenWorkbook>();
         services.AddSingleton<ReviewWorkbook>();

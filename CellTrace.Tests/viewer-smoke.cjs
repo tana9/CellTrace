@@ -1832,3 +1832,11 @@ console.log('PASS: history menu groups both directions, jumps without losing int
  a.deepEqual(marked(),['Summary!A1'],'history also identifies the landing cell');
 }
 console.log('PASS: cell jumps highlight only their destination, including merged cells and history');
+// A total that leaves numbers out names them, links to them and suggests the wider range.
+run("renderReviewDetail('S',{address:'E7',kind:'sumRangeGap',expectedFormula:'=SUM(E3:E6)',above:'',below:'',cells:['E6']},()=>{})");
+const gapText=elements['review-detail'].all().map(e=>e.textContent??'').join('|');
+a.ok(gapText.includes('要確認：合計範囲の外に数値')&&gapText.includes('E6')&&gapText.includes('=SUM(E3:E6)'),gapText);
+run("renderReviewDetail('S',{address:'E9',kind:'sumIncludesSubtotal',expectedFormula:'',above:'',below:'',cells:['E5','E8']},()=>{})");
+const doubleText=elements['review-detail'].all().map(e=>e.textContent??'').join('|');
+a.ok(doubleText.includes('要確認：小計を二重に合計')&&doubleText.includes('E5')&&doubleText.includes('E8'),doubleText);
+console.log('PASS: a total that leaves numbers out or counts a subtotal twice explains which cells');

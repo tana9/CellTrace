@@ -11,4 +11,5 @@ export interface FormulaReviewFinding {
   expectedFormula: string;
   above: string;
   below: string;
+  cells?: string[];
 }

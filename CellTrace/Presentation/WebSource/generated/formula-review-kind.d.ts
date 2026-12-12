@@ -6,4 +6,6 @@
 export enum FormulaReviewKind {
   FormulaMismatch = 'formulaMismatch',
   ManualNumber = 'manualNumber',
+  SumRangeGap = 'sumRangeGap',
+  SumIncludesSubtotal = 'sumIncludesSubtotal',
 }
