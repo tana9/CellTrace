@@ -13,25 +13,25 @@ internal static class WorkbookPackageMetadataReader
         using var document = SpreadsheetDocument.Open(input, false);
         if (document.WorkbookPart is not { } workbook || workbook.Workbook?.Sheets is not { } sheets)
             return new(Array.Empty<SheetAnnotation>().ToLookup(a => a.Sheet),
-                new Dictionary<string, SheetColumnLayout>(SheetNameComparison.Comparer), "Calibri", 11);
+                new Dictionary<string, SheetLayout>(SheetNameComparison.Comparer), "Calibri", 11);
         var (fontName, fontSize) = ReadDefaultFont(workbook);
         var people = workbook.WorkbookPersonParts
             .SelectMany(part => part.PersonList?.Elements<Threads.Person>() ?? [])
             .Where(person => person.Id?.Value is not null)
             .ToLookup(person => person.Id!.Value!, StringComparer.OrdinalIgnoreCase);
-        var columnLayouts = new Dictionary<string, SheetColumnLayout>(SheetNameComparison.Comparer);
+        var layouts = new Dictionary<string, SheetLayout>(SheetNameComparison.Comparer);
 
         var annotations = sheets.Elements<Sheet>().SelectMany(sheet =>
         {
             if (sheet.Name?.Value is not { } name || sheet.Id?.Value is not { } relationship
                 || !workbook.TryGetPartById(relationship, out var part) || part is not WorksheetPart worksheet)
                 return [];
-            columnLayouts[name] = worksheet.Worksheet is { } worksheetXml
-                ? ReadColumnLayout(worksheetXml, cancellationToken)
-                : new SheetColumnLayout(8.43, false, []);
+            layouts[name] = worksheet.Worksheet is { } worksheetXml
+                ? new(ReadColumnLayout(worksheetXml, cancellationToken), ReadRowLayout(worksheetXml, cancellationToken))
+                : SheetLayout.Default;
             return ReadSheet(name, worksheet, people);
         }).ToLookup(a => a.Sheet, SheetNameComparison.Comparer);
-        return new(annotations, columnLayouts, fontName, fontSize);
+        return new(annotations, layouts, fontName, fontSize);
     }
 
     private static (string Name, double Size) ReadDefaultFont(WorkbookPart workbook)
@@ -84,6 +84,46 @@ internal static class WorkbookPackageMetadataReader
         return new(defaultWidth, sourceDefaultWidth is not null, [.. ranges]);
     }
 
+    /// <summary>
+    /// The rows Excel saved with a height of their own or hidden, in runs. A row Excel sizes to its text has no
+    /// custom height and keeps the default, as the viewer does not size rows to their text.
+    /// </summary>
+    private static SheetRowLayout ReadRowLayout(Worksheet worksheet, CancellationToken cancellationToken)
+    {
+        var format = worksheet.SheetFormatProperties;
+        var defaultHeight = format?.DefaultRowHeight?.Value is > 0 and var saved ? saved : 15;
+        var ranges = new List<RowHeightSnapshot>();
+        var index = 0;
+        foreach (var row in worksheet.GetFirstChild<SheetData>()?.Elements<Row>() ?? [])
+        {
+            if ((index++ & 1023) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
+            var rowIndex = row.RowIndex?.Value ?? 0;
+            if (rowIndex is 0 or > 1_048_576)
+                continue;
+            var isHidden = row.Hidden?.Value ?? false;
+            var height = row.CustomHeight?.Value == true && row.Height?.Value is > 0 and var custom ? custom : defaultHeight;
+            if (!isHidden && height == defaultHeight)
+                continue;
+
+            var number = (int)rowIndex;
+            if (ranges.Count > 0
+                && ranges[^1].LastRow + 1 == number
+                && ranges[^1].Height == height
+                && ranges[^1].IsHidden == isHidden)
+            {
+                ranges[^1] = ranges[^1] with { LastRow = number };
+            }
+            else
+            {
+                ranges.Add(new(number, number, height, isHidden));
+            }
+        }
+
+        return new(defaultHeight, [.. ranges]);
+    }
+
     private static IEnumerable<SheetAnnotation> ReadSheet(
         string sheet, WorksheetPart part, ILookup<string, Threads.Person> people)
     {
@@ -130,10 +170,17 @@ internal static class WorkbookPackageMetadataReader
 
 internal sealed record WorkbookPackageMetadata(
     ILookup<string, SheetAnnotation> Annotations,
-    IReadOnlyDictionary<string, SheetColumnLayout> ColumnLayouts,
+    IReadOnlyDictionary<string, SheetLayout> Layouts,
     string DefaultFontName,
     double DefaultFontSize);
 
+internal sealed record SheetLayout(SheetColumnLayout Columns, SheetRowLayout Rows)
+{
+    public static readonly SheetLayout Default = new(new(8.43, false, []), new(15, []));
+}
+
 internal sealed record SheetColumnLayout(double DefaultWidth, bool DefaultWidthIsOpenXml, ColumnWidthSnapshot[] Widths);
+
+internal sealed record SheetRowLayout(double DefaultHeight, RowHeightSnapshot[] Heights);
 
 internal sealed record SheetAnnotation(string Sheet, string Address, CellAnnotation Content);

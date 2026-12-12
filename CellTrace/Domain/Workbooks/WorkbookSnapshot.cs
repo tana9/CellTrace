@@ -4,12 +4,18 @@ internal sealed record WorkbookSnapshot(
     string FileName, SheetSnapshot[] Sheets, NameSnapshot[] Names, string DefaultFontName = "Calibri", double DefaultFontSize = 11);
 
 /// <param name="CellStyles">The distinct looks of the sheet's cells; each cell names its own by index.</param>
+/// <param name="DefaultRowHeight">The height in points of a row with no height of its own.</param>
+/// <param name="RowHeights">The rows whose height differs from the default or that are hidden, as runs of rows.</param>
 internal sealed record SheetSnapshot(
     string Name, CellSnapshot[] Cells, string[] MergedRanges, FormulaReviewFinding[]? ReviewFindings = null, bool IsHidden = false,
     TableSnapshot[]? Tables = null, double DefaultColumnWidth = 8.43, bool DefaultColumnWidthIsOpenXml = false,
-    ColumnWidthSnapshot[]? ColumnWidths = null, CellStyleSnapshot[]? CellStyles = null);
+    ColumnWidthSnapshot[]? ColumnWidths = null, CellStyleSnapshot[]? CellStyles = null,
+    double DefaultRowHeight = 15, RowHeightSnapshot[]? RowHeights = null);
 
 internal sealed record ColumnWidthSnapshot(int FirstColumn, int LastColumn, double Width, bool IsHidden = false);
+
+/// <param name="Height">The rows' height in points.</param>
+internal sealed record RowHeightSnapshot(int FirstRow, int LastRow, double Height, bool IsHidden = false);
 
 // The table's geometry is read through methods: properties would be sent to the viewer as well.
 internal sealed record TableSnapshot(string Name, TableColumnSnapshot[] Columns,

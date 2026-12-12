@@ -8,6 +8,7 @@ import type { FormulaReviewFinding } from './formula-review-finding';
 import type { TableSnapshot } from './table-snapshot';
 import type { ColumnWidthSnapshot } from './column-width-snapshot';
 import type { CellStyleSnapshot } from './cell-style-snapshot';
+import type { RowHeightSnapshot } from './row-height-snapshot';
 
 export interface SheetSnapshot {
   name: string;
@@ -20,4 +21,6 @@ export interface SheetSnapshot {
   defaultColumnWidthIsOpenXml: boolean;
   columnWidths?: ColumnWidthSnapshot[];
   cellStyles?: CellStyleSnapshot[];
+  defaultRowHeight: number;
+  rowHeights?: RowHeightSnapshot[];
 }

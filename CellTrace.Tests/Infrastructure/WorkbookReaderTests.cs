@@ -105,6 +105,8 @@ public sealed class WorkbookReaderTests
         var work = workbook.Sheets.Single(s => s.Name == "作業用");
         Assert.That((work.ColumnWidths, work.DefaultColumnWidth, work.DefaultColumnWidthIsOpenXml),
             Is.EqualTo((Array.Empty<ColumnWidthSnapshot>(), 16.710625, true)));
+        var settingsRows = workbook.Sheets.Single(s => s.Name == "設定").RowHeights;
+        Assert.That(settingsRows, Is.EqualTo([new RowHeightSnapshot(1, 1, 24), new RowHeightSnapshot(9, 9, 15, IsHidden: true)]));
         var looks = (string sheet, string address) =>
         {
             var target = workbook.Sheets.Single(s => s.Name == sheet);
@@ -401,6 +403,37 @@ public sealed class WorkbookReaderTests
             Assert.That(style("A5"), Is.Null, "a white fill and black text look plain");
             Assert.That(style("A6"), Is.Null);
             Assert.That(sheet.CellStyles, Has.Length.EqualTo(3));
+        }
+        finally
+        {
+            File.Delete(filename);
+        }
+    }
+
+    [Test]
+    public void ReadsRowHeightsAndHiddenRowsAsRuns()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var w = new XLWorkbook())
+            {
+                var ws = w.AddWorksheet("行");
+                for (var row = 1; row <= 8; row++)
+                    ws.Cell(row, 1).Value = row;
+                ws.Row(2).Height = 30;
+                ws.Row(3).Height = 30;
+                ws.Rows(5, 6).Hide();
+                ws.Row(8).Height = 9;
+                w.SaveAs(filename);
+            }
+
+            var sheet = new ClosedXmlWorkbookReader().Read(filename).Sheets.Single();
+            Assert.That(sheet.DefaultRowHeight, Is.EqualTo(15));
+            Assert.That(sheet.RowHeights!.Select(r => (r.FirstRow, r.LastRow, r.IsHidden)),
+                Is.EqualTo(new[] { (2, 3, false), (5, 6, true), (8, 8, false) }));
+            Assert.That(sheet.RowHeights![0].Height, Is.EqualTo(30));
+            Assert.That(sheet.RowHeights![2].Height, Is.EqualTo(9));
         }
         finally
         {

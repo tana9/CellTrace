@@ -1,5 +1,5 @@
 'use strict';
-// The sheet grid: which cells fit on screen, creating the table and its column headers, and drawing it again.
+// The sheet grid: which cells fit on screen, creating the table, its column headers and row heights, and drawing it again.
 
 // ---- Sheet grid -----------------------------------------------------------------------------
 
@@ -104,6 +104,7 @@ function buildGrid(s: ViewerSheet, frame: GridFrame): GridView {
   const rowHeads = new Map<number, HTMLElement>();
   for (let i = r0; i <= rN; i++) {
     const tr = el('tr');
+    applyRowHeight(tr, rowHeight(s, i));
     const th = el('th', String(i));
     th.scope = 'row';
     th.setAttribute('aria-rowindex', String(i + 1));

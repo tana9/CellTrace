@@ -47,7 +47,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         var metadata = WorkbookPackageMetadataReader.Read(annotationInput, cancellationToken);
         var sheets = workbook.Worksheets.Select(sheet =>
             ReadSheet(sheet, cellReader, metadata.Annotations[sheet.Name], tables[sheet.Name],
-                metadata.ColumnLayouts.GetValueOrDefault(sheet.Name) ?? new SheetColumnLayout(8.43, false, []),
+                metadata.Layouts.GetValueOrDefault(sheet.Name) ?? SheetLayout.Default,
                 cancellationToken)).ToArray();
         return new WorkbookSnapshot(fileName, sheets, names, metadata.DefaultFontName, metadata.DefaultFontSize);
     }
@@ -60,7 +60,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
     }
 
     private static SheetSnapshot ReadSheet(IXLWorksheet sheet, ExcelCellReader cellReader,
-        IEnumerable<SheetAnnotation> annotations, TableSnapshot[]? tables, SheetColumnLayout columnLayout,
+        IEnumerable<SheetAnnotation> annotations, TableSnapshot[]? tables, SheetLayout layout,
         CancellationToken cancellationToken)
     {
         var shapes = new FormulaShapes();
@@ -77,9 +77,9 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         return new(sheet.Name, [.. cells.Values],
             [.. sheet.MergedRanges.Select(range => range.RangeAddress.ToString()!)],
             IsHidden: sheet.Visibility != XLWorksheetVisibility.Visible, Tables: tables,
-            DefaultColumnWidth: columnLayout.DefaultWidth,
-            DefaultColumnWidthIsOpenXml: columnLayout.DefaultWidthIsOpenXml, ColumnWidths: columnLayout.Widths,
-            CellStyles: styles.Styles);
+            DefaultColumnWidth: layout.Columns.DefaultWidth,
+            DefaultColumnWidthIsOpenXml: layout.Columns.DefaultWidthIsOpenXml, ColumnWidths: layout.Columns.Widths,
+            CellStyles: styles.Styles, DefaultRowHeight: layout.Rows.DefaultHeight, RowHeights: layout.Rows.Heights);
     }
 
     /// <summary>Puts each note and comment on its cell, adding a blank cell where the cell itself is empty.</summary>

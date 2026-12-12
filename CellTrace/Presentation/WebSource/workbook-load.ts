@@ -62,6 +62,7 @@ function prepareSheets(
           s.defaultColumnWidth === undefined
             ? defaultColumnWidth
             : excelColumnWidthToPixels(s.defaultColumnWidth, maximumDigitWidth, !s.defaultColumnWidthIsOpenXml),
+        rowHeightRanges: rowHeightRanges(s),
         widths: new Map<number, number>(),
         looks: (s.cellStyles ?? []).map(cellLook),
         reviewByAddress: new Map<string, FormulaReviewDto>(

@@ -76,11 +76,18 @@ interface ViewerSheet extends SheetDto {
   map: Map<string, CellDto>;
   merges: Bounds[];
   columnWidthRanges: readonly ColumnWidthRange[];
+  rowHeightRanges: readonly RowHeightRange[];
   defaultColumnWidthPx: number;
   widths: Map<number, number>;
   reviewByAddress: Map<string, FormulaReviewDto>;
   /** The sheet's cell styles made readable, by the index each cell names. */
   looks: readonly CellLook[];
+}
+interface RowHeightRange {
+  firstRow: number;
+  lastRow: number;
+  /** Pixels on the grid; 0 for hidden rows. */
+  height: number;
 }
 interface ColumnWidthRange {
   firstColumn: number;

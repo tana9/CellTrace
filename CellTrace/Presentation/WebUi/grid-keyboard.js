@@ -6,16 +6,19 @@ const arrowSteps = new Map([
     ['ArrowLeft', [0, -1]],
     ['ArrowRight', [0, 1]],
 ]);
-const noHiddenColumns = () => false;
-/** The next cell in the step's direction, passing over hidden columns; null at the sheet's edge. */
-function nextGridAddress(point, step, merges, hidden = noHiddenColumns) {
+const noHiddenLines = { row: () => false, column: () => false };
+/** The next cell in the step's direction, passing over hidden rows and columns; null at the sheet's edge. */
+function nextGridAddress(point, step, merges, hidden = noHiddenLines) {
     const [dr, dc] = step;
     const from = merges.find(range => includes(range, point));
-    const r = (dr < 0 ? (from?.r1 ?? point.r) : dr > 0 ? (from?.r2 ?? point.r) : point.r) + dr;
+    let r = (dr < 0 ? (from?.r1 ?? point.r) : dr > 0 ? (from?.r2 ?? point.r) : point.r) + dr;
     let c = (dc < 0 ? (from?.c1 ?? point.c) : dc > 0 ? (from?.c2 ?? point.c) : point.c) + dc;
-    // A merged area reaching into a hidden column still shows, so only a plain hidden cell is passed over.
-    while (dc !== 0 && c >= 1 && c <= 16384 && hidden(c) && !merges.some(range => includes(range, { r, c })))
+    // A merged area reaching into a hidden line still shows, so only a plain hidden cell is passed over.
+    const passOver = () => !merges.some(range => includes(range, { r, c }));
+    while (dc !== 0 && c >= 1 && c <= 16384 && hidden.column(c) && passOver())
         c += dc;
+    while (dr !== 0 && r >= 1 && r <= 1048576 && hidden.row(r) && passOver())
+        r += dr;
     if (r < 1 || r > 1048576 || c < 1 || c > 16384)
         return null;
     const to = merges.find(range => includes(range, { r, c }));
@@ -23,10 +26,17 @@ function nextGridAddress(point, step, merges, hidden = noHiddenColumns) {
 }
 /** The first column from the given one, in the given direction, that is not hidden; the column itself if all are. */
 function visibleColumn(column, direction, hidden) {
-    for (let c = column; c >= 1 && c <= 16384; c += direction)
-        if (!hidden(c))
-            return c;
-    return column;
+    return visibleLine(column, direction, hidden.column, 16384);
+}
+/** The first row from the given one, in the given direction, that is not hidden; the row itself if all are. */
+function visibleRow(row, direction, hidden) {
+    return visibleLine(row, direction, hidden.row, 1048576);
+}
+function visibleLine(line, direction, isHidden, last) {
+    for (let n = line; n >= 1 && n <= last; n += direction)
+        if (!isHidden(n))
+            return n;
+    return line;
 }
 /** A cell counts as filled when it has a formula or a saved value; formatting alone does not. */
 function isFilledCell(sheet, address) {
@@ -56,7 +66,7 @@ function usedBounds(sheet) {
  * otherwise go to the next filled cell. With nothing filled ahead, stop at the edge of the used range,
  * or at the sheet's edge when already past it.
  */
-function dataEdgeAddress(point, step, sheet, hidden = noHiddenColumns) {
+function dataEdgeAddress(point, step, sheet, hidden = noHiddenLines) {
     const next = (from) => {
         const p = pt(from);
         return p ? nextGridAddress(p, step, sheet.merges, hidden) : null;
@@ -100,22 +110,38 @@ function emptyEdgeAddress(point, step, sheet, hidden) {
     const used = usedBounds(sheet);
     const [dr, dc] = step;
     const usedEdge = used && (dr > 0 ? used.r2 > point.r : used.c2 > point.c);
-    const row = dr > 0 ? (usedEdge ? used.r2 : 1048576) : point.r;
+    const row = dr > 0 ? visibleRow(usedEdge ? used.r2 : 1048576, -1, hidden) : point.r;
     const column = dc > 0 ? visibleColumn(usedEdge ? used.c2 : 16384, -1, hidden) : point.c;
     return selectionAddress(a1(row, column), sheet.merges);
 }
+/** PgUp or PgDn: a page of rows that show, passing over hidden ones, stopping at the sheet's first or last row. */
+function pageAddress(point, direction, pageRows, sheet, hidden) {
+    let row = point.r;
+    for (let moved = 0; moved < pageRows;) {
+        const next = row + direction;
+        if (next < 1 || next > 1048576)
+            break;
+        row = next;
+        if (!hidden.row(row))
+            moved++;
+    }
+    row = hidden.row(row) ? visibleRow(row, direction === 1 ? -1 : 1, hidden) : row;
+    return selectionAddress(a1(row, point.c), sheet.merges);
+}
 /** The cell that Home, Ctrl+Home, Ctrl+End, PgUp, PgDn or Ctrl+arrow moves to, or null for other keys. */
-function keyboardTargetAddress(key, ctrl, point, sheet, pageRows, hidden = noHiddenColumns) {
+function keyboardTargetAddress(key, ctrl, point, sheet, pageRows, hidden = noHiddenLines) {
     const at = (r, c) => selectionAddress(ab(Math.min(16384, Math.max(1, c))) + Math.min(1048576, Math.max(1, r)), sheet.merges);
     const first = visibleColumn(1, 1, hidden);
     if (key === 'Home')
-        return ctrl ? at(1, first) : at(point.r, first);
+        return ctrl ? at(visibleRow(1, 1, hidden), first) : at(point.r, first);
     if (key === 'End' && ctrl) {
         const used = usedBounds(sheet);
-        return used ? at(used.r2, visibleColumn(used.c2, -1, hidden)) : at(1, first);
+        return used
+            ? at(visibleRow(used.r2, -1, hidden), visibleColumn(used.c2, -1, hidden))
+            : at(visibleRow(1, 1, hidden), first);
     }
     if ((key === 'PageUp' || key === 'PageDown') && !ctrl)
-        return at(point.r + (key === 'PageUp' ? -pageRows : pageRows), point.c);
+        return pageAddress(point, key === 'PageUp' ? -1 : 1, pageRows, sheet, hidden);
     const step = arrowSteps.get(key);
     return step && ctrl ? dataEdgeAddress(point, step, sheet, hidden) : null;
 }
@@ -148,7 +174,7 @@ function isGridMoveKey(e) {
 /** Where a move key takes the selection from the given cell. */
 function gridKeyTarget(e, point, sheet) {
     const step = arrowSteps.get(e.key);
-    const hidden = (column) => columnIsHidden(sheet, column);
+    const hidden = { row: row => rowIsHidden(sheet, row), column: column => columnIsHidden(sheet, column) };
     return step && !e.ctrlKey
         ? nextGridAddress(point, step, sheet.merges, hidden)
         : keyboardTargetAddress(e.key, e.ctrlKey, point, sheet, gridCapacity.rows, hidden);

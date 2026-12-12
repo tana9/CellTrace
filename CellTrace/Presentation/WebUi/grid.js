@@ -71,6 +71,7 @@ function buildGrid(s, frame) {
     const rowHeads = new Map();
     for (let i = r0; i <= rN; i++) {
         const tr = el('tr');
+        applyRowHeight(tr, rowHeight(s, i));
         const th = el('th', String(i));
         th.scope = 'row';
         th.setAttribute('aria-rowindex', String(i + 1));

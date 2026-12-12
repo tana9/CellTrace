@@ -100,6 +100,11 @@ internal static class SalesSample
         summary.Cell("B24").FormulaA1 = "IF(設定!B5,IF(設定!B8,'売上明細'!E4,'売上明細'!E5),'売上明細'!E6)";
         summary.Cell("A25").Value = "IFの条件が未取得";
         summary.Cell("B25").FormulaA1 = "IF(設定!B6,'売上明細'!E4,'売上明細'!E6)";
+        // A row hidden in Excel: the viewer hides it too, and the arrows pass over it.
+        settings.Cell("A9").Value = "Excelで非表示の行";
+        settings.Cell("B9").Value = "非表示";
+        settings.Row(9).Hide();
+        settings.Cell("A10").Value = "（上の9行目はExcelで非表示）";
         settings.Cell("A6").Value = "保存結果がない数式の例";
         settings.Cell("B6").FormulaA1 = "B3+1";
         summary.Range("B3:B13").Style.NumberFormat.Format = "#,##0";
@@ -167,6 +172,9 @@ internal static class SalesSample
         settings.Column("B").Width = 12;
         // No column of its own: the sheet's default width sets them all.
         book.Worksheet("作業用").ColumnWidth = 16;
+        // Titles a little taller than the other rows.
+        foreach (var sheet in book.Worksheets)
+            sheet.Row(1).Height = 24;
     }
 
     /// <summary>
