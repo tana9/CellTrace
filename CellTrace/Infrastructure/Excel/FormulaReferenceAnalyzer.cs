@@ -51,25 +51,28 @@ internal sealed class FormulaReferenceAnalyzer
             node = Resolve(source, node, ref canSubstitute, acceptsText, found);
             if (found.References.Count == oldCount + 1)
                 AddOperand(source, node, canSubstitute, acceptsText, found);
-            for (var current = part; current is not null; current = current.Parent)
-            {
-                current.References.AddRange(found.References.Skip(oldCount));
-                current.Operands.AddRange(found.Operands.Skip(oldOperands));
-            }
+            part?.Add(found, oldCount, oldOperands);
             if (node.Children is { } children)
             {
                 var childrenAcceptText = ChildrenAcceptText(node);
-                var conditional = node.Kind == FormulaNodeKind.Function
-                    && string.Equals(ExcelFunctions.ShortName(node.Text!), "IF", StringComparison.OrdinalIgnoreCase)
-                    && children.Count is 2 or 3
-                    ? new IfBuilder(source.Offset, node, part)
-                    : null;
-                if (conditional is not null) found.Ifs.Add(conditional);
+                var conditional = StartIf(source, node, part, found);
                 for (var i = children.Count - 1; i >= 0; i--)
                     stack.Push((children[i], canSubstitute, childrenAcceptText, conditional?.Parts[i] ?? part));
             }
         }
         return found;
+    }
+
+    /// <summary>An IF with a condition and one or two branches starts its own parts, inside the part it is in.</summary>
+    private static IfBuilder? StartIf(Source source, FormulaNode node, IfPartBuilder? part, Findings found)
+    {
+        if (node.Kind != FormulaNodeKind.Function
+            || !string.Equals(ExcelFunctions.ShortName(node.Text!), "IF", StringComparison.OrdinalIgnoreCase)
+            || node.Children is not { Count: 2 or 3 })
+            return null;
+        var conditional = new IfBuilder(source.Offset, node, part);
+        found.Ifs.Add(conditional);
+        return conditional;
     }
 
     /// <summary>The analysis the viewer receives: distinct references, warnings and operands.</summary>
@@ -217,6 +220,17 @@ internal sealed class FormulaReferenceAnalyzer
         public IfPartBuilder? Parent { get; } = parent;
         public List<FormulaReference> References { get; } = [];
         public List<FormulaOperand> Operands { get; } = [];
+
+        /// <summary>Adds what one node found to this part and to every part it is inside.</summary>
+        public void Add(Findings found, int fromReference, int fromOperand)
+        {
+            for (var current = this; current is not null; current = current.Parent)
+            {
+                current.References.AddRange(found.References.Skip(fromReference));
+                current.Operands.AddRange(found.Operands.Skip(fromOperand));
+            }
+        }
+
         public IfPart Build() => new(node is null || node.Span.Length == 0 ? 0 : offset + node.Span.Start,
             node?.Span.Length ?? 0, [.. References.Distinct()], [.. Operands]);
     }
