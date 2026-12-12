@@ -158,12 +158,19 @@ html:not(.celltrace-report) footer{display:none}
 .formula-group-count{margin-inline-start:5px;padding:0 5px;border-radius:8px;background:#e4efe9;color:var(--sub);font-size:11px}
 .formula-list-member td:nth-child(2){padding-inline-start:27px}.formula-list-member{color:#3d564e}
 .formula-list-table th:nth-child(3){width:95px;text-align:right}
-.formula-list-table th:nth-child(4){width:120px}
-.formula-list-table td button{padding:1px 5px;color:var(--accent);font:inherit}
+/* What needs checking sits at the right end: most lines have nothing there. */
+.formula-list-table th:nth-child(5){width:150px}
+/* The address is the line's focus point but reads as text: the whole line shows the selection and the focus. */
+.formula-list-table td button{padding:1px 0;border:0;border-radius:0;background:transparent;color:var(--accent);font:inherit;font-weight:600}
+.formula-list-table td button:hover{background:transparent;text-decoration:underline}
+.formula-list-table td button:focus-visible{outline:none}
 .formula-list-table tbody tr{cursor:pointer}
 .formula-list-table tbody tr:hover{background:#f2f8f5}
 .formula-list-table tbody tr[data-selected=true]{background:var(--accent-bg)}
 .formula-list-table tbody tr[data-selected=true] td:first-child{box-shadow:inset 3px 0 var(--accent)}
+/* While the list has the keyboard, its selected line takes the stronger colour, as a list's selection does. */
+.formula-list-table tbody tr:focus-within{background:#cde9da}
+.formula-list-table tbody tr:has(button:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
 .formula-list-equation{font-family:Consolas,"Segoe UI",monospace}
 .formula-list-value{text-align:right;font-variant-numeric:tabular-nums}
 .formula-list-warning{color:#774b05;background:#fff8e8;font-weight:600}
@@ -179,7 +186,7 @@ html:not(.celltrace-report) footer{display:none}
 .formula-list-table.one-sheet tbody tr[data-selected=true] td:nth-child(2){box-shadow:inset 3px 0 var(--accent)}
 .formula-list-empty{padding:12px 14px;font-size:12px}
 @media(max-width:850px){.formula-list-scroll{max-height:380px}}
-@media(forced-colors:active){.formula-list-table tbody tr[data-selected=true] td:first-child,.formula-list-table.one-sheet tbody tr[data-selected=true] td:nth-child(2){border-bottom:2px solid Highlight}}
+@media(forced-colors:active){.formula-list-table tbody tr[data-selected=true] td:first-child,.formula-list-table.one-sheet tbody tr[data-selected=true] td:nth-child(2){border-bottom:2px solid Highlight}.formula-list-table tbody tr:has(button:focus-visible){outline-color:Highlight}}
 
 #review-toggle,.review-detail,.review-panel{color:#704811;background:#fff9ec;border:1px solid #ebd6a8;border-radius:7px}
 #review-toggle{font-size:11px;font-weight:700}
@@ -283,6 +290,9 @@ html:not(.celltrace-report) footer{display:none}
 .tab-count.zero{background:transparent;color:#8aa197;font-weight:400}
 /* The app fills the window: the sheet, and the formula list below it, reach the window's bottom edge, and the
    detail panel scrolls on its own. An exported report and a narrow window keep scrolling the page. */
+/* In the app the window's header, with 「Excelを開く」, sits right above the page and already leaves 9px below
+   it: the page starts close under it. */
+html:not(.celltrace-report) main:has(>#workspace:not([hidden])){padding-top:6px}
 @media(min-width:851px){
 html:not(.celltrace-report) main:has(>#workspace:not([hidden])){height:100vh;display:flex;flex-direction:column}
 html:not(.celltrace-report) #workspace{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}

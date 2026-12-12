@@ -448,15 +448,15 @@ function handleFormulaListKey(e, entry, index) {
     }
 }
 /**
- * The saved value, what needs checking and the formula, which comes last to take the rest of the width.
- * A group shows its cells' issues and its first formula.
+ * The saved value, the formula, which takes the rest of the width, and what needs checking at the right end.
+ * A group shows its first formula and its cells' issues.
  */
 function formulaListDetailCells(entry) {
     const row = formulaList.rows[entry.row];
     const formula = textCell(row.item.formula, 'formula-list-equation');
     if (entry.kind !== 'group') {
         const value = textCell(display(row.item), 'formula-list-value');
-        return [value, statusCell(formulaListIssues(row)), formula];
+        return [value, formula, statusCell(formulaListIssues(row))];
     }
     const counts = new Map();
     for (const member of formulaList.groups[entry.group].members)
@@ -464,7 +464,7 @@ function formulaListDetailCells(entry) {
             counts.set(issue, (counts.get(issue) ?? 0) + 1);
     const value = el('td');
     value.className = 'formula-list-value';
-    return [value, statusCell([...counts].map(([issue, count]) => issue + ' ' + count + '件')), formula];
+    return [value, formula, statusCell([...counts].map(([issue, count]) => issue + ' ' + count + '件'))];
 }
 function statusCell(issues) {
     const status = el('td', issues.join('・'));

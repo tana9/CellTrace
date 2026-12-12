@@ -854,8 +854,8 @@ console.log('PASS: text runs over the empty cells on its right, up to the next c
  a.equal(e('count').textContent,'1〜5行 / 5行（数式8件）');
  a.equal(lines()[0].className,'formula-list-group');
  a.equal(lines()[0].children[1].children.at(-1).textContent,'3件');
- a.equal(lines()[0].children[4].textContent,'=C4*D4','the formula comes last');
- a.equal(lines()[2].children[3].textContent,'数式エラー 1件','a group sums its cells\' issues');
+ a.equal(lines()[0].children[3].textContent,'=C4*D4','the formula follows the value');
+ a.equal(lines()[2].children[4].textContent,'数式エラー 1件','a group sums its cells\' issues, at the right end');
  a.equal(lines()[2].children[2].textContent??'','','a group shows no single value');
  const toggle=lines()[2].children[1].children[0];
  a.equal(toggle.attrs['aria-expanded'],'false');
