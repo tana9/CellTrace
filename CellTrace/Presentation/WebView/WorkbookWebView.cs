@@ -7,31 +7,37 @@ using Microsoft.Web.WebView2.Wpf;
 
 namespace CellTrace.Presentation.WebView;
 
-/// <summary>Shows workbooks in the viewer page: sends them in chunks and answers the page's requests.</summary>
-internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache reviews) : IWorkbookView, IDisposable
+/// <summary>Shows workbooks in the viewer page: sends them in chunks, and passes the page's requests on.</summary>
+internal sealed class WorkbookWebView : IWorkbookView, IDisposable
 {
+    private readonly WebView2 _control;
+    private readonly FormulaReviewResponder _reviews;
     private WorkbookSnapshot? _workbook;
     private int _revision;
     private bool _disposed;
-    private bool _transferring;
-    private bool _reviewDeferred;
+
+    public WorkbookWebView(WebView2 control, FormulaReviewCache reviews)
+    {
+        _control = control;
+        _reviews = new FormulaReviewResponder(reviews, SendReviewAsync);
+    }
 
     /// <summary>What the page reports: dropped files and requests. Subscribe before <see cref="InitializeAsync"/>.</summary>
     public ViewerMessages Messages { get; } = new();
 
     public async Task InitializeAsync()
     {
-        await control.EnsureCoreWebView2Async();
-        Messages.FormulaReviewRequested += () => _ = ShowReviewAsync();
-        Messages.Attach(control.CoreWebView2);
-        await ViewerPage.LoadAsync(control);
+        await _control.EnsureCoreWebView2Async();
+        Messages.FormulaReviewRequested += () => _ = _reviews.AnswerAsync();
+        Messages.Attach(_control.CoreWebView2);
+        await ViewerPage.LoadAsync(_control);
     }
 
     public async Task ShowWorkbookAsync(WorkbookSnapshot workbook, Action<int, int>? progress = null,
         bool keepPosition = false, CancellationToken cancellationToken = default)
     {
         var nextRevision = _revision + 1;
-        _transferring = true;
+        _reviews.BeginTransfer();
         try
         {
             await TransferAsync(workbook, nextRevision, progress, keepPosition, cancellationToken);
@@ -45,8 +51,7 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
         }
         finally
         {
-            _transferring = false;
-            AnswerDeferredReview();
+            _ = _reviews.EndTransfer(_workbook, _revision);
         }
     }
 
@@ -80,19 +85,10 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
         await ExecuteTransferStepAsync($"window.finishWorkbookTransfer({revision},{(keepPosition ? "true" : "false")})");
     }
 
-    /// <summary>Answers a review request that arrived during the transfer, now that the revision is settled.</summary>
-    private void AnswerDeferredReview()
-    {
-        if (!_reviewDeferred)
-            return;
-        _reviewDeferred = false;
-        _ = ShowReviewAsync();
-    }
-
     private async Task ExecuteTransferStepAsync(string script)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (await control.CoreWebView2.ExecuteScriptAsync(script) != "true")
+        if (await _control.CoreWebView2.ExecuteScriptAsync(script) != "true")
             throw new InvalidOperationException("シートの表示に失敗しました。");
     }
 
@@ -103,7 +99,7 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
 
         try
         {
-            await control.CoreWebView2.ExecuteScriptAsync($"window.cancelWorkbookTransfer({nextRevision})");
+            await _control.CoreWebView2.ExecuteScriptAsync($"window.cancelWorkbookTransfer({nextRevision})");
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
@@ -114,56 +110,34 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
     public async Task<bool> SwitchSheetAsync(int step)
     {
         var script = step < 0 ? "window.switchSheet(-1)" : "window.switchSheet(1)";
-        if (await control.CoreWebView2.ExecuteScriptAsync(script) != "true")
+        if (await _control.CoreWebView2.ExecuteScriptAsync(script) != "true")
             return false;
         // The shortcut may come from a toolbar button; continue in the sheet that is now shown.
         if (!_disposed)
-            control.Focus();
+            _control.Focus();
         return true;
     }
 
     public async Task<ReportStartCell?> SelectedCellAsync()
     {
-        var json = await control.CoreWebView2.ExecuteScriptAsync("window.selectedCellForReport?.() ?? null");
+        var json = await _control.CoreWebView2.ExecuteScriptAsync("window.selectedCellForReport?.() ?? null");
         return JsonSerializer.Deserialize<ReportStartCell>(json, WorkbookWireJson.Options);
     }
 
     public void Dispose()
     {
         _disposed = true;
-        control.Dispose();
+        _control.Dispose();
     }
 
-    private async Task ShowReviewAsync()
+    /// <summary>Sends a review to the page, unless the page has closed in the meantime.</summary>
+    private async Task SendReviewAsync(int revision, string payload)
     {
         if (_disposed)
             return;
-
-        // The viewer may already show the incoming workbook before this side records it.
-        // Answer once the transfer settles so the request is not dropped against a stale revision.
-        if (_transferring)
-        {
-            _reviewDeferred = true;
-            return;
-        }
-
-        if (_workbook is not { } source)
-            return;
-
-        var requestedRevision = _revision;
-        var payload = await reviews.GetPayloadAsync(source);
-
-        if (_disposed || requestedRevision != _revision || !ReferenceEquals(_workbook, source))
-            return;
-
-        await SendReviewAsync(requestedRevision, payload);
-    }
-
-    private async Task SendReviewAsync(int revision, string payload)
-    {
         try
         {
-            await control.CoreWebView2.ExecuteScriptAsync($"window.receiveFormulaReview({revision},{payload})");
+            await _control.CoreWebView2.ExecuteScriptAsync($"window.receiveFormulaReview({revision},{payload})");
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {

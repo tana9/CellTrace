@@ -29,6 +29,30 @@ public sealed class FormulaReviewCacheTests
         Assert.That(review.Scans, Is.EqualTo(4));
     }
 
+    [Test]
+    public async Task AnswersARequestMadeDuringATransferOnceItSettles()
+    {
+        var sent = new List<int>();
+        var responder = new FormulaReviewResponder(new FormulaReviewCache(new ReviewWorkbook(new CountingReview())),
+            (revision, _) =>
+            {
+                sent.Add(revision);
+                return Task.CompletedTask;
+            });
+
+        await responder.AnswerAsync();
+        Assert.That(sent, Is.Empty, "nothing is shown yet");
+
+        responder.BeginTransfer();
+        await responder.AnswerAsync();
+        Assert.That(sent, Is.Empty, "a request waits while a workbook is sent");
+        await responder.EndTransfer(Workbook("一.xlsx"), 1);
+        Assert.That(sent, Is.EqualTo([1]), "and is answered for the workbook the transfer settled on");
+
+        await responder.AnswerAsync();
+        Assert.That(sent, Is.EqualTo([1, 1]));
+    }
+
     private static WorkbookSnapshot Workbook(string name) => new(name, [new("Sheet1", [], [])], []);
 
     private sealed class CountingReview : IFormulaReview
