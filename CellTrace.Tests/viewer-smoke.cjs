@@ -128,6 +128,21 @@ console.log('PASS: arrows, Ctrl+arrows, Home and Ctrl+End pass over hidden colum
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: row heights in proportion, hidden rows collapsed and passed over by the keyboard');
+// A long run of hidden rows is drawn as headings alone, and the rows after it still fill the screen.
+{
+ const cell=(address,value)=>({address,value,valueType:'Text',valueState:'input'});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Hidden.xlsx',sheets:[{name:'S',mergedRanges:['B3:C900'],defaultRowHeight:15,
+  rowHeights:[{firstRow:3,lastRow:900,height:15,isHidden:true}],cells:[cell('A1','top'),cell('B3','merged'),cell('A500','hidden'),cell('A901','after')]}]})})`);
+ run("go(state('S','A1'))");
+ const view=run('grid');
+ a.ok(view.r0+view.rows-1>=901+15,'rows after 898 hidden ones still fill the window: up to '+(view.r0+view.rows-1));
+ a.equal(view.cells.some(c=>c.r>=4&&c.r<=900),false,'hidden rows hold no cells');
+ a.ok(view.cells.some(c=>c.label==='B3'),'a merged area starting in a hidden row is still drawn');
+ run("go(state('S','A500'))");
+ a.ok(run('grid').cells.some(c=>c.label==='A500'),'a hidden cell chosen by address is drawn so it can be selected');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: a long run of hidden rows costs no cells and leaves no gap at the bottom');
 // The window and a page follow the rows' heights: hidden and low rows add rows, tall ones make a page shorter.
 {
  const at=address=>{elements.address.value=address;elements.jump.submit({preventDefault(){}});};

@@ -24,6 +24,8 @@ interface GridView {
   c0: number;
   rows: number;
   columns: number;
+  /** The hidden row drawn with its cells because the selection is in it; 0 for none. */
+  hiddenSelection: number;
   cells: GridCell[];
   rowHeads: Map<number, HTMLElement>;
   columnHeads: Map<number, HTMLElement>;
@@ -33,8 +35,13 @@ interface GridView {
  * holds more rows where they are low or hidden, so that the rows that show still fill the space.
  */
 let gridCapacity = { rows: 22, columns: 10, rowSpace: 22 * gridRowHeight };
-/** The most rows a window holds, hidden ones included, to keep the table's size bounded. */
+/** The most rows a window shows, to keep the table's size bounded. */
 const maximumGridRows = 300;
+/**
+ * The most rows a window holds, hidden ones included. A hidden row is drawn as its heading alone, without cells, so a
+ * long run of them costs little and the rows after it still fill the screen.
+ */
+const maximumWindowRows = 5000;
 // The cells on screen. Moving inside the same window only redecorates them instead of rebuilding the table.
 let grid: GridView | null = null;
 
@@ -67,7 +74,9 @@ function gridWindow(sheet: ViewerSheet, p: CellPosition) {
   const { rows: usualRows, columns, rowSpace } = gridCapacity;
   const r0 = p.r <= usualRows ? 1 : Math.min(1048577 - usualRows, p.r - 5);
   const c0 = p.c <= columns ? 1 : Math.min(16385 - columns, p.c - 3);
-  return { r0, c0, rows: windowRows(sheet, r0, usualRows, rowSpace), columns };
+  // A hidden row keeps its cells only where the selection is, so that the cell can be selected.
+  const hiddenSelection = rowIsHidden(sheet, p.r) ? p.r : 0;
+  return { r0, c0, rows: windowRows(sheet, r0, usualRows, rowSpace), columns, hiddenSelection };
 }
 /**
  * The rows the window holds from r0: at least the usual number, and more while the rows so far, low or hidden ones
@@ -75,9 +84,17 @@ function gridWindow(sheet: ViewerSheet, p: CellPosition) {
  */
 function windowRows(sheet: ViewerSheet, r0: number, usualRows: number, rowSpace: number) {
   let rows = 0,
+    shown = 0,
     filled = 0;
-  while (r0 + rows <= 1048576 && rows < maximumGridRows && (rows < usualRows || filled < rowSpace)) {
-    filled += rowHeight(sheet, r0 + rows);
+  while (
+    r0 + rows <= 1048576 &&
+    shown < maximumGridRows &&
+    rows < maximumWindowRows &&
+    (rows < usualRows || filled < rowSpace)
+  ) {
+    const height = rowHeight(sheet, r0 + rows);
+    filled += height;
+    if (height) shown++;
     rows++;
   }
   return rows;
@@ -92,7 +109,8 @@ function drawCurrentGrid(sheet: ViewerSheet, point: CellPosition) {
     grid.r0 !== frame.r0 ||
     grid.c0 !== frame.c0 ||
     grid.rows !== frame.rows ||
-    grid.columns !== frame.columns
+    grid.columns !== frame.columns ||
+    grid.hiddenSelection !== frame.hiddenSelection
   )
     grid = buildGrid(sheet, frame);
   showGridRange(frame, sheet);
@@ -126,7 +144,7 @@ function mergesInWindow(merges: readonly Bounds[], { r0, c0, rows, columns }: Gr
   return mergeAt;
 }
 function buildGrid(s: ViewerSheet, frame: GridFrame): GridView {
-  const { r0, c0, rows, columns } = frame;
+  const { r0, c0, rows, columns, hiddenSelection } = frame;
   const rN = r0 + rows - 1,
     cN = c0 + columns - 1;
   const table = $('grid'),
@@ -146,10 +164,13 @@ function buildGrid(s: ViewerSheet, frame: GridFrame): GridView {
     rowHeads.set(i, th);
     tr.setAttribute('aria-rowindex', String(i + 1));
     tr.append(th);
+    // A hidden row draws only the merged areas that start in it and the selected cell.
+    const bare = i !== hiddenSelection && rowIsHidden(s, i);
     for (let j = c0; j <= cN; j++) {
       const m = mergeAt[(i - r0) * columns + (j - c0)];
       // A merged area is drawn once, from its first cell inside the window.
       if (m && (i !== Math.max(r0, m.r1) || j !== Math.max(c0, m.c1))) continue;
+      if (bare && !m) continue;
       const gridCell = gridCellAt(s.name, i, j, m);
       gridCell.look = cellLookAt(s, gridCell);
       applyCellLook(gridCell.button, gridCell.look);
@@ -162,7 +183,7 @@ function buildGrid(s: ViewerSheet, frame: GridFrame): GridView {
     body.append(tr);
   }
   table.replaceChildren(colgroup, head, body);
-  const view = { sheet: s, r0, c0, rows, columns, cells, rowHeads, columnHeads };
+  const view = { sheet: s, r0, c0, rows, columns, hiddenSelection, cells, rowHeads, columnHeads };
   applyGridSpill(view);
   return view;
 }
