@@ -50,11 +50,9 @@ interface RangeTotals {
   missing: number;
   errors: number;
 }
-function rangeTotals(sheet: ViewerSheet, range: Bounds): RangeTotals {
+function rangeTotals(sheet: SheetDto, range: Bounds): RangeTotals {
   const totals: RangeTotals = { count: 0, numbers: 0, sum: 0, shownSum: 0, missing: 0, errors: 0 };
-  for (const [address, item] of sheet.map) {
-    const point = pt(address);
-    if (!point || !includes(range, point)) continue;
+  for (const item of rangeValueCells(sheet, range)) {
     if (item.valueState === 'missingCache') {
       totals.count++;
       totals.missing++;

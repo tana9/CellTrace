@@ -1863,7 +1863,7 @@ console.log('PASS: a total that leaves numbers out or counts a subtotal twice ex
  a.equal(elements['range-summary'].hidden,true);
  // Shown numbers are read as their formats show them, to tell when rounding makes a column look off.
  a.deepEqual(['1,234','¥1,234','(1,234)','△1,234','12.5%','１２３','2024/1/5','abc'].map(s=>run(`shownNumber(${JSON.stringify(s)})`)),[1234,1234,-1234,-1234,0.125,123,null,null]);
- const totals=run(`rangeTotals({map:new Map([['A1',{valueType:'Number',valueState:'input',value:'0.333',formattedValue:'0.3'}],['A2',{valueType:'Number',valueState:'input',value:'0.333',formattedValue:'0.3'}],['A3',{valueType:'Number',valueState:'missingCache',value:null,formula:'=X1'}],['A4',{valueType:'Text',valueState:'input',value:'x'}]])},{r1:1,c1:1,r2:4,c2:1})`);
+ const totals=run(`rangeTotals({cells:[{address:'A1',valueType:'Number',valueState:'input',value:'0.333',formattedValue:'0.3'},{address:'A2',valueType:'Number',valueState:'input',value:'0.333',formattedValue:'0.3'},{address:'A3',valueType:'Number',valueState:'missingCache',value:null,formula:'=X1'},{address:'A4',valueType:'Text',valueState:'input',value:'x'}]},{r1:1,c1:1,r2:4,c2:1})`);
  a.deepEqual({...totals,sum:Math.round(totals.sum*1000)/1000,shownSum:Math.round(totals.shownSum*10)/10},{count:4,numbers:2,sum:0.666,shownSum:0.6,missing:1,errors:0});
 }
 console.log('PASS: Shift selects a range whose saved and shown totals appear under the sheet');
@@ -1941,3 +1941,13 @@ console.log('PASS: a result lists the input cells it finally comes from');
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: lookups show the row they used, estimated from saved values');
+{
+ // A range in the reference tree shows how many cells it holds and the total of their saved numbers.
+ run('loadWorkbook(workbook)');
+ run("go(state('売上明細','E8'),{record:false})");run("setReferenceMode('trace')");
+ const rangeRow=elements['trace-tree'].all().find(n=>n.className==='trace-value'&&n.textContent.startsWith('範囲 '));
+ a.ok(rangeRow,'a range row in the tree');
+ a.match(rangeRow.textContent,/^範囲 \d+件 · 合計 [\d,.]+/);
+ run("setReferenceMode('src')");
+}
+console.log('PASS: tree ranges show their count and total');

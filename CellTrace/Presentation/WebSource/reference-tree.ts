@@ -63,7 +63,7 @@ function sortedValueCells(sheet: SheetDto) {
   return points;
 }
 /** The range's cells with values or formulas, row by row. */
-function* rangeValueCells(sheet: SheetDto | undefined, ref: SheetRange): Generator<CellDto, void, undefined> {
+function* rangeValueCells(sheet: SheetDto | undefined, ref: Bounds): Generator<CellDto, void, undefined> {
   if (!sheet) return;
   const points = sortedValueCells(sheet);
   let lo = 0,
@@ -162,8 +162,22 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
         () => rangeList(ref, path, depth, branchKey),
         false,
       );
-    row.append(cellLabel(ref, false), el('span', '範囲'));
+    const summary = el('span', rangeSummary(ref));
+    summary.className = 'trace-value';
+    row.append(cellLabel(ref, false), summary);
     return node;
+  }
+
+  /** How many cells of the range hold something, and the total of their saved numbers. */
+  function rangeSummary(ref: SheetRange) {
+    const sheet = api.sheet(ref.sheet);
+    if (!sheet) return '範囲';
+    const totals = rangeTotals(sheet, ref);
+    const parts = ['範囲 ' + totals.count.toLocaleString('ja-JP') + '件'];
+    if (totals.numbers) parts.push('合計 ' + totalFormat.format(totals.sum));
+    if (totals.missing) parts.push('保存結果なし ' + totals.missing.toLocaleString('ja-JP') + '件');
+    if (totals.errors) parts.push('エラー ' + totals.errors.toLocaleString('ja-JP') + '件');
+    return parts.join(' · ');
   }
 
   /** A range's cells with values or formulas, shown a page at a time; the pages shown are remembered. */

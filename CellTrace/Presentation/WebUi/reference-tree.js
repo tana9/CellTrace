@@ -130,8 +130,25 @@ function createReferenceTree(root, api, view) {
         const { node, row } = traceNode();
         if (depth < traceDepthLimit)
             setBranch(node, row, cellName(ref.sheet, ref.addr), branchKey, () => rangeList(ref, path, depth, branchKey), false);
-        row.append(cellLabel(ref, false), el('span', '範囲'));
+        const summary = el('span', rangeSummary(ref));
+        summary.className = 'trace-value';
+        row.append(cellLabel(ref, false), summary);
         return node;
+    }
+    /** How many cells of the range hold something, and the total of their saved numbers. */
+    function rangeSummary(ref) {
+        const sheet = api.sheet(ref.sheet);
+        if (!sheet)
+            return '範囲';
+        const totals = rangeTotals(sheet, ref);
+        const parts = ['範囲 ' + totals.count.toLocaleString('ja-JP') + '件'];
+        if (totals.numbers)
+            parts.push('合計 ' + totalFormat.format(totals.sum));
+        if (totals.missing)
+            parts.push('保存結果なし ' + totals.missing.toLocaleString('ja-JP') + '件');
+        if (totals.errors)
+            parts.push('エラー ' + totals.errors.toLocaleString('ja-JP') + '件');
+        return parts.join(' · ');
     }
     /** A range's cells with values or formulas, shown a page at a time; the pages shown are remembered. */
     function rangeList(ref, path, depth, branchKey) {
