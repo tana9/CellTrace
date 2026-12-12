@@ -43,7 +43,7 @@
   <CheckBox x:Name="IncludeReview" IsChecked="{Binding IncludeReview, Mode=TwoWay}"
             Content="数式のずれの候補（要確認）を含める" Margin="0,0,0,10"/>
   <TextBlock TextWrapping="Wrap" Margin="0,0,0,16"
-     Text="選んだシートの非表示行・列は出力されます。数式と保存値はそのままなので、対象外シートの名前や計算結果が残ることがあります。メモ・コメント、手動のSUM比較結果は含めません。"/>
+     Text="選んだシートの非表示行・列は出力されます。数式と保存値はそのままなので、対象外シートの名前や計算結果が残ることがあります。メモ・コメントは含めません。"/>
   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
    <Button Content="キャンセル" IsCancel="True" Padding="14,6" Margin="0,0,8,0"/>
    <Button x:Name="ContinueButton" Content="保存先を選ぶ…" IsDefault="True" Padding="14,6"
