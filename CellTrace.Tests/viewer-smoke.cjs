@@ -150,11 +150,20 @@ a.doesNotMatch(fs.readFileSync('CellTrace/Presentation/WebUi/Viewer.html','utf8'
 console.log('PASS: Ctrl+Page Up/Down, no wrapping, focus and per-sheet selection, no HTML header');
 elements.address.value='売上明細!E4';elements.jump.submit({preventDefault(){}});
 a.equal(elements['formula-preview-panel'].hidden,false);
-a.equal(elements.formula.textContent,'=C4*D4');
+a.equal(elements.formula.children.map(part=>part.textContent).join(''),'=C4*D4');
 a.equal(elements['formula-preview'].children.map(part=>part.textContent).join(''),'=12*450');
+const priceRef=elements.formula.children.find(part=>part.textContent==='D4');
+a.equal(priceRef.className,'formula-value-link');
+a.equal(priceRef.title,'売上明細!D4');
+a.equal(priceRef.attrs['aria-label'],'D4：売上明細!D4へ移動');
+a.notEqual(priceRef.tabIndex,-1,'the formula\'s links are the tab stops');
+priceRef.click();
+a.equal(elements.selected.textContent,'売上明細!D4');
+elements.back.click();
 const priceLink=elements['formula-preview'].children.find(part=>part.textContent==='450');
 a.equal(priceLink.title,'売上明細!D4');
 a.equal(priceLink.attrs['aria-label'],'450：売上明細!D4へ移動');
+a.equal(priceLink.tabIndex,-1,'the value links repeat the formula\'s, so Tab skips them');
 priceLink.click();
 a.equal(elements.selected.textContent,'売上明細!D4');
 a.equal(elements['annotations-panel'].hidden,false);
@@ -187,7 +196,18 @@ a.equal(run(`
   A4:{value:'999',valueType:'Text',valueState:'input'}
  })[a]).map(part=>part.text).join('')
 `),'=(-1.23456)+〔未取得〕+0+A4+C4');
-console.log('PASS: preview substitutes saved raw values, preserves ranges and missing values, and hides for inputs');
+a.deepEqual(JSON.parse(run(`JSON.stringify(
+ formulaReferenceParts('=SUM(A1:A3)*Rate+INDIRECT(B1)',[
+  {start:5,length:5,sheet:'X',address:'A1',range:'A1:A3'},
+  {start:12,length:4,literal:'0.1'},
+  {start:26,length:2,sheet:'X',address:'B1'},
+  {start:17,length:12,indirect:[{sheet:'X',address:'B1'}]}
+ ],(s,a)=>({A1:{value:'5',valueType:'Number',valueState:'input'},B1:{value:'#REF!',valueType:'Error',valueState:'cached'}})[a],
+ {sheet:'X',sheetName:n=>n}))`)),[
+ {text:'=SUM('},{text:'A1:A3',sheet:'X',address:'A1',range:'A1:A3'},{text:')*'},{text:'Rate',range:null},
+ {text:'+INDIRECT('},{text:'B1',sheet:'X',address:'B1',range:null},{text:')'}
+]);
+console.log('PASS: preview substitutes saved raw values, preserves ranges and missing values, and hides for inputs; the formula links its references as written');
 
 const treeNodes=()=>elements['trace-tree'].all();
 const expandable=target=>treeNodes().find(x=>x.className==='trace-toggle'&&x.attrs['aria-label']==='参照を展開：'+target);
@@ -383,7 +403,7 @@ elements['formula-result-groups'].all().find(e=>e.attrs['aria-label']==='売上�
 a.equal(elements.selected.textContent,'売上明細!I5');
 a.equal(elements['review-detail'].hidden,false);
 a.equal(elements['review-detail'].children[1].children[1].textContent,'=G5*H5');
-a.equal(elements.formula.textContent,'=G4*H5');
+a.equal(elements.formula.children.map(part=>part.textContent).join(''),'=G4*H5');
 a.ok(elements.grid.all().some(x=>x.className?.includes('needs-review')));
 elements['review-detail'].children[2].children[1].click();
 a.equal(elements.selected.textContent,'売上明細!I4');

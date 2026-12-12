@@ -17,10 +17,9 @@ function renderCellSummary(sheet, addr, c) {
     $('address').removeAttribute('aria-invalid');
     $('selected').textContent = cellName(sheet, addr);
     $('value').textContent = display(c);
-    $('formula').textContent = c?.formula ?? 'なし';
     renderCopyButtons(c);
     $('formula-preview-panel').hidden = !c?.formula;
-    renderFormulaValueLinks(sheet, c);
+    renderFormulaLinks(sheet, c);
     renderAnnotations(c?.annotations);
     $('vstatus').textContent = valueStateLabel(c);
 }
@@ -60,17 +59,24 @@ function renderSheetTabs(sheet) {
         return b;
     }));
 }
-function renderFormulaValueLinks(currentSheet, cellSnapshot) {
-    const parts = cellSnapshot?.formula
-        ? formulaValueParts(cellSnapshot.formula, cellSnapshot.analysis?.operands, cell, {
-            sheet: currentSheet,
-            sheetName: name => book.sheets.get(norm(name))?.name ?? null,
-        })
-        : [];
-    $('formula-preview').replaceChildren(...parts.map(part => formulaValuePart(part, currentSheet)));
+/**
+ * The formula and the formula with values, each with links to the cells it refers to. Tab stops on the
+ * formula's links only, so each reference is reached once from the keyboard.
+ */
+function renderFormulaLinks(currentSheet, cellSnapshot) {
+    const formula = cellSnapshot?.formula;
+    if (!formula) {
+        $('formula').replaceChildren(el('span', 'なし'));
+        $('formula-preview').replaceChildren();
+        return;
+    }
+    const operands = cellSnapshot.analysis?.operands;
+    const context = { sheet: currentSheet, sheetName: (name) => book.sheets.get(norm(name))?.name ?? null };
+    $('formula').replaceChildren(...formulaReferenceParts(formula, operands, cell, context).map(part => formulaPart(part, currentSheet, true)));
+    $('formula-preview').replaceChildren(...formulaValueParts(formula, operands, cell, context).map(part => formulaPart(part, currentSheet, false)));
 }
 /** Plain text, or a link to the cell or range the part came from. */
-function formulaValuePart(part, currentSheet) {
+function formulaPart(part, currentSheet, tabStop) {
     if (!part.sheet || !part.address)
         return el('span', part.text);
     const name = cellName(part.sheet, part.address);
@@ -78,6 +84,8 @@ function formulaValuePart(part, currentSheet) {
     const range = part.range ? rect(part.range) : null;
     const link = button(part.text, () => go(state(sheet, address), { focusGrid: true, range }));
     link.className = 'formula-value-link';
+    if (!tabStop)
+        link.tabIndex = -1;
     link.title = range ? cellName(sheet, range.addr) : name;
     link.setAttribute('aria-label', part.text + '：' + link.title + 'へ移動');
     sourcePreview.bind(link, { sheet, addr: address }, currentSheet);

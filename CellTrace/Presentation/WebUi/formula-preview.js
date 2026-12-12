@@ -22,6 +22,14 @@ function formulaValueParts(formula, operands, lookup, context) {
     parts.push({ text: formula.slice(cursor) });
     return parts.filter(part => part.text);
 }
+/**
+ * The formula as written, split so that each reference is its own part linked to its cell or range.
+ * INDIRECT links to where it pointed when saved; one that cannot be followed stays text, its arguments linked.
+ */
+function formulaReferenceParts(formula, operands, lookup, context) {
+    const asWritten = operands?.map(operand => ({ ...operand, linkOnly: true }));
+    return formulaValueParts(formula, asWritten, lookup, context);
+}
 /** A cell, name or constant operand: its saved value where it can be shown, otherwise the text as written. */
 function operandParts(original, operand, lookup) {
     const source = operand.sheet && operand.address ? lookup(operand.sheet, operand.address) : null;
