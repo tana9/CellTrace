@@ -48,6 +48,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         var sheets = workbook.Worksheets.Select(sheet =>
             ReadSheet(sheet, cellReader, metadata.Annotations[sheet.Name], tables[sheet.Name],
                 metadata.Layouts.GetValueOrDefault(sheet.Name) ?? SheetLayout.Default,
+                metadata.Gradients.GetValueOrDefault(sheet.Name),
                 cancellationToken)).ToArray();
         return new WorkbookSnapshot(fileName, sheets, names, metadata.DefaultFontName, metadata.DefaultFontSize);
     }
@@ -61,10 +62,11 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
 
     private static SheetSnapshot ReadSheet(IXLWorksheet sheet, ExcelCellReader cellReader,
         IEnumerable<SheetAnnotation> annotations, TableSnapshot[]? tables, SheetLayout layout,
+        IReadOnlyDictionary<string, GradientStopColor[]>? gradients,
         CancellationToken cancellationToken)
     {
         var shapes = new FormulaShapes();
-        var styles = new ExcelCellStyles(sheet.Workbook.Theme);
+        var styles = new ExcelCellStyles(sheet.Workbook.Theme, gradients);
         var cells = sheet.CellsUsed(XLCellsUsedOptions.Contents)
             .Select(cell =>
             {

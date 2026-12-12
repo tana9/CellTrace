@@ -410,6 +410,52 @@ public sealed class WorkbookReaderTests
         }
     }
 
+    /// <summary>
+    /// Fixtures/ExcelStyles.xlsx was saved by Excel (Fixtures/make-excel-styles.ps1). Each expected colour is the
+    /// one Excel itself reported for the cell, except the two Excel cannot give as one colour: the pattern and
+    /// gradient fills, which the viewer shows as their mixed colour.
+    /// </summary>
+    [TestCase("A1", "#FFC000", null, false, TestName = "Excel solid fill")]
+    [TestCase("A2", "#83CCEB", null, false, TestName = "Excel theme fill lightened")]
+    [TestCase("A3", "#0B1D2F", null, false, TestName = "Excel theme fill darkened")]
+    [TestCase("A4", "#FF8000", null, false, TestName = "Excel 50 percent pattern mixes its colours")]
+    [TestCase("A5", "#80D8A8", null, false, TestName = "Excel gradient shows its average colour")]
+    [TestCase("A6", null, "#FFFFFF", false, TestName = "Excel theme font colour")]
+    [TestCase("A7", "#0B3040", null, false, TestName = "Excel text 1 font counts as plain")]
+    [TestCase("A8", "#002060", null, false, TestName = "Excel automatic font counts as plain")]
+    [TestCase("A9", null, "#FF0000", true, TestName = "Excel red bold font")]
+    [TestCase("A10", null, "#E97132", false, TestName = "Excel accent font")]
+    [TestCase("A11", "#FFFF00", null, false, TestName = "Excel indexed fill")]
+    public void ReadsColoursAsExcelShowsThem(string address, string? fill, string? fontColor, bool bold)
+    {
+        var sheet = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "Fixtures", "ExcelStyles.xlsx")).Sheets.Single();
+        var style = sheet.CellStyles![sheet.Cells.Single(c => c.Address == address).Style!.Value];
+
+        // Excel rounds tints through whole-number lightness, so allow a step or two per channel.
+        AssertColour(style.Fill, fill);
+        AssertColour(style.FontColor, fontColor);
+        Assert.That(style.Bold ?? false, Is.EqualTo(bold));
+    }
+
+    [Test]
+    public void ExcelPlainCellHasNoStyle()
+    {
+        var sheet = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "Fixtures", "ExcelStyles.xlsx")).Sheets.Single();
+        Assert.That(sheet.Cells.Single(c => c.Address == "A12").Style, Is.Null);
+    }
+
+    private static void AssertColour(string? actual, string? expected)
+    {
+        if (expected is null || actual is null)
+        {
+            Assert.That(actual, Is.EqualTo(expected));
+            return;
+        }
+        var channels = (string hex) => Enumerable.Range(0, 3).Select(i => Convert.ToInt32(hex.Substring(1 + i * 2, 2), 16)).ToArray();
+        var (a, e) = (channels(actual), channels(expected));
+        Assert.That(a.Zip(e).All(pair => Math.Abs(pair.First - pair.Second) <= 2), Is.True, $"{actual} should be {expected}");
+    }
+
     [Test]
     public void ReadsRowHeightsAndHiddenRowsAsRuns()
     {

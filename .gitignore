@@ -22,5 +22,7 @@ artifacts/
 *.xlsb
 *.csv
 !/CellTrace/samples/SalesSample.xlsx
+# Synthetic workbooks saved by Excel for the tests; see CellTrace.Tests/Fixtures/make-excel-styles.ps1.
+!/CellTrace.Tests/Fixtures/*.xlsx
 *-CellTrace.html
 *-CellTrace-Viewer.html

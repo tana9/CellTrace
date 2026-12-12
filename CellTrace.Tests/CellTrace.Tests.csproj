@@ -16,4 +16,8 @@
     <PackageReference Include="Mono.Cecil" Version="0.11.6" PrivateAssets="all" />
     <ProjectReference Include="..\CellTrace\CellTrace.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Workbooks saved by Excel itself; see Fixtures\make-excel-styles.ps1. -->
+    <None Update="Fixtures\*.xlsx" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

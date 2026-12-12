@@ -8,10 +8,11 @@ namespace CellTrace.Infrastructure.Excel;
 /// Reads the fill, font colour and bold of one sheet's cells, and numbers each distinct look so that a cell
 /// carries only that number. Theme colours are resolved with their tint, as Excel draws them.
 /// </summary>
-internal sealed class ExcelCellStyles(IXLTheme theme)
+/// <param name="gradients">The sheet's cells filled with a gradient, which ClosedXML does not read, by address.</param>
+internal sealed class ExcelCellStyles(IXLTheme theme, IReadOnlyDictionary<string, GradientStopColor[]>? gradients = null)
 {
-    private const string White = "#FFFFFF";
-    private const string Black = "#000000";
+    private static readonly (int R, int G, int B) White = (255, 255, 255);
+    private static readonly (int R, int G, int B) Black = (0, 0, 0);
     private readonly Dictionary<CellStyleSnapshot, int> _ids = [];
     private readonly List<CellStyleSnapshot> _styles = [];
 
@@ -21,7 +22,8 @@ internal sealed class ExcelCellStyles(IXLTheme theme)
     /// <summary>The number of the cell's look, or none for a plain cell.</summary>
     public int? Id(IXLCell cell)
     {
-        if (Read(cell.Style) is not { } style)
+        var gradient = gradients?.GetValueOrDefault(cell.Address.ToString()!);
+        if (Read(cell.Style, gradient) is not { } style)
             return null;
         if (!_ids.TryGetValue(style, out var id))
         {
@@ -32,20 +34,67 @@ internal sealed class ExcelCellStyles(IXLTheme theme)
         return id;
     }
 
-    private CellStyleSnapshot? Read(IXLStyle style)
+    private CellStyleSnapshot? Read(IXLStyle style, GradientStopColor[]? gradient)
     {
-        var fill = style.Fill.PatternType == XLFillPatternValues.None ? null : Hex(style.Fill.BackgroundColor);
-        if (fill == White)
-            fill = null;
-        var fontColor = Hex(style.Font.FontColor);
-        if (fontColor == Black)
-            fontColor = null;
+        var fill = gradient is null ? FillColor(style.Fill) : Average(gradient.Select(StopColor));
+        var fontColor = Rgb(style.Font.FontColor);
         bool? bold = style.Font.Bold ? true : null;
-        return fill is null && fontColor is null && bold is null ? null : new(fill, fontColor, bold);
+        var shownFill = fill is { } f && f != White ? Format(f) : null;
+        var shownFont = fontColor is { } c && c != Black ? Format(c) : null;
+        return shownFill is null && shownFont is null && bold is null ? null : new(shownFill, shownFont, bold);
     }
 
-    /// <summary>The colour as #RRGGBB; none for no colour or Excel's automatic colour.</summary>
-    private string? Hex(XLColor color)
+    /// <summary>
+    /// The fill's colour. A pattern mixes its pattern colour into its background by how much of the cell the
+    /// pattern covers, which is how it reads from a distance.
+    /// </summary>
+    private (int R, int G, int B)? FillColor(IXLFill fill)
+    {
+        if (fill.PatternType == XLFillPatternValues.None)
+            return null;
+        if (fill.PatternType == XLFillPatternValues.Solid)
+            return Rgb(fill.BackgroundColor);
+        var background = Rgb(fill.BackgroundColor) ?? White;
+        var pattern = Rgb(fill.PatternColor) ?? Black;
+        return Mix(background, pattern, PatternCoverage(fill.PatternType));
+    }
+
+    private static double PatternCoverage(XLFillPatternValues pattern) => pattern switch
+    {
+        XLFillPatternValues.DarkGray => 0.75,
+        XLFillPatternValues.LightGray => 0.25,
+        XLFillPatternValues.Gray125 => 0.125,
+        XLFillPatternValues.Gray0625 => 0.0625,
+        XLFillPatternValues.LightHorizontal or XLFillPatternValues.LightVertical or XLFillPatternValues.LightDown
+            or XLFillPatternValues.LightUp or XLFillPatternValues.LightGrid or XLFillPatternValues.LightTrellis => 0.25,
+        // Medium gray and the dark stripes, grids and trellises cover about half the cell.
+        _ => 0.5,
+    };
+
+    private static (int R, int G, int B) Mix((int R, int G, int B) under, (int R, int G, int B) over, double share) =>
+        ((int)Math.Round(under.R + (over.R - under.R) * share),
+            (int)Math.Round(under.G + (over.G - under.G) * share),
+            (int)Math.Round(under.B + (over.B - under.B) * share));
+
+    /// <summary>A gradient is shown as the average of its stops' colours.</summary>
+    private static (int R, int G, int B)? Average(IEnumerable<(int R, int G, int B)?> colors)
+    {
+        var known = colors.OfType<(int R, int G, int B)>().ToArray();
+        return known.Length == 0
+            ? null
+            : ((int)Math.Round(known.Average(c => c.R)), (int)Math.Round(known.Average(c => c.G)),
+                (int)Math.Round(known.Average(c => c.B)));
+    }
+
+    private (int R, int G, int B)? StopColor(GradientStopColor stop) => Rgb(
+        stop.Theme is { } themeIndex ? XLColor.FromTheme((XLThemeColor)themeIndex, stop.Tint)
+        : stop.Argb is { } argb && int.TryParse(argb, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value)
+            ? XLColor.FromArgb(argb.Length <= 6 ? value | unchecked((int)0xFF000000) : value)
+        : stop.Indexed is { } indexed ? XLColor.FromIndex((int)indexed)
+        : XLColor.NoColor);
+
+    /// <summary>The colour's red, green and blue; none for no colour or Excel's automatic colour.</summary>
+    private (int R, int G, int B)? Rgb(XLColor color)
     {
         if (!color.HasValue)
             return null;
@@ -54,14 +103,14 @@ internal sealed class ExcelCellStyles(IXLTheme theme)
             case XLColorType.Theme:
                 var themed = theme.ResolveThemeColor(color.ThemeColor);
                 return themed.ColorType == XLColorType.Color
-                    ? Format(Tinted(themed.Color.R, themed.Color.G, themed.Color.B, color.ThemeTint))
+                    ? Tinted(themed.Color.R, themed.Color.G, themed.Color.B, color.ThemeTint)
                     : null;
             case XLColorType.Indexed when color.Indexed is 64 or 65:
                 // The system foreground and background: Excel's automatic colours.
                 return null;
             default:
                 var value = color.Color;
-                return value.A == 0 ? null : Format((value.R, value.G, value.B));
+                return value.A == 0 ? null : (value.R, value.G, value.B);
         }
     }
 

@@ -13,13 +13,16 @@ internal static class WorkbookPackageMetadataReader
         using var document = SpreadsheetDocument.Open(input, false);
         if (document.WorkbookPart is not { } workbook || workbook.Workbook?.Sheets is not { } sheets)
             return new(Array.Empty<SheetAnnotation>().ToLookup(a => a.Sheet),
-                new Dictionary<string, SheetLayout>(SheetNameComparison.Comparer), "Calibri", 11);
+                new Dictionary<string, SheetLayout>(SheetNameComparison.Comparer), "Calibri", 11,
+                new Dictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>>(SheetNameComparison.Comparer));
         var (fontName, fontSize) = ReadDefaultFont(workbook);
         var people = workbook.WorkbookPersonParts
             .SelectMany(part => part.PersonList?.Elements<Threads.Person>() ?? [])
             .Where(person => person.Id?.Value is not null)
             .ToLookup(person => person.Id!.Value!, StringComparer.OrdinalIgnoreCase);
         var layouts = new Dictionary<string, SheetLayout>(SheetNameComparison.Comparer);
+        var gradientStyles = ExcelGradientFills.StyleStops(workbook);
+        var gradients = new Dictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>>(SheetNameComparison.Comparer);
 
         var annotations = sheets.Elements<Sheet>().SelectMany(sheet =>
         {
@@ -29,9 +32,11 @@ internal static class WorkbookPackageMetadataReader
             layouts[name] = worksheet.Worksheet is { } worksheetXml
                 ? new(ReadColumnLayout(worksheetXml, cancellationToken), ReadRowLayout(worksheetXml, cancellationToken))
                 : SheetLayout.Default;
+            if (worksheet.Worksheet is { } gradientXml)
+                gradients[name] = ExcelGradientFills.Cells(gradientXml, gradientStyles, cancellationToken);
             return ReadSheet(name, worksheet, people);
         }).ToLookup(a => a.Sheet, SheetNameComparison.Comparer);
-        return new(annotations, layouts, fontName, fontSize);
+        return new(annotations, layouts, fontName, fontSize, gradients);
     }
 
     private static (string Name, double Size) ReadDefaultFont(WorkbookPart workbook)
@@ -172,7 +177,8 @@ internal sealed record WorkbookPackageMetadata(
     ILookup<string, SheetAnnotation> Annotations,
     IReadOnlyDictionary<string, SheetLayout> Layouts,
     string DefaultFontName,
-    double DefaultFontSize);
+    double DefaultFontSize,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>> Gradients);
 
 internal sealed record SheetLayout(SheetColumnLayout Columns, SheetRowLayout Rows)
 {
