@@ -1439,6 +1439,36 @@
     "font": "#000000",
     "bold": true
   },
+  "B301": {
+    "style": "CellTraceCustom",
+    "fill": "#1F3D7A",
+    "font": "#FFFFFF",
+    "bold": true
+  },
+  "B302": {
+    "style": "CellTraceCustom",
+    "fill": "#DDEBF7",
+    "font": "#003060",
+    "bold": false
+  },
+  "B303": {
+    "style": "CellTraceCustom",
+    "fill": "#FFFFFF",
+    "font": "#003060",
+    "bold": false
+  },
+  "B304": {
+    "style": "CellTraceCustom",
+    "fill": "#DDEBF7",
+    "font": "#003060",
+    "bold": false
+  },
+  "B305": {
+    "style": "CellTraceCustom",
+    "fill": "#FFF2CC",
+    "font": "#003060",
+    "bold": true
+  },
   "C2": {
     "style": "own",
     "fill": "#FFFF00",

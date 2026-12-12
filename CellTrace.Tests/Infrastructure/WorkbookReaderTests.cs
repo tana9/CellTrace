@@ -587,8 +587,9 @@ public sealed class WorkbookReaderTests
     }
 
     /// <summary>
-    /// Fixtures/ExcelTables.xlsx holds a table in each of Excel's 60 built-in table styles, saved by Excel with the
-    /// colours it drew for each table's header, data rows and totals (Fixtures/make-excel-tables.ps1).
+    /// Fixtures/ExcelTables.xlsx holds a table in each of Excel's 60 built-in table styles and one in a custom style,
+    /// saved by Excel with the colours it drew for each table's header, data rows and totals
+    /// (Fixtures/make-excel-tables.ps1).
     /// </summary>
     [Test]
     public void ColoursTablesAsExcelDrawsTheirStyles()

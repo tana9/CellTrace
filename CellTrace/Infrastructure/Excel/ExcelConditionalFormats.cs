@@ -111,7 +111,8 @@ internal static class ExcelConditionalFormats
         return new(points[0]!, points[1]!, colour, (int)Math.Min(shortest, 100), (int)Math.Clamp(longest, shortest, 100));
     }
 
-    private static ConditionalFormat Format(DifferentialFormat format)
+    /// <summary>A differential format: what a conditional format or a part of a custom table style sets.</summary>
+    internal static ConditionalFormat Format(DifferentialFormat format)
     {
         var font = format.Font;
         var fill = format.Fill?.PatternFill;

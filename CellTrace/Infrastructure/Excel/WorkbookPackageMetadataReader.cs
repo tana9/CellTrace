@@ -15,7 +15,7 @@ internal static class WorkbookPackageMetadataReader
             return new(Array.Empty<SheetAnnotation>().ToLookup(a => a.Sheet),
                 new Dictionary<string, SheetLayout>(SheetNameComparison.Comparer), "Calibri", 11,
                 new Dictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>>(SheetNameComparison.Comparer),
-                new Dictionary<string, ConditionalRule[]>(SheetNameComparison.Comparer));
+                new Dictionary<string, ConditionalRule[]>(SheetNameComparison.Comparer), new Dictionary<string, CustomTableStyle>());
         var (fontName, fontSize) = ReadDefaultFont(workbook);
         var people = workbook.WorkbookPersonParts
             .SelectMany(part => part.PersonList?.Elements<Threads.Person>() ?? [])
@@ -42,7 +42,7 @@ internal static class WorkbookPackageMetadataReader
             }
             return ReadSheet(name, worksheet, people);
         }).ToLookup(a => a.Sheet, SheetNameComparison.Comparer);
-        return new(annotations, layouts, fontName, fontSize, gradients, conditionals);
+        return new(annotations, layouts, fontName, fontSize, gradients, conditionals, ExcelCustomTableStyles.Read(workbook));
     }
 
     private static (string Name, double Size) ReadDefaultFont(WorkbookPart workbook)
@@ -223,7 +223,8 @@ internal sealed record WorkbookPackageMetadata(
     string DefaultFontName,
     double DefaultFontSize,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, GradientStopColor[]>> Gradients,
-    IReadOnlyDictionary<string, ConditionalRule[]> Conditionals);
+    IReadOnlyDictionary<string, ConditionalRule[]> Conditionals,
+    IReadOnlyDictionary<string, CustomTableStyle> TableStyles);
 
 internal sealed record SheetLayout(SheetColumnLayout Columns, SheetRowLayout Rows, SheetLineFormats Formats)
 {
