@@ -1,10 +1,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict');
-class E{constructor(){this.children=[];this.value='';this.dataset={};this.attrs={};this.style={setProperty(k,v){this[k]=v}};this.classList={contains:name=>(this.className??'').split(' ').includes(name),add(){},remove(){}}}append(...c){this.children.push(...c)}insertBefore(child,before){this.children.splice(this.children.indexOf(before),0,child)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}addEventListener(k,v){this[k]=v}focus(){this.focused=true}setPointerCapture(){}getBoundingClientRect(){return {left:41,top:28,right:133,bottom:56,width:92,height:28}}get tHead(){return {offsetHeight:28}}all(){return [this,...this.children.flatMap(c=>c.all())]}}
+class E{constructor(){this.children=[];this.value='';this.dataset={};this.attrs={};this.style={setProperty(k,v){this[k]=v}};this.classList={contains:name=>(this.className??'').split(' ').includes(name),add(){},remove(){}}}append(...c){this.children.push(...c)}insertBefore(child,before){this.children.splice(this.children.indexOf(before),0,child)}replaceChildren(...c){this.children=c}setAttribute(k,v){this.attrs[k]=v}removeAttribute(k){delete this.attrs[k]}getAttribute(k){return this.attrs[k]??null}contains(n){return this.all().includes(n)}addEventListener(k,v){this[k]=v}focus(){this.focused=true}setPointerCapture(){}getBoundingClientRect(){return {left:41,top:28,right:133,bottom:56,width:92,height:28}}get tHead(){return {offsetHeight:28}}all(){return [this,...this.children.flatMap(c=>c.all())]}}
 const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,document:{documentElement:{clientWidth:1280,clientHeight:840},addEventListener:(type,handler)=>documentEvents[type]=handler,createElement:()=>new E(),getElementById:id=>elements[id]??=new E()},workbook:JSON.parse(fs.readFileSync('CellTrace.Tests/bin/Debug/net11.0-windows/sales-snapshot.json','utf8'))});
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));},removeItem:k=>{stored.delete(k);}};
-for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'checks-review-detail.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'grid.js', 'dependent-index.js', 'references-panel.js', 'grid-highlight.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-inspector.js', 'checks-review.js', 'address-jump.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'checks-review-detail.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'grid.js', 'dependent-index.js', 'references-panel.js', 'grid-highlight.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'cell-inspector.js', 'checks-review.js', 'address-jump.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(elements.links.children[0].children[0].children[0].textContent,/SalesAmounts → 売上明細!E4:E6/);
 elements.links.children[0].children[0].children[0].click();a.equal(elements.selected.textContent,'売上明細!E4');a.equal(elements.links.children.length,2);for(const cell of ['C4','D4','E5','E6'])a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!'+cell+':')).className,/\bref\b/);a.ok(elements.grid.all().some(n=>n.colSpan===5));elements.back.click();a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');
@@ -836,6 +836,57 @@ console.log('PASS: the list starts on the sheet being viewed and follows it, unt
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: text runs over the empty cells on its right, up to the next cell with content or a merged area');
+{
+ const shaped=(address,formula,shape)=>({address,formula,value:'1',valueType:'Number',valueState:'cached',formulaShape:shape});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Menu.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[
+  {address:'A1',value:'1',valueType:'Number',valueState:'input'},
+  shaped('B1','=A1*2',1),shaped('B2','=A2*2',1),shaped('B3','=A3*2',1)
+ ]}]})})`);
+ const menu=elements['cell-menu'];
+ const cellButton=addr=>run(`grid.cells.find(c=>c.label===${JSON.stringify(addr)}).button`);
+ const open=(addr,extra={})=>{
+  const ev={target:cellButton(addr),button:2,clientX:300,clientY:200,prevented:false,preventDefault(){this.prevented=true},...extra};
+  elements.grid.contextmenu(ev);
+  return ev;
+ };
+ const items=()=>menu.children.filter(n=>n.attrs.role==='menuitem');
+ const item=label=>items().find(n=>n.textContent===label);
+ a.equal(open('B2').prevented,true,'the cell menu replaces the browser\'s');
+ a.equal(run('here().addr'),'B2','a right-click selects the cell, as in Excel');
+ a.equal(menu.hidden,false);
+ a.deepEqual(items().map(n=>n.textContent),['値をコピー','番地をコピー','数式をコピー','ピン留め','参照元を表示','参照ツリーを表示','影響先を表示','数式一覧でこの数式を表示','同じ形の数式（B1:B3）を強調']);
+ a.equal(items()[0].focused,true,'the first line takes the focus');
+ a.equal(menu.style.left,'300px');
+ item('数式をコピー').click();
+ a.equal(clip.at(-1),'=A2*2');
+ a.equal(menu.hidden,true,'a choice closes the menu');
+ open('B2');item('ピン留め').click();
+ a.equal(run('pinnedCells.has(cellId("S","B2"))'),true);
+ open('B2');
+ a.ok(item('ピン留めを解除'),'a pinned cell offers to unpin');
+ item('影響先を表示').click();
+ a.equal(run('nav.mode'),'impact');
+ open('B2');item('同じ形の数式（B1:B3）を強調').click();
+ a.equal(run('nav.emphasis.addr'),'B1:B3','the filled range is marked');
+ open('B3');item('数式一覧でこの数式を表示').click();
+ a.equal(run('formulaList.rows[formulaList.selected].addr'),'B3','the list opens on the cell');
+ a.equal(run('formulaListIsOpen()||formulaListIsDocked()'),true);
+ run('closeFormulaList(); render()');
+ open('A1');
+ a.equal(item('数式をコピー').disabled,true,'a value has no formula to copy');
+ a.equal(item('数式一覧でこの数式を表示').disabled,true);
+ a.equal(items().some(n=>n.textContent.startsWith('同じ形')),false);
+ menu.keydown({key:'Escape',target:items()[0],preventDefault(){},stopPropagation(){}});
+ a.equal(menu.hidden,true,'Escape closes the menu');
+ open('A1',{button:0,clientX:0,clientY:0});
+ a.deepEqual([menu.style.left,menu.style.top],['49px','56px'],'the menu key opens the menu under the selected cell');
+ run('hideCellMenu(false)');
+ const page={target:new ctx.HTMLElement(),defaultPrevented:false,preventDefault(){this.defaultPrevented=true}};
+ documentEvents.contextmenu(page);
+ a.equal(page.defaultPrevented,true,'the app keeps the browser\'s menu away from the page');
+ run('pinnedCells.clear(); renderPinnedCells(); loadWorkbook(workbook)');
+}
+console.log('PASS: a right-click on a cell selects it and opens its menu; elsewhere the browser\'s menu stays away');
 
 {
  const shaped=(address,formula,shape,extra={})=>({address,formula,value:'1',valueType:'Number',valueState:'cached',formulaShape:shape,...extra});

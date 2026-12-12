@@ -305,3 +305,10 @@ html:not(.celltrace-report) #formula-list-panel{flex:none;display:flex;flex-dire
 html:not(.celltrace-report) #workspace:not(.formula-docked) #formula-list-panel{flex:1}
 html:not(.celltrace-report) #workspace:not(.formula-docked) #formula-list-scroll{flex:1;min-height:0;max-height:none}
 }
+/* The sheet cell's right-click menu. */
+.cell-menu{position:fixed;z-index:30;min-width:220px;padding:5px;border:1px solid var(--rule);border-radius:9px;background:var(--white);box-shadow:0 6px 22px #17372b26;font-size:12px}
+.cell-menu button{display:flex;align-items:center;gap:16px;width:100%;padding:5px 10px;border:0;border-radius:5px;background:transparent;text-align:left;white-space:nowrap}
+.cell-menu button:hover:not(:disabled),.cell-menu button:focus-visible,.cell-menu button:focus{background:var(--accent-bg);outline:none}
+.cell-menu-hint{margin-inline-start:auto;color:var(--sub);font-size:11px}
+.cell-menu-separator{height:1px;margin:4px 6px;background:var(--line)}
+@media(forced-colors:active){.cell-menu button:focus{outline:2px solid Highlight;outline-offset:-2px}}

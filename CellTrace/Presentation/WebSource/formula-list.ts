@@ -664,6 +664,44 @@ $('formula-list-rows').addEventListener('keydown', e => {
   e.preventDefault();
   closeFormulaListFromPanel();
 });
+/**
+ * Opens the list on a formula cell and gives its line the focus. Filters that would hide the cell are cleared:
+ * the list follows the cell's sheet again.
+ */
+function showCellInFormulaList(target: CellKey) {
+  if (!cell(target.sheet, target.addr)?.formula) return;
+  showFormulaList();
+  const id = cellId(target.sheet, target.addr);
+  if (!formulaList.indexOf.has(id)) {
+    formulaSheetSelect.value = formulaCurrentSheet;
+    setFormulaScopeSheet(target.sheet);
+    refreshFormulaColumns();
+    formulaQuery.value = '';
+    formulaOnlyWarnings.checked = false;
+    filterFormulaList(target);
+  }
+  const row = formulaList.indexOf.get(id);
+  if (row === undefined) return;
+  if (formulaList.docked) {
+    followSheetInFormulaList(target);
+    render();
+  } else chooseFormulaListRow(row);
+  formulaList.buttons[formulaList.active % formulaListPageSize]?.focus({ preventScroll: true });
+  revealFormulaListRow();
+}
+/**
+ * The rectangle filled with the cell's formula shape, as the list groups it: E4:E8. Null when the cell stands
+ * alone or its group is not a rectangle.
+ */
+function sameShapeRange(target: CellKey): string | null {
+  if (cell(target.sheet, target.addr)?.formulaShape == null) return null;
+  const sheet = book.sheets.get(norm(target.sheet));
+  if (!sheet) return null;
+  const rows = formulaList.inventory?.sheets.get(sheet.name)?.rows ?? formulaRows(sheet);
+  const index = rows.findIndex(row => row.addr === target.addr);
+  const group = groupFormulaRows(rows).find(g => g.members.includes(index));
+  return group && group.members.length > 1 && group.label.includes(':') ? group.label : null;
+}
 function applyFormulaFilters() {
   if (!formulaList.open && !formulaList.docked) return;
   filterFormulaList(formulaList.docked ? (nav.current ?? undefined) : undefined);
