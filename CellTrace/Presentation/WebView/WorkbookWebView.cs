@@ -1,3 +1,6 @@
+using System.Text.Json;
+using CellTrace.Application.Viewer;
+using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Presentation.ViewModels;
 using Microsoft.Web.WebView2.Wpf;
@@ -117,6 +120,12 @@ internal sealed class WorkbookWebView(WebView2 control, FormulaReviewCache revie
         if (!_disposed)
             control.Focus();
         return true;
+    }
+
+    public async Task<ReportStartCell?> SelectedCellAsync()
+    {
+        var json = await control.CoreWebView2.ExecuteScriptAsync("window.selectedCellForReport?.() ?? null");
+        return JsonSerializer.Deserialize<ReportStartCell>(json, WorkbookWireJson.Options);
     }
 
     public void Dispose()

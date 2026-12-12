@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using CellTrace.Application.Viewer;
+using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 
 namespace CellTrace.Infrastructure.Reports;
@@ -17,11 +18,12 @@ internal static partial class InteractiveWorkbookReport
 
     /// <summary>Writes the viewer page with <paramref name="workbook"/> embedded as it is given.</summary>
     /// <param name="includeReview">Whether the page shows the formula review panel.</param>
-    public static void Render(Stream stream, WorkbookSnapshot workbook, bool includeReview)
+    /// <param name="startCell">The cell the page opens on with its reference tree; none for the first sheet.</param>
+    public static void Render(Stream stream, WorkbookSnapshot workbook, bool includeReview, ReportStartCell? startCell = null)
     {
         var (head, tail) = Template.Value;
         stream.Write(head);
-        JsonSerializer.Serialize(stream, new InteractiveReportPayload(workbook, includeReview), WorkbookWireJson.Options);
+        JsonSerializer.Serialize(stream, new InteractiveReportPayload(workbook, includeReview, startCell), WorkbookWireJson.Options);
         stream.Write(tail);
     }
 

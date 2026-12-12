@@ -91,6 +91,10 @@ function setReferenceMode(next) {
 function openSheet(sheet, focusGrid = false) {
     go(state(sheet.name, nav.lastAddress.get(sheet.name) ?? sheet.cells[0]?.address ?? 'A1'), { focusGrid });
 }
+/** The selected cell, which the app offers as the place an exported report opens on; null before a workbook shows. */
+function selectedCellForReport() {
+    return nav.current ? { sheet: nav.current.sheet, address: nav.current.addr } : null;
+}
 function switchSheet(step) {
     if (!nav.current || ![-1, 1].includes(step))
         return false;

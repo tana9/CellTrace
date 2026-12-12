@@ -1,5 +1,6 @@
 using System.IO;
 using CellTrace.Application.Desktop;
+using CellTrace.Application.Viewer;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Infrastructure.Desktop;
@@ -368,13 +369,15 @@ public sealed class MainWindowViewModelTests : IDisposable
         var writer = new FakeWriter();
         var dialogs = new FakeDialogs();
         var state = CreateState(writer: writer, dialogs: dialogs);
-        await state.AttachViewAsync(new FakeView());
+        var view = new FakeView { Selected = new("Sheet1", "B3") };
+        await state.AttachViewAsync(view);
         Assert.That(state.ReportExport.ExportCommand.CanExecute(null), Is.False); // nothing open yet
         await state.OpenAsync(Workbook("売上.xlsx"));
         Assert.That(state.ReportExport.ExportCommand.CanExecute(null), Is.True);
 
         await state.ReportExport.ExportCommand.ExecuteAsync(null); // options cancelled
         Assert.That(dialogs.SuggestedNames, Is.Empty);
+        Assert.That(dialogs.OfferedCell, Is.EqualTo(new ReportStartCell("Sheet1", "B3")), "the selected cell is offered to open on");
 
         dialogs.Options = new WorkbookReportOptions(WorkbookReportScope.AllSheets);
         await state.ReportExport.ExportCommand.ExecuteAsync(null); // path cancelled
@@ -493,7 +496,13 @@ public sealed class MainWindowViewModelTests : IDisposable
             return Workbook;
         }
 
-        public WorkbookReportOptions? AskReportOptions(WorkbookSnapshot workbook) => Options;
+        public ReportStartCell? OfferedCell { get; private set; }
+
+        public WorkbookReportOptions? AskReportOptions(WorkbookSnapshot workbook, ReportStartCell? selectedCell)
+        {
+            OfferedCell = selectedCell;
+            return Options;
+        }
 
         public string? PickReportPath(string suggestedFileName)
         {
@@ -551,6 +560,10 @@ public sealed class MainWindowViewModelTests : IDisposable
                 await blocked.WaitAsync(cancellationToken);
             Shown.Add(workbook);
         }
+
+        public ReportStartCell? Selected { get; set; }
+
+        public Task<ReportStartCell?> SelectedCellAsync() => Task.FromResult(Selected);
 
         public Task<bool> SwitchSheetAsync(int step)
         {

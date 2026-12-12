@@ -1128,6 +1128,23 @@ console.log('PASS: a conditional format\'s data bar shows its length and colour'
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: diagonal lines and fonts other than the usual one show');
+// A report saved from a cell opens on it, with the cells it rests on shown a few steps deep.
+{
+ const bootstrap=fs.readFileSync('CellTrace/Presentation/WebUi/report-bootstrap.js','utf8').replace(/startInteractiveReport\(\);\s*$/,'');
+ vm.runInContext(bootstrap,ctx);
+ const f=(address,formula,refs)=>({address,formula,value:'1',valueType:'Number',valueState:'cached',analysis:{refs:refs.map(r=>({sheet:'S',addr:r,r1:+r.slice(1),r2:+r.slice(1),c1:1,c2:1})),warnings:[]}});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Path.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[f('A1','=A2',['A2']),f('A2','=A3',['A3']),f('A3','=A4',['A4']),f('A4','=A5',['A5']),{address:'A5',value:'1',valueType:'Number',valueState:'input'}]}]})},0,{includeReview:false})`);
+ run("openOnCell({sheet:'S',address:'A1'})");
+ const selectedCell=()=>run('nav.current.sheet+"!"+nav.current.addr');
+ a.equal(selectedCell(),'S!A1');
+ a.equal(run('nav.mode'),'trace','the reference tree shows');
+ const toggles=elements['trace-tree'].all().filter(n=>n.className==='trace-toggle');
+ a.deepEqual(toggles.map(t=>t.attrs['aria-expanded']),['true','true','true','false'],'three steps open, the fourth closed');
+ run("openOnCell({sheet:'無い',address:'A1'})");
+ a.equal(selectedCell(),'S!A1','a sheet the report lacks is ignored');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: a report opens on the cell it was saved from');
 {
  run(`loadWorkbook(${JSON.stringify({fileName:'Lines.xlsx',sheets:[{name:'S',mergedRanges:[],
   cellStyles:[{fill:'#E2EFDA'},{fill:'#FCE4D6'},{fill:'#FFFF00'}],rowStyles:[{first:2,last:3,style:0}],columnStyles:[{first:2,last:2,style:1}],

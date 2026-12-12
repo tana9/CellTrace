@@ -1,3 +1,4 @@
+using CellTrace.Application.Viewer;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Presentation.ViewModels;
@@ -41,5 +42,38 @@ public sealed class ReportOptionsViewModelTests
         state.Scope = WorkbookReportScope.AllSheets;
         Assert.That(state.SelectionSummary, Is.EqualTo("出力するシート：2 / 2"));
         Assert.That(state.BuildOptions().SheetNames, Is.Null);
+    }
+
+    [Test]
+    public void CountsWhatTheReportHoldsAndOffersTheSelectedCell()
+    {
+        FormulaAnalysis Refs(params string[] sheets) => new([.. sheets.Select(sheet => new FormulaReference(sheet, "A1"))], []);
+        CellSnapshot Formula(string address, FormulaAnalysis analysis) =>
+            new(address, "=X", "1", CellValueType.Number, CellValueState.Cached, "General", 0, Analysis: analysis);
+        var state = new ReportOptionsViewModel(new WorkbookSnapshot("Book.xlsx",
+        [
+            new SheetSnapshot("集計", [Formula("A1", Refs("集計", "内部")), Formula("A2", Refs("内部")),
+                new("A3", null, "x", CellValueType.Text, CellValueState.Input, "General", 0),
+                new("A4", null, null, CellValueType.Blank, CellValueState.Input, "General", 0)], []),
+            new SheetSnapshot("内部", [new("A1", null, "秘", CellValueType.Text, CellValueState.Input, "General", 0)], [],
+                IsHidden: true)
+        ], []), new ReportStartCell("集計", "A2"));
+
+        Assert.That(state.ContentSummary, Is.EqualTo("含まれるセル：3（うち数式 2）"));
+        Assert.That(state.OutsideReferenceSummary, Does.StartWith("出力しないシート（内部）を参照する数式：2。"));
+        Assert.That(state.SelectedCellLabel, Does.Contain("集計!A2"));
+        Assert.That(state.BuildOptions().StartCell, Is.EqualTo(new ReportStartCell("集計", "A2")));
+
+        state.Scope = WorkbookReportScope.AllSheets;
+        Assert.That(state.ContentSummary, Is.EqualTo("含まれるセル：4（うち数式 2）"));
+        Assert.That(state.HasOutsideReferences, Is.False);
+
+        state.OpenAtSelectedCell = false;
+        Assert.That(state.BuildOptions().StartCell, Is.Null);
+        state.OpenAtSelectedCell = true;
+        state.Scope = WorkbookReportScope.SelectedSheets;
+        state.Sheets[1].IsSelected = true;
+        Assert.That(state.CanOpenAtSelectedCell, Is.False, "the selected cell's sheet is left out");
+        Assert.That(state.BuildOptions().StartCell, Is.Null);
     }
 }

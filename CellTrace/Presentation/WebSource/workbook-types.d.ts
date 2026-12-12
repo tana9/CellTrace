@@ -14,6 +14,7 @@ type WireStyleRun = import('./generated/style-run-snapshot').StyleRunSnapshot;
 type WireIfPart = import('./generated/if-part').IfPart;
 type WireTransferHeader = import('./generated/workbook-transfer-header').WorkbookTransferHeader;
 type WireReport = import('./generated/interactive-report-payload').InteractiveReportPayload;
+type ReportStartCell = import('./generated/report-start-cell').ReportStartCell;
 type WireReviewResponse = import('./generated/formula-review-response').FormulaReviewResponse;
 
 type DeepReadonly<T> = { readonly [K in keyof T]: DeepReadonly<T[K]> };
@@ -106,6 +107,8 @@ interface ScrollPosition {
 }
 interface TraceView {
   branches: Map<string, boolean>;
+  /** Cells this many steps or fewer from the root start open; ranges start closed. Only the root when absent. */
+  openDepth?: number;
   pages: Map<string, number>;
   scroll: ScrollPosition;
 }

@@ -30,7 +30,16 @@
     </ItemsControl.ItemTemplate>
    </ItemsControl>
   </ScrollViewer>
-  <TextBlock Text="{Binding SelectionSummary}" Margin="0,7,0,12"/>
+  <TextBlock Text="{Binding SelectionSummary}" Margin="0,7,0,2"/>
+  <TextBlock x:Name="ContentSummary" Text="{Binding ContentSummary}" Margin="0,0,0,4"/>
+  <TextBlock x:Name="OutsideReferences" Text="{Binding OutsideReferenceSummary}" TextWrapping="Wrap" Foreground="#8A4B00"
+     Margin="0,0,0,4" Visibility="{Binding HasOutsideReferences, Converter={StaticResource BooleanToVisibility}}"/>
+  <CheckBox x:Name="OpenAtSelectedCell" IsChecked="{Binding OpenAtSelectedCell, Mode=TwoWay}" Margin="0,8,0,0"
+            IsEnabled="{Binding CanOpenAtSelectedCell}"
+            Visibility="{Binding HasSelectedCell, Converter={StaticResource BooleanToVisibility}}">
+   <TextBlock Text="{Binding SelectedCellLabel}" TextWrapping="Wrap"/>
+  </CheckBox>
+  <TextBlock Margin="0,0,0,12"/>
   <CheckBox x:Name="IncludeReview" IsChecked="{Binding IncludeReview, Mode=TwoWay}"
             Content="数式のずれの候補（要確認）を含める" Margin="0,0,0,10"/>
   <TextBlock TextWrapping="Wrap" Margin="0,0,0,16"

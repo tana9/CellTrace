@@ -14,7 +14,7 @@ internal sealed class HtmlWorkbookReportWriter : IWorkbookReportWriter
         {
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                InteractiveWorkbookReport.Render(stream, workbook, options.IncludeReview);
+                InteractiveWorkbookReport.Render(stream, workbook, options.IncludeReview, options.StartCell);
             }
 
             File.Move(temp, destination, overwrite: true);

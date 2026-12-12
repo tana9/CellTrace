@@ -160,6 +160,20 @@ public sealed partial class InteractiveWorkbookReportTests
                 Assert.That(selectedHtml, Does.Contain("PRIVATE-VALUE"));
             }
 
+            await export.ExecuteAsync(reportPath, workbook, new(StartCell: new("集計", "A1")));
+            using (var opened = ParsePayload(File.ReadAllText(reportPath)))
+            {
+                var start = opened.RootElement.GetProperty("startCell");
+                Assert.That(start.GetProperty("sheet").GetString(), Is.EqualTo("集計"));
+                Assert.That(start.GetProperty("address").GetString(), Is.EqualTo("A1"));
+            }
+
+            await export.ExecuteAsync(reportPath, workbook, new(StartCell: new("入力 & 内部", "A2")));
+            using (var outside = ParsePayload(File.ReadAllText(reportPath)))
+                Assert.That(outside.RootElement.TryGetProperty("startCell", out _), Is.False,
+                    "a cell on a sheet left out has nothing to open on");
+            await export.ExecuteAsync(reportPath, workbook, new(WorkbookReportScope.SelectedSheets, SheetNames: ["入力 & 内部"]));
+
             await Assert.ThatAsync(() =>
                 export.ExecuteAsync(reportPath, workbook, new(WorkbookReportScope.SelectedSheets, SheetNames: [])), Throws.TypeOf<ArgumentException>());
             await Assert.ThatAsync(() =>

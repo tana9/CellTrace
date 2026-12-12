@@ -22,6 +22,9 @@ internal sealed class ExportWorkbookReport(IWorkbookReportWriter writer, ReviewW
                 Sheets = [.. sheets.Select(sheet => sheet with { ReviewFindings = null })],
                 Names = []
             };
+            // A start cell on a sheet left out of the report has nothing to open on.
+            if (settings.StartCell is { } start && !sheets.Any(sheet => SheetNameComparison.Comparer.Equals(sheet.Name, start.Sheet)))
+                settings = settings with { StartCell = null };
             writer.Write(path, ReportContent(settings.IncludeReview ? review.Execute(selected) : selected), settings);
         });
 

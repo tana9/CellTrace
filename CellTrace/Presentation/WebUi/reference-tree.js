@@ -23,7 +23,7 @@ function createReferenceTree(root, api, view) {
         if (!cycle && depth < traceDepthLimit && (refs.length || warnings.length)) {
             const branch = new Set(path);
             branch.add(key);
-            setBranch(node, row, key, branchKey, () => referenceList(refs, warnings, branch, depth, branchKey), isRoot);
+            setBranch(node, row, key, branchKey, () => referenceList(refs, warnings, branch, depth, branchKey), isRoot || depth < (view.openDepth ?? 0));
         }
         else if (cycle || (depth >= traceDepthLimit && (refs.length || warnings.length))) {
             row.append(el('span', cycle ? '循環参照' : 'ここから先はセルを開いて表示'));

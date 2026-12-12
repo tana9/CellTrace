@@ -1,4 +1,5 @@
 using System.Windows;
+using CellTrace.Application.Viewer;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Presentation.ViewModels;
@@ -23,9 +24,9 @@ internal sealed class WorkbookDialogs : IWorkbookDialogs
         return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
     }
 
-    public WorkbookReportOptions? AskReportOptions(WorkbookSnapshot workbook)
+    public WorkbookReportOptions? AskReportOptions(WorkbookSnapshot workbook, ReportStartCell? selectedCell)
     {
-        var options = new ReportOptionsViewModel(workbook);
+        var options = new ReportOptionsViewModel(workbook, selectedCell);
         var dialog = new ReportOptionsDialog { Owner = Owner, DataContext = options };
         return dialog.ShowDialog() == true ? options.BuildOptions() : null;
     }

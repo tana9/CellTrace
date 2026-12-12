@@ -1,5 +1,6 @@
 using System.IO;
 using CellTrace.Application.Desktop;
+using CellTrace.Application.Viewer;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -107,6 +108,22 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IWorkbookR
     bool IWorkbookReportExportHost.CanExport => CanExportReport && !_closed;
     WorkbookSnapshot? IWorkbookReportExportHost.Workbook => Workbook;
     void IWorkbookReportExportHost.SetStatus(string message) => SetStatus(message);
+
+    async Task<ReportStartCell?> IWorkbookReportExportHost.SelectedCellAsync()
+    {
+        if (_view is null)
+            return null;
+        try
+        {
+            return await _view.SelectedCellAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException
+            or System.Runtime.InteropServices.COMException)
+        {
+            // Without the page's answer the report opens on its first sheet, as it did before.
+            return null;
+        }
+    }
 
     /// <summary>Connects the initialized workbook view, enables the workbook actions and opens a waiting workbook.</summary>
     public async Task AttachViewAsync(IWorkbookView workbookView)

@@ -4,8 +4,10 @@
  */
 
 import type { WorkbookSnapshot } from './workbook-snapshot';
+import type { ReportStartCell } from './report-start-cell';
 
 export interface InteractiveReportPayload {
   workbook: WorkbookSnapshot;
   includeReview: boolean;
+  startCell?: ReportStartCell;
 }
