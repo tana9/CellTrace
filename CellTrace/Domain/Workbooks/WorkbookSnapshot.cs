@@ -3,10 +3,11 @@ namespace CellTrace.Domain.Workbooks;
 internal sealed record WorkbookSnapshot(
     string FileName, SheetSnapshot[] Sheets, NameSnapshot[] Names, string DefaultFontName = "Calibri", double DefaultFontSize = 11);
 
+/// <param name="CellStyles">The distinct looks of the sheet's cells; each cell names its own by index.</param>
 internal sealed record SheetSnapshot(
     string Name, CellSnapshot[] Cells, string[] MergedRanges, FormulaReviewFinding[]? ReviewFindings = null, bool IsHidden = false,
     TableSnapshot[]? Tables = null, double DefaultColumnWidth = 8.43, bool DefaultColumnWidthIsOpenXml = false,
-    ColumnWidthSnapshot[]? ColumnWidths = null);
+    ColumnWidthSnapshot[]? ColumnWidths = null, CellStyleSnapshot[]? CellStyles = null);
 
 internal sealed record ColumnWidthSnapshot(int FirstColumn, int LastColumn, double Width, bool IsHidden = false);
 

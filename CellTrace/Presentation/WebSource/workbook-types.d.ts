@@ -8,6 +8,7 @@ type WireAnalysis = import('./generated/formula-analysis').FormulaAnalysis;
 type WireOperand = import('./generated/formula-operand').FormulaOperand;
 type WireReference = import('./generated/formula-reference').FormulaReference;
 type WireIf = import('./generated/if-analysis').IfAnalysis;
+type WireCellStyle = import('./generated/cell-style-snapshot').CellStyleSnapshot;
 type WireIfPart = import('./generated/if-part').IfPart;
 type WireTransferHeader = import('./generated/workbook-transfer-header').WorkbookTransferHeader;
 type WireReport = import('./generated/interactive-report-payload').InteractiveReportPayload;
@@ -78,6 +79,8 @@ interface ViewerSheet extends SheetDto {
   defaultColumnWidthPx: number;
   widths: Map<number, number>;
   reviewByAddress: Map<string, FormulaReviewDto>;
+  /** The sheet's cell styles made readable, by the index each cell names. */
+  looks: readonly CellLook[];
 }
 interface ColumnWidthRange {
   firstColumn: number;

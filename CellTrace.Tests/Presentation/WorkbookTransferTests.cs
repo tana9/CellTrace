@@ -71,11 +71,12 @@ public sealed partial class WorkbookTransferTests
             [new("Data", "A1", 1, 1, 1, 1), new(Alias: "Tax", Literal: "0.1")], [],
             [new(1, 2, "Data", "A1", null), new(4, 3, null, null, "0.1", AcceptsText: true, LinkOnly: true)]);
         var cell = new CellSnapshot("A2", "=A1*Tax", "2", CellValueType.Number, CellValueState.Cached, "", 0,
-            Analysis: analysis);
+            Analysis: analysis, Style: 0);
         var sheet = new SheetSnapshot("Data", [cell], [],
             ReviewFindings: [new("A2", FormulaReviewKind.FormulaMismatch, "=A1", "A1", "A3")],
             Tables: [new("Sales", [new("Amount", "A2:A5")], 1, 5, 1, HasHeader: true, HasTotals: false)],
-            DefaultColumnWidth: 13.5, ColumnWidths: [new(3, 5, 21, IsHidden: true)]);
+            DefaultColumnWidth: 13.5, ColumnWidths: [new(3, 5, 21, IsHidden: true)],
+            CellStyles: [new(Fill: "#FFFF00", Bold: true)]);
         var workbook = new WorkbookSnapshot("sample.xlsx", [sheet], [new("Tax", null, "0.1")]);
 
         using var header = JsonDocument.Parse(WorkbookTransfer.CreateHeader(workbook));
@@ -89,6 +90,10 @@ public sealed partial class WorkbookTransferTests
         Assert.That(columnWidth.GetProperty("lastColumn").GetInt32(), Is.EqualTo(5));
         Assert.That(columnWidth.GetProperty("width").GetDouble(), Is.EqualTo(21));
         Assert.That(columnWidth.GetProperty("isHidden").GetBoolean(), Is.True);
+        var cellStyle = wireSheet.GetProperty("cellStyles")[0];
+        Assert.That(cellStyle.GetProperty("fill").GetString(), Is.EqualTo("#FFFF00"));
+        Assert.That(cellStyle.GetProperty("bold").GetBoolean(), Is.True);
+        Assert.That(cellStyle.TryGetProperty("fontColor", out _), Is.False, "a plain font colour is left out");
         Assert.That(wireWorkbook.GetProperty("defaultFontName").GetString(), Is.EqualTo("Calibri"));
         Assert.That(wireWorkbook.GetProperty("defaultFontSize").GetDouble(), Is.EqualTo(11));
         Assert.That(wireSheet.GetProperty("reviewFindings")[0].GetProperty("kind").GetString(), Is.EqualTo("formulaMismatch"));
@@ -96,6 +101,7 @@ public sealed partial class WorkbookTransferTests
         Assert.That(wireWorkbook.GetProperty("names")[0].TryGetProperty("sheetScope", out _), Is.False);
 
         using var cells = JsonDocument.Parse(WorkbookTransfer.CreateChunk([cell], 0).Json);
+        Assert.That(cells.RootElement[0].GetProperty("style").GetInt32(), Is.EqualTo(0));
         var wireAnalysis = cells.RootElement[0].GetProperty("analysis");
         var refs = wireAnalysis.GetProperty("refs");
         Assert.That(refs[0].GetProperty("sheet").GetString(), Is.EqualTo("Data"));

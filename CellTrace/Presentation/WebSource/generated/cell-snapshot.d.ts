@@ -20,4 +20,5 @@ export interface CellSnapshot {
   analysis?: FormulaAnalysis;
   annotations?: CellAnnotation[];
   formulaShape?: number;
+  style?: number;
 }

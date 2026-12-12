@@ -1,5 +1,5 @@
 'use strict';
-// The grid cells' marks: selection, sources and dependents, pins, comments and formula review.
+// The grid cells' marks: selection, sources and dependents, pins, comments and formula review, and Excel's look.
 
 // Selection, highlight and review marks: everything that changes when the user moves within the window.
 function decorateGrid(
@@ -26,7 +26,7 @@ function decorateGrid(
 }
 /** A cell's classes and its tooltip, which is also its label. */
 function cellDecoration(sheet: ViewerSheet, gridCell: GridCell, selected: boolean, highlight: GridHighlight) {
-  const { r, c, label, merge, item, title } = gridCell;
+  const { r, c, label, merge, item, title, look } = gridCell;
   const highlighted = isHighlightedCell(r, c, merge, highlight.sources, nav.emphasis);
   const dependent = isHighlightedCell(r, c, merge, highlight.dependents, null);
   let className =
@@ -35,7 +35,10 @@ function cellDecoration(sheet: ViewerSheet, gridCell: GridCell, selected: boolea
     (gridCell.spill ? ' spills' : '') +
     (selected ? ' selected' : '') +
     (highlighted ? ' ref' : '') +
-    (dependent ? ' dependent' : '');
+    (dependent ? ' dependent' : '') +
+    // Excel's colours give way to the marks that colour a cell: selection, sources and dependents.
+    (look && !selected && !highlighted && !dependent ? ' styled' : '') +
+    (look?.bold ? ' bold' : '');
   let text = title;
   if (pinnedCells.has(cellId(sheet.name, label))) {
     className += ' pinned';

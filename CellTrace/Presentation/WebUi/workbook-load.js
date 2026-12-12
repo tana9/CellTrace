@@ -60,6 +60,7 @@ function prepareSheets(sheets, includeReview, maximumDigitWidth) {
                 ? defaultColumnWidth
                 : excelColumnWidthToPixels(s.defaultColumnWidth, maximumDigitWidth, !s.defaultColumnWidthIsOpenXml),
             widths: new Map(),
+            looks: (s.cellStyles ?? []).map(cellLook),
             reviewByAddress: new Map((includeReview ? (s.reviewFindings ?? []) : []).map(finding => [finding.address, finding])),
         },
     ]));

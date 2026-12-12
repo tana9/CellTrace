@@ -63,6 +63,7 @@ function prepareSheets(
             ? defaultColumnWidth
             : excelColumnWidthToPixels(s.defaultColumnWidth, maximumDigitWidth, !s.defaultColumnWidthIsOpenXml),
         widths: new Map<number, number>(),
+        looks: (s.cellStyles ?? []).map(cellLook),
         reviewByAddress: new Map<string, FormulaReviewDto>(
           (includeReview ? (s.reviewFindings ?? []) : []).map(finding => [finding.address, finding]),
         ),

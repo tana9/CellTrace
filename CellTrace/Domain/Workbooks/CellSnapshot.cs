@@ -6,6 +6,7 @@ namespace CellTrace.Domain.Workbooks;
 /// Formulas on one sheet share this number when they read the same in R1C1 form, as a formula copied down
 /// or across does. The formula list puts neighbouring cells with one shape on one row.
 /// </param>
+/// <param name="Style">The cell's entry in its sheet's <see cref="SheetSnapshot.CellStyles"/>; none for Excel's plain look.</param>
 internal sealed record CellSnapshot(
     string Address,
     string? Formula,
@@ -17,7 +18,14 @@ internal sealed record CellSnapshot(
     string? FormattedValue = null,
     FormulaAnalysis? Analysis = null,
     CellAnnotation[]? Annotations = null,
-    int? FormulaShape = null);
+    int? FormulaShape = null,
+    int? Style = null);
+
+/// <summary>
+/// The look a cell has in Excel: its fill and font colour as #RRGGBB, and bold. Each is left out when it looks
+/// as a plain cell does (no fill or white, automatic or black text, not bold), so plain cells need no entry.
+/// </summary>
+internal sealed record CellStyleSnapshot(string? Fill = null, string? FontColor = null, bool? Bold = null);
 
 /// <summary>The type of the value shown: the input, or the cached result of a formula.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CellValueType>))]

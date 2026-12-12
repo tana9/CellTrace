@@ -10,6 +10,8 @@ interface GridCell {
   label: string;
   merge?: Bounds;
   item?: CellDto;
+  /** Excel's colours and bold for the cell, if it has any. */
+  look?: CellLook;
   title: string;
   /** How many pixels the cell's text may run into the empty cells on its right; 0 keeps it in its cell. */
   spill: number;
@@ -114,6 +116,8 @@ function buildGrid(s: ViewerSheet, frame: GridFrame): GridView {
       // A merged area is drawn once, from its first cell inside the window.
       if (m && (i !== Math.max(r0, m.r1) || j !== Math.max(c0, m.c1))) continue;
       const gridCell = gridCellAt(s.name, i, j, m);
+      gridCell.look = gridCell.item?.style === undefined ? undefined : s.looks[gridCell.item.style];
+      applyCellLook(gridCell.button, gridCell.look);
       cells.push(gridCell);
       tr.append(gridCellElement(gridCell, rN, cN));
     }

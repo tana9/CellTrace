@@ -4,7 +4,7 @@ const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,do
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));},removeItem:k=>{stored.delete(k);}};
-for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'column-widths.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'references-panel.js', 'grid-highlight.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'references-panel.js', 'grid-highlight.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(elements.links.children[0].children[0].children[0].textContent,/SalesAmounts → 売上明細!E4:E6/);
 a.equal(elements.grid.attrs.role,'grid');a.equal(elements.grid.attrs['aria-rowcount'],'1048577');a.equal(elements.grid.attrs['aria-colcount'],'16385');
@@ -884,6 +884,26 @@ console.log('PASS: the list starts on the sheet being viewed and follows it, unt
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: text runs over the empty cells on its right, up to the next cell with content or a merged area');
+{
+ const styled=(address,style)=>({address,value:address,valueType:'Text',valueState:'input',style});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Colours.xlsx',sheets:[{name:'S',mergedRanges:[],
+  cellStyles:[{fill:'#FFFF00',bold:true},{fontColor:'#FFFF00'},{fill:'#1F3864'},{fill:'#1F3864',fontColor:'#FFFFFF'}],
+  cells:[styled('A1',0),styled('A2',1),styled('A3',2),styled('A4',3),{address:'A5',value:'plain',valueType:'Text',valueState:'input'}]}]})})`);
+ const gridCell=addr=>run(`grid.cells.find(c=>c.label===${JSON.stringify(addr)})`);
+ const classes=addr=>gridCell(addr).button.className.split(' ');
+ run("go(state('S','B1'))");
+ a.equal(gridCell('A1').button.style['--cell-fill'],'#FFFF00','the fill is the cell\'s background');
+ a.ok(classes('A1').includes('styled')&&classes('A1').includes('bold'),'Excel\'s fill and bold show');
+ a.equal(gridCell('A2').button.style['--cell-ink'],'#000000','yellow text on a plain cell turns black to stay readable');
+ a.equal(gridCell('A3').button.style['--cell-ink'],'#ffffff','a dark fill without a font colour gets white text');
+ a.equal(gridCell('A4').button.style['--cell-ink'],'#FFFFFF','a readable font colour is kept');
+ a.equal(classes('A5').includes('styled'),false,'a plain cell has no look');
+ run("go(state('S','A1'))");
+ a.equal(classes('A1').includes('styled'),false,'the selection\'s colour takes the place of Excel\'s fill');
+ a.ok(classes('A1').includes('bold'),'bold stays under a mark');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: Excel\'s fill, font colour and bold show, readable, and give way to the marks');
 {
  const shaped=(address,formula,shape)=>({address,formula,value:'1',valueType:'Number',valueState:'cached',formulaShape:shape});
  run(`loadWorkbook(${JSON.stringify({fileName:'Menu.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[

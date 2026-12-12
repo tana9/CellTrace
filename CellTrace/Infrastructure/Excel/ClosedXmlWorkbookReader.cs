@@ -64,12 +64,13 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         CancellationToken cancellationToken)
     {
         var shapes = new FormulaShapes();
+        var styles = new ExcelCellStyles(sheet.Workbook.Theme);
         var cells = sheet.CellsUsed(XLCellsUsedOptions.Contents)
             .Select(cell =>
             {
                 // Formula analysis dominates a large sheet; a pending cancel stops it within one cell.
                 cancellationToken.ThrowIfCancellationRequested();
-                return cellReader.Read(cell, sheet.Name, shapes);
+                return cellReader.Read(cell, sheet.Name, shapes) with { Style = styles.Id(cell) };
             })
             .ToDictionary(cell => cell.Address, StringComparer.OrdinalIgnoreCase);
         AttachAnnotations(cells, annotations);
@@ -77,7 +78,8 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
             [.. sheet.MergedRanges.Select(range => range.RangeAddress.ToString()!)],
             IsHidden: sheet.Visibility != XLWorksheetVisibility.Visible, Tables: tables,
             DefaultColumnWidth: columnLayout.DefaultWidth,
-            DefaultColumnWidthIsOpenXml: columnLayout.DefaultWidthIsOpenXml, ColumnWidths: columnLayout.Widths);
+            DefaultColumnWidthIsOpenXml: columnLayout.DefaultWidthIsOpenXml, ColumnWidths: columnLayout.Widths,
+            CellStyles: styles.Styles);
     }
 
     /// <summary>Puts each note and comment on its cell, adding a blank cell where the cell itself is empty.</summary>

@@ -348,6 +348,58 @@ public sealed class WorkbookReaderTests
             Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"), cancel.Token));
     }
 
+    [Test]
+    public void ReadsEachCellsFillFontColourAndBoldOncePerLook()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var w = new XLWorkbook())
+            {
+                var ws = w.AddWorksheet("色");
+                foreach (var address in new[] { "A1", "A2", "A3", "A4", "A5", "A6" })
+                    ws.Cell(address).Value = address;
+                ws.Range("A1:A2").Style.Fill.SetBackgroundColor(XLColor.FromArgb(255, 255, 0)).Font.SetBold();
+                ws.Cell("A3").Style.Font.SetFontColor(XLColor.FromArgb(192, 0, 0));
+                // Accent 1 lightened by 40 %, as Excel's palette offers it.
+                ws.Cell("A4").Style.Fill.SetBackgroundColor(XLColor.FromTheme(XLThemeColor.Accent1, 0.4));
+                ws.Cell("A5").Style.Fill.SetBackgroundColor(XLColor.White).Font.SetFontColor(XLColor.Black);
+                w.SaveAs(filename);
+            }
+
+            var sheet = new ClosedXmlWorkbookReader().Read(filename).Sheets.Single();
+            var style = (string address) => sheet.Cells.Single(c => c.Address == address).Style is { } id
+                ? sheet.CellStyles![id]
+                : null;
+
+            Assert.That(style("A1"), Is.EqualTo(new CellStyleSnapshot("#FFFF00", Bold: true)));
+            Assert.That(sheet.Cells.Single(c => c.Address == "A2").Style,
+                Is.EqualTo(sheet.Cells.Single(c => c.Address == "A1").Style), "one look is listed once");
+            Assert.That(style("A3"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#C00000")));
+            var accent = XLWorkbook.OpenFromTemplate(filename).Theme.ResolveThemeColor(XLThemeColor.Accent1).Color;
+            var (r, g, b) = ExcelCellStyles.Tinted(accent.R, accent.G, accent.B, 0.4);
+            Assert.That(style("A4"), Is.EqualTo(new CellStyleSnapshot($"#{r:X2}{g:X2}{b:X2}")));
+            Assert.That((r, g, b), Is.Not.EqualTo((accent.R, accent.G, accent.B)), "the tint lightens the theme colour");
+            Assert.That(style("A5"), Is.Null, "a white fill and black text look plain");
+            Assert.That(style("A6"), Is.Null);
+            Assert.That(sheet.CellStyles, Has.Length.EqualTo(3));
+        }
+        finally
+        {
+            File.Delete(filename);
+        }
+    }
+
+    // Excel's palette for Accent 1 (#4472C4): lighter 40 % is #8EAADB, darker 50 % is #1F3864. Excel rounds
+    // through whole-number lightness, so a channel may differ by one.
+    [TestCase(68, 114, 196, 0, 68, 114, 196)]
+    [TestCase(68, 114, 196, 0.4, 143, 170, 220)]
+    [TestCase(68, 114, 196, -0.5, 32, 56, 100)]
+    [TestCase(68, 114, 196, 1, 255, 255, 255)]
+    [TestCase(68, 114, 196, -1, 0, 0, 0)]
+    public void TintsLikeExcel(int red, int green, int blue, double tint, int r, int g, int b) =>
+        Assert.That(ExcelCellStyles.Tinted(red, green, blue, tint), Is.EqualTo((r, g, b)));
+
     private sealed class ZeroStream(long length, bool seekable) : Stream
     {
         private long _position;
