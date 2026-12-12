@@ -10,6 +10,8 @@ internal sealed partial class ReportOptionsViewModel : ObservableObject
 {
     private readonly WorkbookSnapshot _workbook;
     private bool _updatingSelection;
+    private SheetSnapshot[]? _included;
+    private ReportContents? _contents;
 
     /// <param name="selectedCell">The cell selected on screen, which the report may open on.</param>
     public ReportOptionsViewModel(WorkbookSnapshot workbook, ReportStartCell? selectedCell = null)
@@ -59,53 +61,40 @@ internal sealed partial class ReportOptionsViewModel : ObservableObject
         && IncludedSheets.Any(sheet => SheetNameComparison.Comparer.Equals(sheet.Name, cell.Sheet));
 
     /// <summary>What the report will hold, counted over the sheets chosen, to check before it is shared.</summary>
-    public string ContentSummary
-    {
-        get
-        {
-            var included = IncludedSheetNames();
-            var cells = _workbook.Sheets.Where(sheet => included.Contains(sheet.Name))
-                .SelectMany(sheet => sheet.Cells).Where(cell => cell.Formula is not null || cell.Value is not null).ToArray();
-            var formulas = cells.Count(cell => cell.Formula is not null);
-            return $"含まれるセル：{cells.Length:N0}（うち数式 {formulas:N0}）";
-        }
-    }
+    public string ContentSummary => $"含まれるセル：{Contents.Cells:N0}（うち数式 {Contents.Formulas:N0}）";
 
-    /// <summary>
-    /// The formulas that name a sheet left out. Their text and saved values still show the sheet's name and figures,
-    /// so they are counted before the report is shared. Empty when there are none.
-    /// </summary>
+    /// <summary>The formulas that name a sheet left out, and those sheets; empty when there are none.</summary>
     public string OutsideReferenceSummary
     {
         get
         {
-            var included = IncludedSheetNames();
-            var outside = _workbook.Sheets.Where(sheet => included.Contains(sheet.Name))
-                .SelectMany(sheet => sheet.Cells)
-                .Select(cell => cell.Analysis?.Refs.Select(reference => reference.Sheet)
-                    .Where(name => name is not null && !included.Contains(name)).ToArray() ?? [])
-                .Where(names => names.Length > 0).ToArray();
-            if (outside.Length == 0)
+            if (Contents.OutsideFormulas == 0)
                 return "";
-            var names = outside.SelectMany(n => n!).Distinct(SheetNameComparison.Comparer).ToArray();
+            var names = Contents.OutsideSheets;
             var shown = string.Join("、", names.Take(3)) + (names.Length > 3 ? $" ほか{names.Length - 3}シート" : "");
-            return $"出力しないシート（{shown}）を参照する数式：{outside.Length:N0}。数式の文字列と保存値はそのまま残ります。";
+            return $"出力しないシート（{shown}）を参照する数式：{Contents.OutsideFormulas:N0}。数式の文字列と保存値はそのまま残ります。";
         }
     }
 
-    public bool HasOutsideReferences => OutsideReferenceSummary.Length > 0;
+    public bool HasOutsideReferences => Contents.OutsideFormulas > 0;
 
     public bool IsCustomScope => Scope == WorkbookReportScope.SelectedSheets;
-    public bool CanContinue => IncludedSheets.Any();
-    public string SelectionSummary => $"出力するシート：{IncludedSheets.Count()} / {Sheets.Length}";
+    public bool CanContinue => IncludedSheets.Length > 0;
+    public string SelectionSummary => $"出力するシート：{IncludedSheets.Length} / {Sheets.Length}";
 
-    public WorkbookReportOptions BuildOptions() => new(Scope, IncludeReview,
-        IsCustomScope ? [.. IncludedSheets.Select(sheet => sheet.Name)] : null,
-        OpenAtSelectedCell && CanOpenAtSelectedCell ? SelectedCell : null);
+    public WorkbookReportOptions BuildOptions() => SheetChoice() with
+    {
+        IncludeReview = IncludeReview,
+        StartCell = OpenAtSelectedCell && CanOpenAtSelectedCell ? SelectedCell : null
+    };
 
-    private HashSet<string> IncludedSheetNames() =>
-        IncludedSheets.Select(sheet => sheet.Name).ToHashSet(SheetNameComparison.Comparer);
+    private WorkbookReportOptions SheetChoice() => new(Scope,
+        SheetNames: IsCustomScope ? [.. Sheets.Where(sheet => sheet.IsSelected).Select(sheet => sheet.Name)] : null);
 
+    /// <summary>The sheets chosen, by the rule the export itself uses.</summary>
+    private SheetSnapshot[] IncludedSheets => _included ??= ReportSheets.Select(_workbook, SheetChoice());
+
+    private ReportContents Contents => _contents ??= ReportContents.Of(IncludedSheets);
     [RelayCommand]
     public void SelectAllSheets() => UpdateSheetSelection(_ => true);
 
@@ -130,15 +119,18 @@ internal sealed partial class ReportOptionsViewModel : ObservableObject
         }
     }
 
-    private IEnumerable<ReportSheetOption> IncludedSheets => Scope switch
+    partial void OnScopeChanged(WorkbookReportScope value) => ForgetSelection();
+
+    /// <summary>The chosen sheets changed: what they hold is counted again when it is next shown.</summary>
+    private void ForgetSelection()
     {
-        WorkbookReportScope.AllSheets => Sheets,
-        WorkbookReportScope.SelectedSheets => Sheets.Where(sheet => sheet.IsSelected),
-        _ => Sheets.Where(sheet => !sheet.IsHidden)
-    };
+        _included = null;
+        _contents = null;
+    }
 
     private void NotifySelection()
     {
+        ForgetSelection();
         OnPropertyChanged(nameof(CanContinue));
         OnPropertyChanged(nameof(SelectionSummary));
         OnPropertyChanged(nameof(ContentSummary));

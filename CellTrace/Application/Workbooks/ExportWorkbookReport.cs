@@ -13,7 +13,7 @@ internal sealed class ExportWorkbookReport(IWorkbookReportWriter writer, ReviewW
                 throw new NotSupportedException("保存形式は .html のみです。");
 
             var settings = options ?? new WorkbookReportOptions();
-            var sheets = SelectSheets(workbook, settings);
+            var sheets = ReportSheets.Select(workbook, settings);
             if (sheets.Length == 0)
                 throw new ArgumentException("出力するシートを1つ以上選んでください。");
 
@@ -43,23 +43,4 @@ internal sealed class ExportWorkbookReport(IWorkbookReportWriter writer, ReviewW
                 .Select(cell => cell with { Annotations = null })]
         })]
     };
-
-    private static SheetSnapshot[] SelectSheets(WorkbookSnapshot workbook, WorkbookReportOptions options) =>
-        options.Scope switch
-        {
-            WorkbookReportScope.AllSheets => workbook.Sheets,
-            WorkbookReportScope.VisibleSheets => [.. workbook.Sheets.Where(sheet => !sheet.IsHidden)],
-            WorkbookReportScope.SelectedSheets => SelectNamedSheets(workbook, options.SheetNames ?? []),
-            _ => throw new ArgumentOutOfRangeException(nameof(options))
-        };
-
-    private static SheetSnapshot[] SelectNamedSheets(WorkbookSnapshot workbook, string[] sheetNames)
-    {
-        var wanted = sheetNames.ToHashSet(SheetNameComparison.Comparer);
-        var selected = workbook.Sheets.Where(sheet => wanted.Contains(sheet.Name)).ToArray();
-        if (selected.Length != wanted.Count)
-            throw new ArgumentException("ブックにないシートが指定されています。", nameof(sheetNames));
-
-        return selected;
-    }
 }
