@@ -70,7 +70,6 @@ function setFormulaListLayout(layout: FormulaListLayout) {
   if (layout === 'docked') $('workspace').classList.add('formula-docked');
   else $('workspace').classList.remove('formula-docked');
   $('workbook-view-formulas').setAttribute('aria-pressed', String(layout !== 'hidden'));
-  $('workbook-view-sheet').setAttribute('aria-pressed', String(layout === 'hidden'));
   const expand = $('formula-list-expand');
   expand.hidden = book.reportMode;
   expand.setAttribute('aria-pressed', String(layout === 'full'));
@@ -548,9 +547,12 @@ function formulaSearchNavigation(): SearchNavigationState | null {
     move: moveFormulaMatch,
   };
 }
-$('workbook-view-formulas').addEventListener('click', showFormulaList);
-$('workbook-view-sheet').addEventListener('click', () => {
-  if (!formulaList.open && !formulaList.docked) return;
+// One button opens the list and closes it again.
+$('workbook-view-formulas').addEventListener('click', () => {
+  if (!formulaList.open && !formulaList.docked) {
+    showFormulaList();
+    return;
+  }
   closeFormulaList();
   render();
 });
@@ -581,6 +583,20 @@ function setFormulaListFull(full: boolean) {
   else render();
 }
 $('formula-list-expand').addEventListener('click', () => setFormulaListFull(!formulaList.open));
+/** Closes the list from inside it; the focus goes to the button that opens it again. */
+function closeFormulaListFromPanel() {
+  if (!formulaList.open && !formulaList.docked) return;
+  closeFormulaList();
+  render();
+  $('workbook-view-formulas').focus();
+}
+$('formula-list-close').addEventListener('click', closeFormulaListFromPanel);
+// Escape on a line closes the list, as it closes the other panels.
+$('formula-list-rows').addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  closeFormulaListFromPanel();
+});
 function applyFormulaFilters() {
   if (!formulaList.open && !formulaList.docked) return;
   filterFormulaList(formulaList.docked ? (nav.current ?? undefined) : undefined);

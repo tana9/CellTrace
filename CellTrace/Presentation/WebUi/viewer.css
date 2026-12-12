@@ -107,9 +107,10 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 
 /* Formula inventory stays alongside the existing cell inspector. */
 .workbook-toolbar{display:flex;align-items:center;justify-content:space-between;column-gap:8px;padding:4px 12px 0;border-bottom:1px solid var(--rule);background:#fbfdfc}
-.workbook-views{display:flex;gap:6px;flex:none}
-.sheet-tools{display:flex;align-items:center;gap:6px;margin-block-end:3px}
+.sheet-tools{display:flex;align-items:center;gap:6px;margin-block:3px;margin-inline-start:auto}
 #workspace:has(#sheet-view[hidden]) .sheet-tools{display:none}
+/* At the end of the sheet tabs, right above where the list opens. */
+.formula-list-toggle{flex:none;margin-inline:6px 11px}
 /* The formula list below the sheet: the sheet gives up the list's height, and the boundary between them drags. */
 .formula-docked #sheet-scroll{max-height:max(160px,calc(100vh - 385px - var(--formula-dock,260px)))}
 .formula-docked #formula-list-scroll{height:var(--formula-dock,260px);max-height:none}
@@ -128,9 +129,7 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .legend-toggle{display:inline-flex;align-items:center;gap:5px;margin:-3px -5px;padding:3px 5px;border:0;border-radius:5px;background:none;color:inherit;font-size:inherit;text-align:start}.legend-toggle:hover{background:#f1f8f4}.legend-toggle[aria-pressed=false]{color:#7a8c86;text-decoration:line-through}.legend-toggle[aria-pressed=false] .swatch{opacity:.35}
 .sheet-legend .legend{position:absolute;z-index:22;inset-inline-end:0;top:calc(100% + 4px);min-width:182px;max-width:calc(100vw - 26px);padding:9px;background:var(--white);border:1px solid var(--rule);border-radius:8px;box-shadow:0 8px 24px #17372b29}
 .panel:has(.sheet-legend[open]){overflow:visible}
-@media(max-width:340px){.workbook-toolbar{padding-inline:7px;column-gap:3px}.workbook-views{gap:1px}.workbook-views button{padding-inline:6px}.sheet-tools{gap:2px}}
-.workbook-views button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:7px 11px;font-size:13px;color:var(--sub)}
-.workbook-views button[aria-pressed=true]{border-bottom-color:var(--accent);color:var(--accent);font-weight:700}
+@media(max-width:340px){.workbook-toolbar{padding-inline:7px;column-gap:3px}.sheet-tools{gap:2px}}
 .formula-list-filters,.formula-list-checkline,.formula-list-pager{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;padding:9px 12px;font-size:12px}
 .formula-list-filters{border-bottom:1px solid var(--line)}
 .formula-list-filters label{display:inline-flex;align-items:center;gap:5px;color:var(--sub);font-weight:600}
@@ -167,7 +166,7 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .formula-list-pager{justify-content:space-between;color:var(--sub);border-top:1px solid var(--line)}
 .formula-list-empty{padding:12px 14px;font-size:12px}
 @media(max-width:850px){.formula-list-scroll{max-height:380px}}
-@media(forced-colors:active){.formula-list-table tbody tr[data-selected=true] td:first-child,.workbook-views button[aria-pressed=true]{border-bottom:2px solid Highlight}}
+@media(forced-colors:active){.formula-list-table tbody tr[data-selected=true] td:first-child{border-bottom:2px solid Highlight}#workbook-view-formulas[aria-pressed=true]{border:2px solid Highlight}}
 
 #review-toggle,.review-detail,.review-panel{color:#704811;background:#fff9ec;border:1px solid #ebd6a8;border-radius:7px}
 #review-toggle{font-size:11px;font-weight:700}
@@ -182,7 +181,7 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 @media(forced-colors:active){.cell.needs-review,.swatch.review{border-inline-start:3px solid CanvasText}}
 
 .check-trigger{font-size:12px;color:var(--accent)}
-.check-trigger[aria-expanded=true]{background:var(--accent-bg);border-color:#a9cfbf}
+.check-trigger:is([aria-expanded=true],[aria-pressed=true]){background:var(--accent-bg);border-color:#a9cfbf}
 .formula-results { background:#f5f9f7; border:1px solid #d4e3dc; border-radius:8px; margin:8px 12px; padding:8px 10px; font-size:12px; }
 .formula-results-head { display:flex; align-items:center; justify-content:space-between; gap:6px; }
 .formula-results h2 { font-size:14px; margin:0; }
