@@ -31,11 +31,6 @@ function followSheetInFormulaList(target) {
     renderFormulaListPage();
     revealFormulaListRow();
 }
-function resetFormulaDetailNavigation() {
-    nav.traceView = newTraceView();
-    nav.impactPage = 0;
-    nav.impactCache = null;
-}
 /** Selects a line: a group's line selects its first cell. */
 function chooseFormulaListEntry(index, focus = false, reveal = focus) {
     const entry = formulaList.entries[index];
@@ -52,7 +47,7 @@ function chooseFormulaListRow(index, focus = false, reveal = focus) {
 function showFormulaListLine(line, row, focus, reveal) {
     if (formulaList.selected !== row) {
         formulaList.selected = row;
-        resetFormulaDetailNavigation();
+        resetCellDetail();
     }
     formulaList.active = line;
     const page = Math.floor(line / formulaListPageSize);

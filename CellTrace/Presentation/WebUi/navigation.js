@@ -59,6 +59,38 @@ function resetCellDetail() {
     nav.impactPage = 0;
     nav.impactCache = null;
 }
+/** Starts navigation over at the given cell: no history, no expanded tree, the sources tab. */
+function resetNavigation(start) {
+    nav.current = nav.origin = start;
+    closeNavigationHistory();
+    nav.back = [];
+    nav.forward = [];
+    nav.lastAddress = new Map();
+    nav.traceView = newTraceView();
+    nav.mode = 'src';
+    nav.emphasis = null;
+    nav.impactPage = 0;
+    nav.impactCache = null;
+}
+/** Sets the reference panel aside, as the formula list does while it shows its own cells, and starts it on sources. */
+function setCellDetailAside() {
+    saveTraceScroll();
+    const aside = { mode: nav.mode, traceView: nav.traceView, impactPage: nav.impactPage, impactCache: nav.impactCache };
+    nav.mode = 'src';
+    resetCellDetail();
+    return aside;
+}
+function restoreCellDetail(detail) {
+    Object.assign(nav, detail);
+}
+/** Shows the reference tree, with the cells this many steps from the selected cell open at first. */
+function showReferenceTree(openDepth) {
+    saveTraceScroll();
+    nav.mode = 'trace';
+    if (openDepth !== undefined)
+        nav.traceView.openDepth = openDepth;
+    render();
+}
 function navigateHistory(from, to, steps = 1) {
     if (steps < 1 || steps > from.length)
         return;

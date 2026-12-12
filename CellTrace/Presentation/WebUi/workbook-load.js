@@ -8,8 +8,7 @@ function loadWorkbook(data, revision = 0, report, keepPosition = false) {
     const previous = keepPosition ? nav.current : null;
     book.reportMode = report !== undefined;
     book.revision = revision;
-    review.enabled = review.ready = report?.includeReview === true;
-    review.pending = false;
+    resetReview(report?.includeReview === true);
     resetSessionUi();
     resetFormulaList();
     const maximumDigitWidth = measureMaximumDigitWidth(data.defaultFontName ?? 'Calibri', data.defaultFontSize ?? 11);
@@ -97,17 +96,4 @@ function startCell(first, previous) {
         return state(kept.name, selectionAddress(previous.addr, kept.merges));
     const firstAddress = first.cells.find(c => c.formula)?.address ?? first.cells[0]?.address ?? 'A1';
     return state(first.name, selectionAddress(firstAddress, first.merges));
-}
-/** Starts navigation over at the given cell: no history, no expanded tree, the sources tab. */
-function resetNavigation(start) {
-    nav.current = nav.origin = start;
-    closeNavigationHistory();
-    nav.back = [];
-    nav.forward = [];
-    nav.lastAddress = new Map();
-    nav.traceView = newTraceView();
-    nav.mode = 'src';
-    nav.emphasis = null;
-    nav.impactPage = 0;
-    nav.impactCache = null;
 }

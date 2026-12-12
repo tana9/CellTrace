@@ -105,7 +105,7 @@ function filterFormulaList(keep) {
     formulaList.scroll = { top: 0, left: 0 };
     if (formulaList.open || formulaList.docked) {
         if (formulaList.open)
-            resetFormulaDetailNavigation();
+            resetCellDetail();
         renderFormulaListPage();
     }
     else {

@@ -2,6 +2,11 @@
 'use strict';
 // The opt-in formula pattern review: turning it on, asking the app to scan, and receiving the findings.
 const formulaResults = new FormulaResultsPanel(target => go(state(target.sheet, target.addr), { focusGrid: true }));
+/** A new workbook starts with the review off, or on with its findings already in hand, as a report saved with them. */
+function resetReview(withFindings) {
+    review.enabled = review.ready = withFindings;
+    review.pending = false;
+}
 function openReviewCell(target) {
     go(target, { focusGrid: true });
 }

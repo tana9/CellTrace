@@ -41,14 +41,11 @@ function closeFormulaList() {
 }
 /** Keeps the sheet view's reference panel to restore when the list closes; the list starts on sources. */
 function saveSheetDetail() {
-    saveTraceScroll();
-    sheetDetail = { mode: nav.mode, traceView: nav.traceView, impactPage: nav.impactPage, impactCache: nav.impactCache };
-    nav.mode = 'src';
-    resetFormulaDetailNavigation();
+    sheetDetail = setCellDetailAside();
 }
 function restoreSheetDetail() {
     if (sheetDetail)
-        Object.assign(nav, sheetDetail);
+        restoreCellDetail(sheetDetail);
     sheetDetail = null;
 }
 function showFormulaList() {

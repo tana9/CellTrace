@@ -15,9 +15,7 @@ const reportOpenDepth = 3;
 function openOnCell(cell: ReportStartCell) {
   if (!book.sheets.has(norm(cell.sheet))) return;
   go(state(cell.sheet, cell.address), { setOrigin: true, record: false });
-  nav.traceView.openDepth = reportOpenDepth;
-  nav.mode = 'trace';
-  render();
+  showReferenceTree(reportOpenDepth);
 }
 
 function startInteractiveReport() {

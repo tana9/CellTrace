@@ -117,7 +117,7 @@ function filterFormulaList(keep?: CellKey) {
   formulaList.page = Math.max(0, Math.floor(formulaList.active / formulaListPageSize));
   formulaList.scroll = { top: 0, left: 0 };
   if (formulaList.open || formulaList.docked) {
-    if (formulaList.open) resetFormulaDetailNavigation();
+    if (formulaList.open) resetCellDetail();
     renderFormulaListPage();
   } else {
     searchNavigation.render();

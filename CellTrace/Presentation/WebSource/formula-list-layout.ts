@@ -1,7 +1,7 @@
 'use strict';
 // Where the formula list shows: below the sheet, in place of the sheet or not at all, and the buttons that switch it.
 
-let sheetDetail: Pick<typeof nav, 'mode' | 'traceView' | 'impactPage' | 'impactCache'> | null = null;
+let sheetDetail: CellDetail | null = null;
 /**
  * Where the list shows: not at all, below the sheet (choosing a line moves the sheet to its cell), or in place
  * of the sheet (choosing a line only shows its detail, and the sheet stays where it was).
@@ -42,13 +42,10 @@ function closeFormulaList(): void {
 }
 /** Keeps the sheet view's reference panel to restore when the list closes; the list starts on sources. */
 function saveSheetDetail() {
-  saveTraceScroll();
-  sheetDetail = { mode: nav.mode, traceView: nav.traceView, impactPage: nav.impactPage, impactCache: nav.impactCache };
-  nav.mode = 'src';
-  resetFormulaDetailNavigation();
+  sheetDetail = setCellDetailAside();
 }
 function restoreSheetDetail() {
-  if (sheetDetail) Object.assign(nav, sheetDetail);
+  if (sheetDetail) restoreCellDetail(sheetDetail);
   sheetDetail = null;
 }
 function showFormulaList(): void {
