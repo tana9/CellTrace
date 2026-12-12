@@ -48,7 +48,6 @@ function installFormulaDockSplitter(layout: HTMLElement, handle: HTMLElement) {
   const saved = Number(setting.load() ?? NaN);
   let chosen: number | null = Number.isFinite(saved) && saved >= min ? saved : null;
   const height = () => bound(chosen ?? defaultFormulaDockHeight(shared()));
-  let drag: { id: number; y: number; height: number } | null = null;
   function apply() {
     layout.style.setProperty('--formula-dock', height() + 'px');
     handle.setAttribute('aria-valuemax', String(limit()));
@@ -60,26 +59,17 @@ function installFormulaDockSplitter(layout: HTMLElement, handle: HTMLElement) {
   function setHeight(value: number) {
     chosen = bound(value);
     apply();
-    if (!drag) setting.save(String(chosen));
+    if (!dragging()) setting.save(String(chosen));
   }
-  handle.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || !e.isPrimary) return;
-    e.preventDefault();
-    handle.focus({ preventScroll: true });
-    handle.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, y: e.clientY, height: height() };
-    layout.classList.add('resizing-dock');
-  });
-  handle.addEventListener('pointermove', e => {
-    if (e.pointerId === drag?.id) setHeight(drag.height + drag.y - e.clientY);
-  });
-  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
-    handle.addEventListener(event, e => {
-      if (e.pointerId !== drag?.id) return;
-      drag = null;
+  const dragging = trackHandleDrag(
+    handle,
+    { element: layout, className: 'resizing-dock' },
+    e => ({ y: e.clientY, height: height() }),
+    (e, from) => setHeight(from.height + from.y - e.clientY),
+    () => {
       if (chosen !== null) setting.save(String(chosen));
-      layout.classList.remove('resizing-dock');
-    });
+    },
+  );
   // Back to following the window.
   handle.addEventListener('dblclick', () => {
     chosen = null;

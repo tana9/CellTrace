@@ -31,14 +31,13 @@ function installPanelSplitter(layout, handle, detail) {
     // The stylesheet also clamps the width to the window, so a saved width can be applied before layout.
     if (preferred !== initialWidth)
         layout.style.setProperty('--detail-width', preferred + 'px');
-    let drag = null;
     const limit = () => Math.max(minWidth, Math.min(maxWidth, layout.clientWidth - gutter - minSheetWidth));
     const bound = (value) => Math.max(minWidth, Math.min(limit(), Math.round(value)));
     function setWidth(value) {
         preferred = bound(value);
         layout.style.setProperty('--detail-width', preferred + 'px');
         refreshAria();
-        if (!drag)
+        if (!dragging())
             save();
     }
     function save() {
@@ -48,27 +47,7 @@ function installPanelSplitter(layout, handle, detail) {
         handle.setAttribute('aria-valuemax', String(limit()));
         handle.setAttribute('aria-valuenow', String(bound(preferred)));
     }
-    handle.addEventListener('pointerdown', e => {
-        if (e.button !== 0 || !e.isPrimary)
-            return;
-        e.preventDefault();
-        handle.focus({ preventScroll: true });
-        handle.setPointerCapture(e.pointerId);
-        drag = { id: e.pointerId, x: e.clientX, width: detail.getBoundingClientRect().width };
-        layout.classList.add('resizing');
-    });
-    handle.addEventListener('pointermove', e => {
-        if (e.pointerId === drag?.id)
-            setWidth(drag.width + drag.x - e.clientX);
-    });
-    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
-        handle.addEventListener(event, e => {
-            if (e.pointerId !== drag?.id)
-                return;
-            drag = null;
-            save();
-            layout.classList.remove('resizing');
-        });
+    const dragging = trackHandleDrag(handle, { element: layout, className: 'resizing' }, e => ({ x: e.clientX, width: detail.getBoundingClientRect().width }), (e, from) => setWidth(from.width + from.x - e.clientX), save);
     handle.addEventListener('dblclick', () => setWidth(initialWidth));
     handle.addEventListener('keydown', e => {
         const next = splitterKeyWidth(e.key, detail.getBoundingClientRect().width, limit());

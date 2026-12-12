@@ -76,3 +76,37 @@ function setScroll(element: Element | null, pos: ScrollPosition) {
     element.scrollLeft = pos.left;
   }
 }
+
+/**
+ * Follows one pointer dragging a handle: start notes where the drag began, move gets each position after it, and
+ * end runs once it lets go. While it drags, the marked element carries the class, so the page can show it.
+ * Returns whether a drag is under way.
+ */
+function trackHandleDrag<T>(
+  handle: HTMLElement,
+  marked: { element: HTMLElement; className: string },
+  start: (e: PointerEvent) => T,
+  move: (e: PointerEvent, from: T) => void,
+  end: () => void = () => {},
+): () => boolean {
+  let drag: { id: number; from: T } | null = null;
+  handle.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    e.preventDefault();
+    handle.focus({ preventScroll: true });
+    handle.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, from: start(e) };
+    marked.element.classList.add(marked.className);
+  });
+  handle.addEventListener('pointermove', e => {
+    if (e.pointerId === drag?.id) move(e, drag.from);
+  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    handle.addEventListener(event, e => {
+      if (e.pointerId !== drag?.id) return;
+      drag = null;
+      marked.element.classList.remove(marked.className);
+      end();
+    });
+  return () => drag !== null;
+}

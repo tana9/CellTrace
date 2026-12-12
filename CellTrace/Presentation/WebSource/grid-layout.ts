@@ -65,7 +65,6 @@ function attachColumnResizer(
 ) {
   const minimumWidth = 48;
   const maximumWidth = 640;
-  let drag: { id: number; x: number; width: number } | null = null;
   handle.setAttribute('role', 'separator');
   handle.setAttribute('aria-orientation', 'vertical');
   handle.setAttribute('aria-label', `${columnLabel}列の幅。左右の矢印キーで変更、HomeでExcelの幅に戻します。`);
@@ -84,26 +83,19 @@ function attachColumnResizer(
     refreshValue();
   };
   refreshValue();
-  handle.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || e.button !== 0) return;
-    e.preventDefault();
-    handle.focus({ preventScroll: true });
-    drag = { id: e.pointerId, x: e.clientX + scroller.scrollLeft, width: currentWidth() };
-    handle.setPointerCapture(e.pointerId);
-    scroller.classList.add('resizing');
-  });
-  handle.addEventListener('pointermove', e => {
-    if (e.pointerId !== drag?.id) return;
-    applyAndRefresh(
-      Math.min(maximumWidth, Math.max(minimumWidth, Math.round(drag.width + e.clientX + scroller.scrollLeft - drag.x))),
-    );
-  });
-  const end = (e: PointerEvent) => {
-    if (e.pointerId !== drag?.id) return;
-    drag = null;
-    scroller.classList.remove('resizing');
-  };
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) handle.addEventListener(type, end);
+  // Positions count from the sheet's left edge, so scrolling during a drag does not change the width.
+  trackHandleDrag(
+    handle,
+    { element: scroller, className: 'resizing' },
+    e => ({ x: e.clientX + scroller.scrollLeft, width: currentWidth() }),
+    (e, from) =>
+      applyAndRefresh(
+        Math.min(
+          maximumWidth,
+          Math.max(minimumWidth, Math.round(from.width + e.clientX + scroller.scrollLeft - from.x)),
+        ),
+      ),
+  );
   handle.addEventListener('dblclick', () => applyAndRefresh(resetWidth));
   handle.addEventListener('keydown', e => {
     const width = currentWidth();
