@@ -14,7 +14,7 @@ internal sealed class ExcelCellFormatter(CultureInfo culture, bool use1904DateSy
         var raw = value.ToString(culture);
         if (value.IsBoolean || value.IsError) return raw;
 
-        code = string.IsNullOrEmpty(code) ? BuiltInCode(formatId) : code;
+        code = Code(code, formatId);
         if (code.Length == 0 || string.Equals(code, "General", StringComparison.OrdinalIgnoreCase))
             return raw;
         try
@@ -36,6 +36,9 @@ internal sealed class ExcelCellFormatter(CultureInfo culture, bool use1904DateSy
             return raw;
         }
     }
+
+    /// <summary>The cell's format code: its own, or the built-in format's code for its id.</summary>
+    public static string Code(string code, int formatId) => string.IsNullOrEmpty(code) ? BuiltInCode(formatId) : code;
 
     // Built-in ids are not generally stored as custom format strings in the workbook.
     private static string BuiltInCode(int id) => id switch

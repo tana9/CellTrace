@@ -195,6 +195,8 @@ internal static class SalesSample
         total.Font.Bold = true;
         total.Fill.BackgroundColor = XLColor.FromHtml("#FFF2CC");
         summary.Range("A15:B15").Style.Font.FontColor = XLColor.FromHtml("#C00000");
+        // Negative numbers in red through the number format, as accounts often show them.
+        summary.Range("B20:B22").Style.NumberFormat.Format = "#,##0;[Red]-#,##0";
         work.Range("A3:B3").Style.Font.FontColor = XLColor.FromTheme(XLThemeColor.Text1, 0.5);
     }
 

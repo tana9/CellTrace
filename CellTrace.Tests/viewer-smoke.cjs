@@ -935,8 +935,8 @@ console.log('PASS: text runs over the empty cells on its right, up to the next c
 {
  const styled=(address,style)=>({address,value:address,valueType:'Text',valueState:'input',style});
  run(`loadWorkbook(${JSON.stringify({fileName:'Colours.xlsx',sheets:[{name:'S',mergedRanges:[],
-  cellStyles:[{fill:'#FFFF00',bold:true},{fontColor:'#FFFF00'},{fill:'#1F3864'},{fill:'#1F3864',fontColor:'#FFFFFF'}],
-  cells:[styled('A1',0),styled('A2',1),styled('A3',2),styled('A4',3),{address:'A5',value:'plain',valueType:'Text',valueState:'input'}]}]})})`);
+  cellStyles:[{fill:'#FFFF00',bold:true},{fontColor:'#FFFF00'},{fill:'#1F3864'},{fill:'#1F3864',fontColor:'#FFFFFF'},{fill:'#FFF2CC',fontColor:'#FF0000'}],
+  cells:[styled('A1',0),styled('A2',1),styled('A3',2),styled('A4',3),styled('A6',4),{address:'A5',value:'plain',valueType:'Text',valueState:'input'}]}]})})`);
  const gridCell=addr=>run(`grid.cells.find(c=>c.label===${JSON.stringify(addr)})`);
  const classes=addr=>gridCell(addr).button.className.split(' ');
  run("go(state('S','B1'))");
@@ -949,6 +949,11 @@ console.log('PASS: text runs over the empty cells on its right, up to the next c
  run("go(state('S','A1'))");
  a.equal(classes('A1').includes('styled'),false,'the selection\'s colour takes the place of Excel\'s fill');
  a.ok(classes('A1').includes('bold'),'bold stays under a mark');
+ run("go(state('S','A6'))");
+ a.ok(!classes('A6').includes('styled')&&classes('A6').includes('inked'),'red text such as a negative number keeps its colour under a mark');
+ a.equal(gridCell('A6').button.style['--cell-mark-ink'],'#FF0000');
+ run("go(state('S','A2'))");
+ a.equal(classes('A2').includes('inked'),false,'text that would not read on the mark\'s light background takes the sheet\'s');
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: Excel\'s fill, font colour and bold show, readable, and give way to the marks');

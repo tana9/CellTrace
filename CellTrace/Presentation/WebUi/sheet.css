@@ -8,7 +8,7 @@
 .cell.number{text-align:right;font-variant-numeric:tabular-nums}.cell:hover{background:#f1f7f3}.cell.ref{background:var(--link-bg);box-shadow:inset 0 0 0 1px #4b8dbb}.cell.selected{box-shadow:inset 0 0 0 2px #087354;background:var(--accent-bg)}.cell.selected.ref{box-shadow:inset 0 0 0 2px #087354,inset 0 0 0 4px #a4cbe7}.cell.dependent{background:var(--dependent-bg);outline:1px dashed var(--dependent);outline-offset:-2px}.cell:focus-visible{outline-offset:-3px}.merged .cell{font-weight:700}
 /* Text runs over the empty cells on its right as in Excel; clicks there still reach those cells. */
 /* Excel's fill and font colour, kept readable; marks that colour a cell drop the styled class. */
-.cell.styled{background:var(--cell-fill,transparent);color:var(--cell-ink,inherit)}.cell.styled:hover{filter:brightness(.95)}.cell.bold{font-weight:700}
+.cell.styled{background:var(--cell-fill,transparent);color:var(--cell-ink,inherit)}.cell.styled:hover{filter:brightness(.95)}.cell.inked{color:var(--cell-mark-ink)}.cell.bold{font-weight:700}
 .cell-text{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cell.spills{overflow:visible}.cell.spills .cell-text{position:relative;z-index:1;width:max-content;max-width:calc(100% + var(--spill,0px));pointer-events:none}
 .cell.jump-target{--jump-outline:#00593f;animation:jump-target-outline .65s ease-out}

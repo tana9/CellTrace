@@ -115,6 +115,8 @@ public sealed class WorkbookReaderTests
         Assert.That(looks("売上明細", "A3"), Is.EqualTo(new CellStyleSnapshot("#1F4E78", "#FFFFFF", true)));
         Assert.That(looks("集計", "B5"), Is.EqualTo(new CellStyleSnapshot("#FFF2CC", Bold: true)));
         Assert.That(looks("集計", "B15"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#C00000")));
+        Assert.That(looks("集計", "B22"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#FF0000")), "-760 in red by its number format");
+        Assert.That(workbook.Sheets[0].Cells.Single(c => c.Address == "B21").Style, Is.Null, "a positive number stays plain");
         Assert.That(looks("設定", "B3").Fill, Is.Not.Null.And.Not.EqualTo("#FFFFFF"), "a theme colour with its tint");
         Assert.That(workbook.Names.Any(n => n.Name == "SalesAmounts" && n.SheetScope is null), Is.True);
         var summary = workbook.Sheets[0];
@@ -435,6 +437,40 @@ public sealed class WorkbookReaderTests
         AssertColour(style.Fill, fill);
         AssertColour(style.FontColor, fontColor);
         Assert.That(style.Bold ?? false, Is.EqualTo(bold));
+    }
+
+    [TestCase("#,##0;[Red]-#,##0", -5, "#FF0000", TestName = "Number format colours a negative number")]
+    [TestCase("#,##0;[Red]-#,##0", 5, null, TestName = "Number format leaves a positive number plain")]
+    [TestCase("[Blue]#,##0;[赤]-#,##0;[Color10]0", 0, "#008000", TestName = "Number format colours zero by palette")]
+    [TestCase("[Blue]#,##0;[赤]-#,##0", -1, "#FF0000", TestName = "Number format reads Japanese colour names")]
+    [TestCase("[>=100][Green]0;[<0][Magenta]0;0", 150, "#00FF00", TestName = "Number format condition takes its numbers")]
+    [TestCase("[>=100][Green]0;[<0][Magenta]0;0", -3, "#FF00FF", TestName = "Number format second condition")]
+    [TestCase("[>=100][Green]0;[<0][Magenta]0;0", 50, null, TestName = "Number format falls to its last section")]
+    [TestCase("\"[Red]\"0", -1, null, TestName = "Number format ignores a colour name in quotes")]
+    [TestCase("", -1, "#FF0000", 38, TestName = "Built-in number format 38 colours negatives")]
+    public void ColoursAValueByItsNumberFormat(string format, double value, string? expected, int builtIn = 0)
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var w = new XLWorkbook())
+            {
+                var cell = w.AddWorksheet("数").Cell("A1");
+                cell.Value = value;
+                if (builtIn > 0) cell.Style.NumberFormat.NumberFormatId = builtIn;
+                else cell.Style.NumberFormat.Format = format;
+                cell.Style.Font.FontColor = XLColor.FromArgb(0, 0, 192);
+                w.SaveAs(filename);
+            }
+
+            var sheet = new ClosedXmlWorkbookReader().Read(filename).Sheets.Single();
+            var style = sheet.CellStyles![sheet.Cells.Single().Style!.Value];
+            Assert.That(style.FontColor, Is.EqualTo(expected ?? "#0000C0"), "the format's colour takes the font colour's place");
+        }
+        finally
+        {
+            File.Delete(filename);
+        }
     }
 
     [Test]

@@ -1,10 +1,13 @@
 'use strict';
-// Excel's cell colours and bold on the sheet: kept readable, and set aside wherever a mark colours the cell.
+// Excel's cell colours and bold on the sheet: kept readable. Where a mark colours the cell, the fill gives way to it,
+// and the text keeps its colour only if it reads on the mark's light background.
 
 /** The colours a cell is drawn with; an absent one leaves the sheet's own. */
 interface CellLook {
   fill?: string;
   ink?: string;
+  /** Excel's text colour under a mark: the font's own colour when it reads on a light background. */
+  markInk?: string;
   bold: boolean;
 }
 
@@ -21,12 +24,18 @@ function cellLook(style: DeepReadonly<WireCellStyle>): CellLook {
   const background = fill ?? sheetPaper;
   if (contrastRatio(background, ink ?? sheetInk) < minimumCellContrast)
     ink = contrastRatio(background, '#000000') >= contrastRatio(background, '#ffffff') ? '#000000' : '#ffffff';
-  return { fill, ink, bold: style.bold === true };
+  const markInk =
+    style.fontColor && contrastRatio(sheetPaper, style.fontColor) >= minimumCellContrast ? style.fontColor : undefined;
+  return { fill, ink, markInk, bold: style.bold === true };
 }
-/** Puts the look's colours on the cell. The sheet shows them through the `styled` class, which marks remove. */
+/**
+ * Puts the look's colours on the cell. The sheet shows them through the `styled` class, and under a mark through the
+ * `inked` class.
+ */
 function applyCellLook(button: HTMLElement, look: CellLook | undefined) {
   if (look?.fill) button.style.setProperty('--cell-fill', look.fill);
   if (look?.ink) button.style.setProperty('--cell-ink', look.ink);
+  if (look?.markInk) button.style.setProperty('--cell-mark-ink', look.markInk);
 }
 /** WCAG's contrast ratio of two #RRGGBB colours, from 1 to 21. */
 function contrastRatio(a: string, b: string): number {

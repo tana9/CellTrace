@@ -34,7 +34,7 @@ function cellDecoration(sheet, gridCell, selected, highlight) {
         (highlighted ? ' ref' : '') +
         (dependent ? ' dependent' : '') +
         // Excel's colours give way to the marks that colour a cell: selection, sources and dependents.
-        (look && !selected && !highlighted && !dependent ? ' styled' : '') +
+        (look ? (!selected && !highlighted && !dependent ? ' styled' : look.markInk ? ' inked' : '') : '') +
         (look?.bold ? ' bold' : '');
     let text = title;
     if (pinnedCells.has(cellId(sheet.name, label))) {

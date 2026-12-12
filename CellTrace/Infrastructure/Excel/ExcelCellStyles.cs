@@ -6,7 +6,8 @@ namespace CellTrace.Infrastructure.Excel;
 
 /// <summary>
 /// Reads the fill, font colour and bold of one sheet's cells, and numbers each distinct look so that a cell
-/// carries only that number. Theme colours are resolved with their tint, as Excel draws them.
+/// carries only that number. Theme colours are resolved with their tint, as Excel draws them, and a colour the
+/// number format gives the value, such as red for negative numbers, takes the font colour's place.
 /// </summary>
 /// <param name="gradients">The sheet's cells filled with a gradient, which ClosedXML does not read, by address.</param>
 internal sealed class ExcelCellStyles(IXLTheme theme, IReadOnlyDictionary<string, GradientStopColor[]>? gradients = null)
@@ -23,7 +24,11 @@ internal sealed class ExcelCellStyles(IXLTheme theme, IReadOnlyDictionary<string
     public int? Id(IXLCell cell)
     {
         var gradient = gradients?.GetValueOrDefault(cell.Address.ToString()!);
-        if (Read(cell.Style, gradient) is not { } style)
+        // Never read Value for a formula: it can calculate instead of giving the saved result.
+        var value = cell.HasFormula ? cell.CachedValue : cell.Value;
+        var format = cell.Style.NumberFormat;
+        var numberColor = ExcelNumberFormatColor.For(ExcelCellFormatter.Code(format.Format, format.NumberFormatId), value);
+        if (Read(cell.Style, gradient, numberColor) is not { } style)
             return null;
         if (!_ids.TryGetValue(style, out var id))
         {
@@ -34,10 +39,11 @@ internal sealed class ExcelCellStyles(IXLTheme theme, IReadOnlyDictionary<string
         return id;
     }
 
-    private CellStyleSnapshot? Read(IXLStyle style, GradientStopColor[]? gradient)
+    /// <param name="numberColor">The colour the number format gives the value, which Excel shows over the font's.</param>
+    private CellStyleSnapshot? Read(IXLStyle style, GradientStopColor[]? gradient, (int R, int G, int B)? numberColor)
     {
         var fill = gradient is null ? FillColor(style.Fill) : Average(gradient.Select(StopColor));
-        var fontColor = Rgb(style.Font.FontColor);
+        var fontColor = numberColor ?? Rgb(style.Font.FontColor);
         bool? bold = style.Font.Bold ? true : null;
         var shownFill = fill is { } f && f != White ? Format(f) : null;
         var shownFont = fontColor is { } c && c != Black ? Format(c) : null;
