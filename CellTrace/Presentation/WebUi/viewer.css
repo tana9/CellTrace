@@ -109,7 +109,18 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .workbook-toolbar{display:flex;align-items:center;justify-content:space-between;column-gap:8px;padding:4px 12px 0;border-bottom:1px solid var(--rule);background:#fbfdfc}
 .workbook-views{display:flex;gap:6px;flex:none}
 .sheet-tools{display:flex;align-items:center;gap:6px;margin-block-end:3px}
-.workbook-toolbar:has(#workbook-view-formulas[aria-pressed=true]) .sheet-tools{display:none}
+#workspace:has(#sheet-view[hidden]) .sheet-tools{display:none}
+/* The formula list below the sheet: the sheet gives up the list's height, and the boundary between them drags. */
+.formula-docked #sheet-scroll{max-height:max(160px,calc(100vh - 385px - var(--formula-dock,260px)))}
+.formula-docked #formula-list-scroll{height:var(--formula-dock,260px);max-height:none}
+.formula-docked #formula-list-panel{border-top:1px solid var(--rule)}
+.formula-dock-splitter{position:relative;height:9px;margin-top:-1px;cursor:row-resize;touch-action:none;background:#f3f7f5;border-top:1px solid var(--rule)}
+.formula-dock-splitter::after{content:"";position:absolute;left:50%;top:3px;width:28px;height:3px;margin-left:-14px;border-radius:2px;background:#9db4a9}
+.formula-dock-splitter:hover,.formula-dock-splitter:focus-visible,.resizing-dock .formula-dock-splitter{background:#e2efe8}
+.formula-dock-splitter:focus-visible{outline:2px solid #087354;outline-offset:-2px}
+.resizing-dock,.resizing-dock *{cursor:row-resize;user-select:none}
+.formula-list-expand{margin-inline-start:auto}
+@media(forced-colors:active){.formula-dock-splitter{border-top-color:CanvasText}.formula-dock-splitter::after{background:CanvasText}}
 .sheet-legend{position:relative}
 .sheet-legend summary{cursor:pointer;padding:5px 6px;font-size:12px;white-space:nowrap;color:var(--sub)}
 .sheet-legend summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -133,7 +144,11 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .formula-list-table thead{position:sticky;top:0;z-index:1;background:#f0f5f2}
 .formula-list-table th,.formula-list-table td{padding:5px 7px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .formula-list-table th:first-child{width:22%}
-.formula-list-table th:nth-child(2){width:72px}
+.formula-list-table th:nth-child(2){width:150px}
+.formula-group-toggle{width:18px;margin-inline-end:2px;padding:0!important;border:0;background:transparent;color:var(--sub)!important;font:inherit;cursor:pointer}
+.formula-group-toggle::before{content:"▸"}.formula-group-toggle[aria-expanded=true]::before{content:"▾"}
+.formula-group-count{margin-inline-start:5px;padding:0 5px;border-radius:8px;background:#e4efe9;color:var(--sub);font-size:11px}
+.formula-list-member td:nth-child(2){padding-inline-start:27px}.formula-list-member{color:#3d564e}
 .formula-list-table th:nth-child(4){width:95px;text-align:right}
 .formula-list-table th:last-child{width:91px}
 .formula-list-table td button{padding:1px 5px;color:var(--accent);font:inherit}

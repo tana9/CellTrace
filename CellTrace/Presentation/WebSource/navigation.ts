@@ -20,7 +20,10 @@ function pushHistory(stack: NavigationSnapshot[], entry: NavigationSnapshot) {
   stack.push(entry);
   if (stack.length > historyLimit) stack.shift();
 }
-function go(next: CellKey, { range = null, setOrigin = false, focusGrid = false, record = true }: GoOptions = {}) {
+function go(
+  next: CellKey,
+  { range = null, setOrigin = false, focusGrid = false, record = true, reveal = false }: GoOptions = {},
+) {
   const name = sheetKey(next.sheet);
   if (!name) return;
   closeNavigationHistory();
@@ -38,7 +41,7 @@ function go(next: CellKey, { range = null, setOrigin = false, focusGrid = false,
   nav.current = next;
   nav.emphasis = range;
   closeCellSearch();
-  render(focusGrid, null, focusGrid && (addHistory || (record && fromFormulaList)));
+  render(focusGrid, null, focusGrid && (addHistory || (record && fromFormulaList)), reveal);
 }
 // Keeps the place being left in the back history, or only its trace scroll when the move is not recorded.
 function recordMove(addHistory: boolean, changed: boolean) {

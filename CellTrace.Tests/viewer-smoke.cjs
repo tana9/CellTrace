@@ -761,13 +761,68 @@ setTimeout(()=>{
  a.equal(run('here().addr'),'E4');
  run("loadWorkbook({fileName:'No formulas',sheets:[listBook.sheets[0]]})");
  elements['workbook-view-formulas'].click();
+ a.equal(elements['sheet-view'].hidden,false,'outside a report the list opens below the sheet');
+ a.equal(elements['formula-dock-splitter'].hidden,false);
  a.equal(e('empty').hidden,false);
  a.equal(e('empty').textContent,'このブックに数式はありません。');
+ a.equal(elements['inspector-body'].hidden,false,'below the sheet the detail follows the sheet\'s cell');
+ e('expand').click();
+ a.equal(elements['sheet-view'].hidden,true);
+ a.equal(e('expand').attrs['aria-pressed'],'true');
+ a.equal(e('expand').textContent,'表と並べる');
  a.equal(elements['inspector-body'].hidden,true);
  a.equal(e('search').value,'','a replacement workbook resets filters');
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: workbook and column counts, bounded formula list, review/search, keyboard, preserved filters and explicit sheet jump');
+
+{
+ const shaped=(address,formula,shape,extra={})=>({address,formula,value:'1',valueType:'Number',valueState:'cached',formulaShape:shape,...extra});
+ ctx.groupBook={fileName:'Groups.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[
+  shaped('E4','=C4*D4',1),shaped('F4','=D4*E4',1),shaped('E5','=C5*D5',1),
+  shaped('E6','=C6*D7',2),
+  shaped('E7','=C7*D7',1),shaped('E8','=C8*D8',1,{value:'#DIV/0!',valueType:'Error'}),
+  shaped('G10','=SUM(E4:E8)',3),shaped('H10','=1+1')
+ ]}]};
+ run('loadWorkbook(groupBook)');
+ const e=key=>elements['formula-list-'+key];
+ const lines=()=>e('rows').children;
+ const label=line=>line.children[1].children.find(x=>x.attrs['aria-label']?.endsWith('Enterでシートへ')).textContent;
+ elements['workbook-view-formulas'].click();
+ a.deepEqual(lines().map(label),['E4 ほか2件','E6','E7:E8','G10','H10'],'a cell breaking the run splits it and stands alone; a cell without a shape stays on its own');
+ a.equal(e('count').textContent,'1〜5行 / 5行（数式8件）');
+ a.equal(lines()[0].className,'formula-list-group');
+ a.equal(lines()[0].children[1].children.at(-1).textContent,'3件');
+ a.equal(lines()[0].children[2].textContent,'=C4*D4');
+ a.equal(lines()[2].children[4].textContent,'数式エラー 1件','a group sums its cells\' issues');
+ a.equal(lines()[2].children[3].textContent??'','','a group shows no single value');
+ const toggle=lines()[2].children[1].children[0];
+ a.equal(toggle.attrs['aria-expanded'],'false');
+ toggle.click();
+ a.deepEqual(lines().map(line=>line.className??''),['formula-list-group','','formula-list-group','formula-list-member','formula-list-member','','']);
+ a.deepEqual(lines().slice(3,5).map(label),['E7','E8']);
+ a.equal(lines()[4].children[3].textContent,'#DIV/0!');
+ lines()[4].click({target:lines()[4]});
+ a.equal(elements.selected.textContent,'S!E8');
+ lines()[4].children[1].children[0].keydown({key:'ArrowLeft',preventDefault(){}});
+ a.equal(lines().length,5,'Left on a cell of an opened group closes it');
+ a.equal(elements.selected.textContent,'S!E7','closing selects the group\'s line');
+ const groupButton=lines()[0].children[1].children[1];
+ groupButton.keydown({key:'ArrowRight',preventDefault(){}});
+ a.equal(lines().length,8);
+ groupButton.keydown({key:'ArrowDown',preventDefault(){}});
+ a.equal(elements.selected.textContent,'S!E4','the first cell of an opened group follows its line');
+ lines()[1].children[1].children[0].keydown({key:'ArrowDown',preventDefault(){}});
+ a.equal(elements.selected.textContent,'S!F4');
+ run('chooseFormulaListRow(4)');
+ a.equal(elements.selected.textContent,'S!E7');
+ lines()[5].children[1].children[1].keydown({key:'Enter',preventDefault(){}});
+ a.equal(run('here().addr'),'E7','Enter on a group opens its first cell');
+ a.equal(elements['formula-list-panel'].hidden,true);
+ a.deepEqual(run('JSON.stringify(groupFormulaRows([]))'),'[]');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: neighbouring formulas of one shape share a line that opens, closes and sums its issues');
 
 {
  const cells=Array.from({length:101},(_,i)=>({address:'B'+(i+1),formula:'=SUM(A'+(i+1)+')',value:'1',valueType:'Number',valueState:'cached'}));
@@ -825,6 +880,61 @@ console.log('PASS: workbook and column counts, bounded formula list, review/sear
  a.equal(f3(),false,'new workbook clears the search session');
 }
 console.log('PASS: single match stepping, F3 and Shift+F3, page/sheet boundaries, resuming from sheet and no wrap');
+{
+ const e=key=>elements['formula-list-'+key];
+ const lines=()=>e('rows').children;
+ const label=line=>line.children[1].children.find(x=>x.attrs['aria-label']?.endsWith('Enterでシートへ')).textContent;
+ const marked=()=>lines().filter(line=>line.attrs['data-selected']==='true').map(label);
+ run('loadWorkbook(groupBook)');
+ elements['workbook-view-formulas'].click();
+ a.equal(elements['sheet-view'].hidden,true,'the list opens in the layout last chosen');
+ e('expand').click();
+ a.equal(elements['sheet-view'].hidden,false);
+ a.equal(elements['formula-dock-splitter'].hidden,false);
+ a.equal(e('panel').hidden,false);
+ a.equal(e('expand').textContent,'一覧を広げる');
+ const history=run('nav.back.length');
+ lines()[2].click({target:lines()[2]});
+ a.equal(run('here().addr'),'E7','a line moves the sheet to its cell');
+ a.equal(run('nav.emphasis?.addr'),'E7:E8','a group\'s line marks its range');
+ a.equal(run('nav.back.length'),history,'moving through the list adds no history');
+ lines()[0].children[1].children[1].keydown({key:'ArrowDown',preventDefault(){}});
+ a.equal(run('here().addr'),'E6');
+ a.deepEqual(marked(),['E6']);
+ run("go(state('S','F4'))");
+ a.deepEqual(marked(),['F4'],'the list follows the sheet, opening the group of a cell that is not its first');
+ a.equal(lines().length,8);
+ run("go(state('S','A1'))");
+ a.deepEqual(marked(),[],'a cell without a formula marks no line');
+ e('search').value='E7';e('search').input();
+ a.equal(run('here().addr'),'A1','filtering does not move the sheet');
+ e('search').value='';e('search').input();
+ const splitter=elements['formula-dock-splitter'];
+ a.equal(elements.workspace.style['--formula-dock'],'260px');
+ splitter.keydown({key:'ArrowUp',preventDefault(){}});
+ a.equal(elements.workspace.style['--formula-dock'],'284px');
+ splitter.keydown({key:'Home',preventDefault(){}});
+ a.equal(elements.workspace.style['--formula-dock'],'120px');
+ splitter.dblclick();
+ a.equal(elements.workspace.style['--formula-dock'],'260px');
+ lines()[2].children[1].children[1].keydown({key:'Enter',preventDefault(){}});
+ a.equal(run('here().addr'),'E7');
+ a.equal(e('panel').hidden,false,'Enter keeps the list below the sheet');
+ elements['workbook-view-sheet'].click();
+ a.equal(e('panel').hidden,true);
+ a.equal(elements['formula-dock-splitter'].hidden,true);
+ elements['workbook-view-formulas'].click();
+ a.equal(elements['sheet-view'].hidden,false,'the list reopens below the sheet');
+ e('expand').click();
+ a.equal(elements['sheet-view'].hidden,true);
+ a.equal(run('here().addr'),'E7');
+ e('expand').click();
+ a.equal(elements['sheet-view'].hidden,false);
+ run('loadWorkbook(workbook)');
+ a.equal(e('panel').hidden,true);
+ a.equal(elements['formula-dock-splitter'].hidden,true);
+}
+console.log('PASS: the list below the sheet moves the sheet, follows it, resizes and switches with the full list');
 {
  const markup=fs.readFileSync('CellTrace/Presentation/WebUi/Viewer.html','utf8');
  a.match(markup,/<details id="formula-preview-help" class="inline-help"><summary>表示ルール<\/summary>/,'formula explanation is opt-in');

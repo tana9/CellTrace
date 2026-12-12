@@ -94,7 +94,7 @@ function resetNavigation(start) {
     nav.impactCache = null;
 }
 // ---- Rendering ------------------------------------------------------------------------------
-function render(focusGrid = false, viewport = null, announceJump = false) {
+function render(focusGrid = false, viewport = null, announceJump = false, revealGrid = false) {
     renderHistoryControls();
     const target = inspectedCell();
     $('inspector-body').hidden = !target;
@@ -114,8 +114,9 @@ function render(focusGrid = false, viewport = null, announceJump = false) {
     renderSelection(sheet, addr, cell(sheet, addr), relationship.refs);
     renderReviewDetail(sheet, review.enabled ? sheetData.reviewByAddress.get(addr) : undefined, openReviewCell);
     const selection = formulaListIsOpen() ? null : drawCurrentGrid(sheetData, point);
-    if (focusGrid && selection) {
-        selection.focus({ preventScroll: true });
+    if ((focusGrid || revealGrid) && selection) {
+        if (focusGrid)
+            selection.focus({ preventScroll: true });
         if (!viewport)
             keepCellVisible($('sheet-scroll'), $('grid'), selection);
     }
@@ -124,6 +125,7 @@ function render(focusGrid = false, viewport = null, announceJump = false) {
         restoreViewport(viewport);
     if (announceJump && selection)
         selection.className += ' jump-target';
+    followSheetInFormulaList(target);
 }
 function restoreViewport(viewport) {
     setScroll($('sheet-scroll'), viewport.grid);
@@ -161,6 +163,7 @@ function watchGridSize() {
     window.addEventListener('resize', scheduleGridResize);
 }
 installPanelSplitter($('workspace'), $('panel-splitter'), $('detail-panel'));
+installFormulaDockSplitter($('workspace'), $('formula-dock-splitter'));
 const sheetList = installSheetList($('sheet-list-toggle'), $('sheet-list'), $('sheet-list-filter'), $('sheet-list-items'), sheetListEntries, name => {
     const sheet = book.sheets.get(norm(name));
     if (sheet)

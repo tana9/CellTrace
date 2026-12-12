@@ -7,7 +7,7 @@ namespace CellTrace.Infrastructure.Excel;
 /// <summary>Reads one cell's saved value, its display text and its formula's references.</summary>
 internal sealed class ExcelCellReader(FormulaReferenceAnalyzer analyzer, ExcelCellFormatter formatter)
 {
-    public CellSnapshot Read(IXLCell cell, string sheet)
+    public CellSnapshot Read(IXLCell cell, string sheet, FormulaShapes shapes)
     {
         var formula = cell.HasFormula ? "=" + cell.FormulaA1 : null;
         // Never use Value for a formula; it can evaluate instead of returning the saved cache.
@@ -21,7 +21,8 @@ internal sealed class ExcelCellReader(FormulaReferenceAnalyzer analyzer, ExcelCe
             raw,
             ValueTypeOf(value.Type), state, style.Format, style.NumberFormatId,
             formatted == raw ? null : formatted,
-            formula is null ? null : analyzer.Analyze(formula, sheet, address));
+            formula is null ? null : analyzer.Analyze(formula, sheet, address),
+            FormulaShape: shapes.Of(cell));
     }
 
     private static CellValueType ValueTypeOf(XLDataType type) => type switch

@@ -102,6 +102,8 @@ interface GoOptions {
   setOrigin?: boolean;
   focusGrid?: boolean;
   record?: boolean;
+  /** Scroll the cell into view without moving the focus, as the formula list below the sheet does. */
+  reveal?: boolean;
 }
 interface TraceUi {
   lookup: (sheet: string, addr: string) => CellDto | undefined;

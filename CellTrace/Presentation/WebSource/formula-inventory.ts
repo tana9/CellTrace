@@ -64,6 +64,68 @@ function countFormulaColumn(columns: Map<number, FormulaColumnCount>, row: Formu
     item.last = Math.max(item.last, row.row);
   } else columns.set(row.column, { count: 1, first: row.row, last: row.row });
 }
+/** Cells of one sheet with one formula shape, each next to another; one cell when nothing joins it. */
+interface FormulaListGroup {
+  /** Indexes into the rows the groups were made from, in sheet order. */
+  members: number[];
+  /** E4:E7 when the members fill their rectangle, otherwise the first cell with the count of the rest. */
+  label: string;
+}
+
+/**
+ * Groups formula cells that share a shape and touch above, below or to the side: a formula filled down a
+ * column or across a row becomes one group. A cell breaking the run splits it, so it stands out on its own.
+ * The groups are ordered by their first cell.
+ */
+function groupFormulaRows(rows: readonly FormulaListRow[]): FormulaListGroup[] {
+  const parent = rows.map((_, i) => i);
+  const root = (i: number): number => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
+    return i;
+  };
+  const at = new Map<string, number>();
+  rows.forEach((row, i) => {
+    if (row.item.formulaShape != null) at.set(cellId(row.sheet, a1(row.row, row.column)), i);
+  });
+  rows.forEach((row, i) => {
+    const shape = row.item.formulaShape;
+    if (shape == null) return;
+    for (const [r, c] of [
+      [row.row - 1, row.column],
+      [row.row, row.column - 1],
+    ] as const) {
+      const j = r > 0 && c > 0 ? at.get(cellId(row.sheet, a1(r, c))) : undefined;
+      if (j !== undefined && rows[j]!.item.formulaShape === shape) parent[root(i)] = root(j);
+    }
+  });
+  const byRoot = new Map<number, number[]>();
+  rows.forEach((_, i) => {
+    const key = root(i);
+    const members = byRoot.get(key);
+    if (members) members.push(i);
+    else byRoot.set(key, [i]);
+  });
+  return [...byRoot.values()]
+    .sort((a, b) => a[0]! - b[0]!)
+    .map(members => ({ members, label: formulaGroupLabel(members.map(i => rows[i]!)) }));
+}
+function formulaGroupLabel(cells: readonly FormulaListRow[]): string {
+  const first = cells[0]!;
+  if (cells.length === 1) return first.addr;
+  let r1 = first.row,
+    r2 = first.row,
+    c1 = first.column,
+    c2 = first.column;
+  for (const cell of cells) {
+    r1 = Math.min(r1, cell.row);
+    r2 = Math.max(r2, cell.row);
+    c1 = Math.min(c1, cell.column);
+    c2 = Math.max(c2, cell.column);
+  }
+  return (r2 - r1 + 1) * (c2 - c1 + 1) === cells.length
+    ? a1(r1, c1) + ':' + a1(r2, c2)
+    : first.addr + ' ほか' + (cells.length - 1) + '件';
+}
 function foldFormulaQuery(text: string): string {
   return text.normalize('NFKC').toLowerCase();
 }

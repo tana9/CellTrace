@@ -60,12 +60,13 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
     private static SheetSnapshot ReadSheet(IXLWorksheet sheet, ExcelCellReader cellReader,
         IEnumerable<SheetAnnotation> annotations, TableSnapshot[]? tables, CancellationToken cancellationToken)
     {
+        var shapes = new FormulaShapes();
         var cells = sheet.CellsUsed(XLCellsUsedOptions.Contents)
             .Select(cell =>
             {
                 // Formula analysis dominates a large sheet; a pending cancel stops it within one cell.
                 cancellationToken.ThrowIfCancellationRequested();
-                return cellReader.Read(cell, sheet.Name);
+                return cellReader.Read(cell, sheet.Name, shapes);
             })
             .ToDictionary(cell => cell.Address, StringComparer.OrdinalIgnoreCase);
         AttachAnnotations(cells, annotations);

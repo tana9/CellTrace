@@ -95,7 +95,7 @@ internal sealed class FormulaPatternReview : IFormulaReview
         }
     }
 
-    private static string NormalizeTokenSpacing(string formula)
+    internal static string NormalizeTokenSpacing(string formula)
     {
         var result = new StringBuilder(formula.Length);
         char quote = '\0';

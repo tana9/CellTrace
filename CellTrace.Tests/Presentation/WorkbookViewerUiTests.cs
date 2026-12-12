@@ -50,7 +50,11 @@ public sealed class WorkbookViewerUiTests
             Assert.That(await EvaluateAsync<bool>(browser, """
                 (() => {
                     document.querySelector('#workbook-view-formulas').click();
+                    // The list opens in the layout last chosen; this test uses the list in place of the sheet.
+                    const expand = document.querySelector('#formula-list-expand');
+                    if (expand.getAttribute('aria-pressed') !== 'true') expand.click();
                     return !document.querySelector('#formula-list-panel').hidden
+                        && document.querySelector('#sheet-view').hidden
                         && document.querySelectorAll('#formula-list-rows tr').length > 0;
                 })()
                 """), Is.True, "The formula list must display real workbook formulas.");

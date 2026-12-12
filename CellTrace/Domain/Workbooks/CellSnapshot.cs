@@ -2,6 +2,10 @@ using System.Text.Json.Serialization;
 
 namespace CellTrace.Domain.Workbooks;
 
+/// <param name="FormulaShape">
+/// Formulas on one sheet share this number when they read the same in R1C1 form, as a formula copied down
+/// or across does. The formula list puts neighbouring cells with one shape on one row.
+/// </param>
 internal sealed record CellSnapshot(
     string Address,
     string? Formula,
@@ -12,7 +16,8 @@ internal sealed record CellSnapshot(
     int NumberFormatId,
     string? FormattedValue = null,
     FormulaAnalysis? Analysis = null,
-    CellAnnotation[]? Annotations = null);
+    CellAnnotation[]? Annotations = null,
+    int? FormulaShape = null);
 
 /// <summary>The type of the value shown: the input, or the cached result of a formula.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CellValueType>))]

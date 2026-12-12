@@ -178,6 +178,44 @@ public sealed class WorkbookReaderTests
     }
 
     [Test]
+    public void NumbersFormulasCopiedDownOrAcrossAsOneShape()
+    {
+        using var content = new MemoryStream();
+        using (var w = new XLWorkbook())
+        {
+            var ws = w.AddWorksheet("明細");
+            ws.Cell("E4").FormulaA1 = "C4*D4";
+            ws.Cell("E5").FormulaA1 = "C5 * d5";
+            ws.Cell("E6").FormulaA1 = "C6*D7";
+            ws.Cell("E7").FormulaA1 = "$C$4*D7";
+            ws.Cell("E8").FormulaA1 = "$C$4*D8";
+            ws.Cell("F4").FormulaA1 = "D4*E4";
+            ws.Cell("G4").FormulaA1 = "IF(A4=\"c4 * d4\",1,0)";
+            ws.Cell("G5").FormulaA1 = "IF(A5=\"C5*D5\",1,0)";
+            ws.Cell("C4").Value = 2;
+            w.AddWorksheet("別").Cell("E4").FormulaA1 = "D4*E4";
+            w.SaveAs(content);
+        }
+
+        var bytes = content.ToArray();
+        var book = new ClosedXmlWorkbookReader().Read(() => new MemoryStream(bytes), "shapes.xlsx");
+        var shape = book.Sheets[0].Cells.ToDictionary(c => c.Address, c => c.FormulaShape);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shape["E4"], Is.Not.Null);
+            Assert.That(shape["E5"], Is.EqualTo(shape["E4"]), "spacing and letter case do not count");
+            Assert.That(shape["F4"], Is.EqualTo(shape["E4"]), "copied across");
+            Assert.That(shape["E6"], Is.Not.EqualTo(shape["E4"]), "a reference one row off breaks the shape");
+            Assert.That(shape["E8"], Is.EqualTo(shape["E7"]), "an absolute reference stays fixed");
+            Assert.That(shape["E7"], Is.Not.EqualTo(shape["E4"]));
+            Assert.That(shape["G5"], Is.Not.EqualTo(shape["G4"]), "text in quotes keeps its case");
+            Assert.That(shape["C4"], Is.Null, "a typed value has no shape");
+            Assert.That(book.Sheets[1].Cells.Single().FormulaShape, Is.EqualTo(1), "each sheet numbers its own");
+        });
+    }
+
+    [Test]
     public void RejectsWorkbookOverCellLimitWhileReading()
     {
         using var content = new MemoryStream();

@@ -20,7 +20,7 @@ function pushHistory(stack, entry) {
     if (stack.length > historyLimit)
         stack.shift();
 }
-function go(next, { range = null, setOrigin = false, focusGrid = false, record = true } = {}) {
+function go(next, { range = null, setOrigin = false, focusGrid = false, record = true, reveal = false } = {}) {
     const name = sheetKey(next.sheet);
     if (!name)
         return;
@@ -41,7 +41,7 @@ function go(next, { range = null, setOrigin = false, focusGrid = false, record =
     nav.current = next;
     nav.emphasis = range;
     closeCellSearch();
-    render(focusGrid, null, focusGrid && (addHistory || (record && fromFormulaList)));
+    render(focusGrid, null, focusGrid && (addHistory || (record && fromFormulaList)), reveal);
 }
 // Keeps the place being left in the back history, or only its trace scroll when the move is not recorded.
 function recordMove(addHistory, changed) {

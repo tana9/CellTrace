@@ -1,14 +1,46 @@
 'use strict';
 // Formula list: the workbook/sheet/column filters and a bounded review table. The rows come from formula-inventory.
+// Neighbouring cells with one formula shape share a row that opens to list them one by one.
 
 const formulaListPageSize = 100;
 const formulaListFormatter = new Intl.NumberFormat('ja-JP');
 let sheetDetail: Pick<typeof nav, 'mode' | 'traceView' | 'impactPage' | 'impactCache'> | null = null;
+/** One line of the table: a cell on its own, a group of cells, or a cell of an opened group. */
+interface FormulaListEntry {
+  /** The cell the line selects: for a group, its first cell. */
+  row: number;
+  group: number;
+  kind: 'cell' | 'group' | 'member';
+}
+/**
+ * Where the list shows: not at all, below the sheet (choosing a line moves the sheet to its cell), or in place
+ * of the sheet (choosing a line only shows its detail, and the sheet stays where it was).
+ */
+type FormulaListLayout = 'hidden' | 'docked' | 'full';
+const formulaListFullSetting = localSetting('celltrace.formulaListFull');
 const formulaList = {
+  /** The list is shown in place of the sheet. */
   open: false,
+  /** The list is shown below the sheet. */
+  docked: false,
+  /** Open the list in place of the sheet: the layout last chosen, and always in an exported report. */
+  preferFull: formulaListFullSetting.load() === 'true',
   inventory: null as FormulaInventory | null,
+  /** For each matching cell, its row. */
+  indexOf: new Map<CellId, number>(),
+  /** The matching formula cells in sheet order; F3 steps through these. */
   rows: [] as FormulaListRow[],
+  groups: [] as FormulaListGroup[],
+  /** For each row, its group. */
+  groupOf: [] as number[],
+  expanded: new Set<number>(),
+  entries: [] as FormulaListEntry[],
+  /** For each row, the line that shows it: its own, or its group's while the group is closed. */
+  entryOf: [] as number[],
+  /** The selected row (cell). */
   selected: -1,
+  /** The highlighted line. */
+  active: -1,
   page: 0,
   scroll: { top: 0, left: 0 },
   buttons: [] as HTMLButtonElement[],
@@ -26,25 +58,53 @@ function formulaListIsOpen(): boolean {
 function inspectedCell(): CellKey | null {
   return formulaList.open ? (formulaList.rows[formulaList.selected] ?? null) : nav.current;
 }
-function setFormulaListVisible(show: boolean) {
-  formulaList.open = show;
-  $('sheet-view').hidden = show;
-  $('formula-list-panel').hidden = !show;
-  $('workbook-view-formulas').setAttribute('aria-pressed', String(show));
-  $('workbook-view-sheet').setAttribute('aria-pressed', String(!show));
+function formulaListIsDocked(): boolean {
+  return formulaList.docked;
 }
+function setFormulaListLayout(layout: FormulaListLayout) {
+  formulaList.open = layout === 'full';
+  formulaList.docked = layout === 'docked';
+  $('sheet-view').hidden = layout === 'full';
+  $('formula-list-panel').hidden = layout === 'hidden';
+  $('formula-dock-splitter').hidden = layout !== 'docked';
+  if (layout === 'docked') $('workspace').classList.add('formula-docked');
+  else $('workspace').classList.remove('formula-docked');
+  $('workbook-view-formulas').setAttribute('aria-pressed', String(layout !== 'hidden'));
+  $('workbook-view-sheet').setAttribute('aria-pressed', String(layout === 'hidden'));
+  const expand = $('formula-list-expand');
+  expand.hidden = book.reportMode;
+  expand.setAttribute('aria-pressed', String(layout === 'full'));
+  expand.textContent = layout === 'full' ? '表と並べる' : '一覧を広げる';
+  expand.title = layout === 'full' ? '表の下に一覧を表示' : '表を隠して一覧を広げる';
+}
+/** Leaves the list shown in place of the sheet: the sheet comes back and its detail panel with it. */
 function hideFormulaList(): void {
   if (!formulaList.open) return;
   formulaList.scroll = readScroll($('formula-list-scroll'));
-  setFormulaListVisible(false);
+  setFormulaListLayout('hidden');
   restoreSheetDetail();
 }
+/** Closes the list in either layout. */
+function closeFormulaList(): void {
+  if (formulaList.open) hideFormulaList();
+  else if (formulaList.docked) {
+    formulaList.scroll = readScroll($('formula-list-scroll'));
+    setFormulaListLayout('hidden');
+  }
+}
 function resetFormulaList(): void {
-  setFormulaListVisible(false);
+  setFormulaListLayout('hidden');
+  formulaList.indexOf = new Map();
   sheetDetail = null;
   formulaList.inventory = null;
   formulaList.rows = [];
+  formulaList.groups = [];
+  formulaList.groupOf = [];
+  formulaList.expanded.clear();
+  formulaList.entries = [];
+  formulaList.entryOf = [];
   formulaList.selected = -1;
+  formulaList.active = -1;
   formulaList.page = 0;
   formulaList.scroll = { top: 0, left: 0 };
   formulaList.buttons = [];
@@ -103,10 +163,11 @@ function restoreSheetDetail() {
   sheetDetail = null;
 }
 function showFormulaList(): void {
-  if (!nav.current || formulaList.open) return;
+  if (!nav.current || formulaList.open || formulaList.docked) return;
   clearCellSearch();
-  saveSheetDetail();
-  setFormulaListVisible(true);
+  const full = formulaList.preferFull || book.reportMode;
+  if (full) saveSheetDetail();
+  setFormulaListLayout(full ? 'full' : 'docked');
   if (!formulaList.inventory) {
     // Built on first open: a workbook that never shows the list never pays for it.
     refreshFormulaSheets((formulaList.inventory = buildFormulaInventory(book.sheets.values())));
@@ -163,16 +224,62 @@ function matchingFormulaRows(inventory: FormulaInventory | null, filter: Formula
 }
 function filterFormulaList(keep?: CellKey) {
   const rows = (formulaList.rows = matchingFormulaRows(formulaList.inventory, formulaListFilter()));
+  formulaList.indexOf = new Map(rows.map((row, i) => [cellId(row.sheet, row.addr), i]));
+  formulaList.groups = groupFormulaRows(rows);
+  formulaList.groupOf = [];
+  formulaList.groups.forEach((group, g) => group.members.forEach(i => (formulaList.groupOf[i] = g)));
+  formulaList.expanded.clear();
   const match = keep ? rows.findIndex(row => row.sheet === keep.sheet && row.addr === keep.addr) : -1;
   formulaList.selected = match < 0 ? (rows.length ? 0 : -1) : match;
-  formulaList.page = Math.max(0, Math.floor(formulaList.selected / formulaListPageSize));
+  buildFormulaListEntries();
+  formulaList.active = formulaList.entryOf[formulaList.selected] ?? -1;
+  formulaList.page = Math.max(0, Math.floor(formulaList.active / formulaListPageSize));
   formulaList.scroll = { top: 0, left: 0 };
-  if (formulaList.open) {
-    resetFormulaDetailNavigation();
+  if (formulaList.open || formulaList.docked) {
+    if (formulaList.open) resetFormulaDetailNavigation();
     renderFormulaListPage();
   } else {
     searchNavigation.render();
   }
+}
+/** The table's lines from the groups: a group of one is a plain line; an opened group lists its cells after it. */
+function buildFormulaListEntries() {
+  const entries: FormulaListEntry[] = [];
+  const entryOf: number[] = [];
+  formulaList.groups.forEach(({ members }, group) => {
+    if (members.length === 1) {
+      entryOf[members[0]!] = entries.push({ row: members[0]!, group, kind: 'cell' }) - 1;
+      return;
+    }
+    const header = entries.push({ row: members[0]!, group, kind: 'group' }) - 1;
+    const open = formulaList.expanded.has(group);
+    for (const row of members) entryOf[row] = open ? entries.push({ row, group, kind: 'member' }) - 1 : header;
+  });
+  formulaList.entries = entries;
+  formulaList.entryOf = entryOf;
+}
+function isFormulaGroupOpen(group: number): boolean {
+  return formulaList.expanded.has(group);
+}
+/** Opens or closes a group, keeping the selected cell selected and the line in view. */
+function setFormulaGroupOpen(group: number, open: boolean, focus = false) {
+  if (isFormulaGroupOpen(group) === open || (formulaList.groups[group]?.members.length ?? 0) < 2) return;
+  if (open) formulaList.expanded.add(group);
+  else formulaList.expanded.delete(group);
+  // Closing moves the selection to the group's line; opening keeps it on the group's line.
+  const header = formulaList.entries.findIndex(entry => entry.kind === 'group' && entry.group === group);
+  const keepHeader = formulaList.groupOf[formulaList.selected] === group;
+  buildFormulaListEntries();
+  if (keepHeader) {
+    formulaList.selected = formulaList.groups[group]!.members[0]!;
+    formulaList.active = header;
+  } else formulaList.active = formulaList.entryOf[formulaList.selected] ?? -1;
+  formulaList.scroll = readScroll($('formula-list-scroll'));
+  formulaList.page = Math.max(0, Math.floor(formulaList.active / formulaListPageSize));
+  renderFormulaListPage();
+  if (focus) formulaList.buttons[formulaList.active % formulaListPageSize]?.focus({ preventScroll: true });
+  revealFormulaListRow();
+  render();
 }
 function updateFormulaListReviewStatus() {
   const report = book.reportMode;
@@ -187,7 +294,7 @@ function updateFormulaListReviewStatus() {
 }
 function refreshFormulaListReview() {
   if (!formulaList.inventory) return;
-  if (!formulaList.open) {
+  if (!formulaList.open && !formulaList.docked) {
     if (formulaOnlyWarnings.checked) filterFormulaList(formulaList.rows[formulaList.selected]);
     return;
   }
@@ -200,61 +307,111 @@ function refreshFormulaListReview() {
 }
 function renderFormulaListPage() {
   const start = formulaList.page * formulaListPageSize;
-  const end = Math.min(formulaList.rows.length, start + formulaListPageSize);
+  const end = Math.min(formulaList.entries.length, start + formulaListPageSize);
   formulaList.buttons = [];
-  const fragment = formulaList.rows.slice(start, end).map((row, i) => formulaListTableRow(row, start + i));
+  const fragment = formulaList.entries.slice(start, end).map((entry, i) => formulaListTableRow(entry, start + i));
   $('formula-list-rows').replaceChildren(...fragment);
   markFormulaListRow();
   renderFormulaListPager(start, end);
   setScroll($('formula-list-scroll'), formulaList.scroll);
 }
 function renderFormulaListPager(start: number, end: number) {
-  const total = formulaList.rows.length;
-  $('formula-list-count').textContent = total
-    ? formulaCountText(start + 1) + '〜' + formulaCountText(end) + '件 / ' + formulaCountText(total) + '件'
-    : '0件';
-  $('formula-list-empty').hidden = total > 0;
+  const lines = formulaList.entries.length;
+  const cells = formulaList.rows.length;
+  const range = formulaCountText(start + 1) + '〜' + formulaCountText(end);
+  // Lines and cells differ once neighbouring cells share a line.
+  $('formula-list-count').textContent = !cells
+    ? '0件'
+    : lines === cells
+      ? range + '件 / ' + formulaCountText(cells) + '件'
+      : range + '行 / ' + formulaCountText(lines) + '行（数式' + formulaCountText(cells) + '件）';
+  $('formula-list-empty').hidden = cells > 0;
   $('formula-list-empty').textContent = formulaList.inventory?.total
     ? '条件に一致する数式はありません。'
     : 'このブックに数式はありません。';
   ($('formula-list-prev') as HTMLButtonElement).disabled = start === 0;
-  ($('formula-list-next') as HTMLButtonElement).disabled = end >= total;
+  ($('formula-list-next') as HTMLButtonElement).disabled = end >= lines;
 }
-function formulaListTableRow(row: FormulaListRow, index: number): HTMLTableRowElement {
+function formulaListTableRow(entry: FormulaListEntry, index: number): HTMLTableRowElement {
+  const row = formulaList.rows[entry.row]!;
+  const group = formulaList.groups[entry.group]!;
+  const isGroup = entry.kind === 'group';
   const tr = el('tr');
-  const select = button(row.addr, () => chooseFormulaListRow(index));
-  select.setAttribute('aria-label', cellName(row.sheet, row.addr) + ' の詳細を表示、Enterでシートへ');
+  const select = button(isGroup ? group.label : row.addr, () => chooseFormulaListEntry(index));
+  select.setAttribute(
+    'aria-label',
+    isGroup
+      ? cellName(row.sheet, group.label) + '（同じ形の数式' + group.members.length + '件）の詳細を表示、Enterでシートへ'
+      : cellName(row.sheet, row.addr) + ' の詳細を表示、Enterでシートへ',
+  );
   formulaList.buttons.push(select);
   tr.addEventListener('click', e => {
-    if (e.target !== select) chooseFormulaListRow(index, true);
+    if (e.target !== select && e.target !== toggle) chooseFormulaListEntry(index, true);
   });
-  select.addEventListener('keydown', e => handleFormulaListKey(e, row, index));
+  select.addEventListener('keydown', e => handleFormulaListKey(e, entry, index));
   const address = el('td');
-  address.append(select);
-  tr.append(textCell(row.sheet), address, ...formulaListDetailCells(row));
+  let toggle: HTMLButtonElement | null = null;
+  if (isGroup) {
+    const open = isFormulaGroupOpen(entry.group);
+    toggle = button('', () => setFormulaGroupOpen(entry.group, !open, true));
+    toggle.className = 'formula-group-toggle';
+    toggle.tabIndex = -1;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', group.label + 'の' + group.members.length + '件を' + (open ? '閉じる' : '開く'));
+    toggle.title = open ? '1行にまとめる（←）' : '1件ずつ表示（→）';
+    select.setAttribute('aria-expanded', String(open));
+    const count = el('span', group.members.length + '件');
+    count.className = 'formula-group-count';
+    address.append(toggle, select, count);
+    tr.className = 'formula-list-group';
+  } else {
+    address.append(select);
+    if (entry.kind === 'member') tr.className = 'formula-list-member';
+  }
+  tr.append(textCell(row.sheet), address, ...formulaListDetailCells(entry));
   return tr;
 }
-/** Up and Down move through the list; Enter opens the cell on its sheet. */
-function handleFormulaListKey(e: KeyboardEvent, row: FormulaListRow, index: number) {
+/** Up and Down move through the lines, Right and Left open and close a group; Enter opens the cell on its sheet. */
+function handleFormulaListKey(e: KeyboardEvent, entry: FormulaListEntry, index: number) {
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault();
-    chooseFormulaListRow(index + (e.key === 'ArrowDown' ? 1 : -1), true);
+    chooseFormulaListEntry(index + (e.key === 'ArrowDown' ? 1 : -1), true);
+  } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && entry.kind !== 'cell') {
+    e.preventDefault();
+    const open = e.key === 'ArrowRight';
+    if (entry.kind === 'member' && !open) {
+      setFormulaGroupOpen(entry.group, false, true);
+    } else if (entry.kind === 'group') setFormulaGroupOpen(entry.group, open, true);
   } else if (e.key === 'Enter') {
     e.preventDefault();
-    go(state(row.sheet, row.addr), { focusGrid: true });
+    const row = formulaList.rows[entry.row]!;
+    const group = formulaList.groups[entry.group]!;
+    const bounds = entry.kind === 'group' && group.label.includes(':') ? rect(group.label) : null;
+    go(state(row.sheet, row.addr), { focusGrid: true, range: bounds });
   }
 }
-/** The formula, its saved value and what needs checking. */
-function formulaListDetailCells(row: FormulaListRow): HTMLTableCellElement[] {
+/** The formula, its saved value and what needs checking; a group shows its first formula and its cells' issues. */
+function formulaListDetailCells(entry: FormulaListEntry): HTMLTableCellElement[] {
+  const row = formulaList.rows[entry.row]!;
   const formula = textCell(row.item.formula!, 'formula-list-equation');
-  const value = textCell(display(row.item), 'formula-list-value');
-  const issues = formulaListIssues(row);
+  if (entry.kind !== 'group') {
+    const value = textCell(display(row.item), 'formula-list-value');
+    return [formula, value, statusCell(formulaListIssues(row))];
+  }
+  const counts = new Map<string, number>();
+  for (const member of formulaList.groups[entry.group]!.members)
+    for (const issue of formulaListIssues(formulaList.rows[member]!)) counts.set(issue, (counts.get(issue) ?? 0) + 1);
+  const value = el('td');
+  value.className = 'formula-list-value';
+  return [formula, value, statusCell([...counts].map(([issue, count]) => issue + ' ' + count + '件'))];
+}
+function statusCell(issues: readonly string[]): HTMLTableCellElement {
   const status = el('td', issues.join('・'));
   if (issues.length) {
     status.className = 'formula-list-warning';
     status.title = status.textContent!;
   }
-  return [formula, value, status];
+  return status;
 }
 /** A cell whose full text shows as a tooltip when it is cut off. */
 function textCell(text: string, className?: string): HTMLTableCellElement {
@@ -264,39 +421,92 @@ function textCell(text: string, className?: string): HTMLTableCellElement {
   return td;
 }
 function markFormulaListRow() {
-  const active = formulaList.selected - formulaList.page * formulaListPageSize;
+  const active = formulaList.active - formulaList.page * formulaListPageSize;
+  // Below the sheet the list marks the sheet's cell, so a typed cell elsewhere leaves no line marked.
+  const selected = formulaList.rows[formulaList.selected];
+  const shown = !formulaList.docked || (!!selected && !!nav.current && sameFormulaCell(selected, nav.current));
   const rows = $('formula-list-rows').children;
   formulaList.buttons.forEach((b, i) => {
     b.tabIndex = i === active ? 0 : -1;
-    b.setAttribute('aria-pressed', String(i === active));
-    rows[i]?.setAttribute('data-selected', String(i === active));
+    b.setAttribute('aria-pressed', String(shown && i === active));
+    rows[i]?.setAttribute('data-selected', String(shown && i === active));
   });
   searchNavigation.render();
+}
+function sameFormulaCell(a: CellKey, b: CellKey): boolean {
+  return cellId(a.sheet, a.addr) === cellId(b.sheet, b.addr);
+}
+/**
+ * Below the sheet, the list follows the sheet: a formula cell chosen on the sheet becomes the list's line,
+ * opening its group when the cell is not the group's first.
+ */
+function followSheetInFormulaList(target: CellKey) {
+  if (!formulaList.docked) return;
+  const row = formulaList.indexOf.get(cellId(target.sheet, target.addr));
+  if (row === undefined || row === formulaList.selected) {
+    markFormulaListRow();
+    return;
+  }
+  formulaList.selected = row;
+  const group = formulaList.groupOf[row]!;
+  if (formulaList.groups[group]!.members[0] !== row && !isFormulaGroupOpen(group)) {
+    formulaList.expanded.add(group);
+    buildFormulaListEntries();
+  }
+  formulaList.active = formulaList.entryOf[row]!;
+  const page = Math.floor(formulaList.active / formulaListPageSize);
+  formulaList.scroll = page === formulaList.page ? readScroll($('formula-list-scroll')) : { top: 0, left: 0 };
+  formulaList.page = page;
+  renderFormulaListPage();
+  revealFormulaListRow();
 }
 function resetFormulaDetailNavigation() {
   nav.traceView = newTraceView();
   nav.impactPage = 0;
   nav.impactCache = null;
 }
+/** Selects a line: a group's line selects its first cell. */
+function chooseFormulaListEntry(index: number, focus = false, reveal = focus) {
+  const entry = formulaList.entries[index];
+  if (!entry) return;
+  showFormulaListLine(index, entry.row, focus, reveal);
+}
+/** Selects a cell, on its own line or its closed group's line. */
 function chooseFormulaListRow(index: number, focus = false, reveal = focus) {
   if (index < 0 || index >= formulaList.rows.length) return;
-  if (formulaList.selected !== index) {
-    formulaList.selected = index;
+  showFormulaListLine(formulaList.entryOf[index]!, index, focus, reveal);
+}
+function showFormulaListLine(line: number, row: number, focus: boolean, reveal: boolean) {
+  if (formulaList.selected !== row) {
+    formulaList.selected = row;
     resetFormulaDetailNavigation();
   }
-  const page = Math.floor(index / formulaListPageSize);
+  formulaList.active = line;
+  const page = Math.floor(line / formulaListPageSize);
   if (formulaList.page !== page) {
     formulaList.page = page;
     formulaList.scroll = { top: 0, left: readScroll($('formula-list-scroll')).left };
     renderFormulaListPage();
   } else markFormulaListRow();
-  const control = formulaList.buttons[index % formulaListPageSize];
+  const control = formulaList.buttons[line % formulaListPageSize];
   if (focus) control?.focus({ preventScroll: true });
   if (reveal) revealFormulaListRow();
-  render();
+  if (!formulaList.docked) {
+    render();
+    return;
+  }
+  // Below the sheet a line is a way to move on the sheet; a group's line marks the group's range there.
+  const target = formulaList.rows[row]!;
+  const entry = formulaList.entries[line];
+  const label = entry?.kind === 'group' ? formulaList.groups[entry.group]!.label : '';
+  go(state(target.sheet, target.addr), {
+    record: false,
+    reveal: true,
+    range: label.includes(':') ? rect(label) : null,
+  });
 }
 function revealFormulaListRow() {
-  formulaList.buttons[formulaList.selected % formulaListPageSize]?.scrollIntoView?.({
+  formulaList.buttons[formulaList.active % formulaListPageSize]?.scrollIntoView?.({
     block: 'nearest',
     inline: 'nearest',
   });
@@ -315,11 +525,12 @@ function moveFormulaMatch(step: -1 | 1) {
   const index = formulaList.selected + step;
   const row = formulaList.rows[index];
   if (!row) return false;
-  if (formulaList.open) {
+  if (formulaList.open || formulaList.docked) {
     chooseFormulaListRow(index, false, true);
   } else {
     formulaList.selected = index;
-    formulaList.page = Math.floor(index / formulaListPageSize);
+    formulaList.active = formulaList.entryOf[index] ?? -1;
+    formulaList.page = Math.floor(formulaList.active / formulaListPageSize);
     formulaList.revealOnReturn = true;
     searchNavigation.render();
     go(state(row.sheet, row.addr), { focusGrid: true });
@@ -339,17 +550,40 @@ function formulaSearchNavigation(): SearchNavigationState | null {
 }
 $('workbook-view-formulas').addEventListener('click', showFormulaList);
 $('workbook-view-sheet').addEventListener('click', () => {
-  if (!formulaList.open) return;
-  hideFormulaList();
+  if (!formulaList.open && !formulaList.docked) return;
+  closeFormulaList();
   render();
 });
 $('formula-list-open-cell').addEventListener('click', () => {
   const target = inspectedCell();
   if (formulaList.open && target) go(target, { focusGrid: true });
 });
+/** Switches between the list below the sheet and the list in place of the sheet, and remembers the choice. */
+function setFormulaListFull(full: boolean) {
+  if (full === formulaList.open || (!formulaList.open && !formulaList.docked)) return;
+  formulaList.preferFull = full;
+  formulaListFullSetting.save(String(full));
+  formulaList.scroll = readScroll($('formula-list-scroll'));
+  if (full) {
+    // The list's own selection starts at the sheet's cell, as when the list is opened.
+    saveSheetDetail();
+    setFormulaListLayout('full');
+    renderFormulaListPage();
+    render();
+    return;
+  }
+  restoreSheetDetail();
+  setFormulaListLayout('docked');
+  renderFormulaListPage();
+  // The sheet moves to the line chosen in the full list.
+  const target = formulaList.rows[formulaList.selected];
+  if (target) go(state(target.sheet, target.addr), { record: false, reveal: true });
+  else render();
+}
+$('formula-list-expand').addEventListener('click', () => setFormulaListFull(!formulaList.open));
 function applyFormulaFilters() {
-  if (!formulaList.open) return;
-  filterFormulaList();
+  if (!formulaList.open && !formulaList.docked) return;
+  filterFormulaList(formulaList.docked ? (nav.current ?? undefined) : undefined);
   render();
 }
 formulaSheetSelect.addEventListener('change', () => {
@@ -360,10 +594,10 @@ formulaColumnSelect.addEventListener('change', applyFormulaFilters);
 formulaQuery.addEventListener('input', applyFormulaFilters);
 formulaOnlyWarnings.addEventListener('change', applyFormulaFilters);
 $('formula-list-prev').addEventListener('click', () =>
-  chooseFormulaListRow((formulaList.page - 1) * formulaListPageSize, true),
+  chooseFormulaListEntry((formulaList.page - 1) * formulaListPageSize, true),
 );
 $('formula-list-next').addEventListener('click', () =>
-  chooseFormulaListRow((formulaList.page + 1) * formulaListPageSize, true),
+  chooseFormulaListEntry((formulaList.page + 1) * formulaListPageSize, true),
 );
 $('formula-list-review-run').addEventListener('click', () => {
   ($('review-enabled') as HTMLInputElement).checked = true;
