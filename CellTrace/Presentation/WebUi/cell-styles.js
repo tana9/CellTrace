@@ -29,6 +29,7 @@ function cellLook(style) {
         strikethrough: style.strikethrough === true,
         fontScale,
         borders: cellBorders(style),
+        bar: style.bar && { length: style.bar.length, color: style.bar.color },
     };
 }
 function cellBorders(style) {
@@ -49,6 +50,10 @@ function applyCellLook(button, look) {
         button.style.setProperty('--cell-mark-ink', look.markInk);
     if (look?.fontScale)
         button.style.setProperty('--cell-font-scale', String(look.fontScale));
+    if (look?.bar) {
+        button.style.setProperty('--cell-bar-color', look.bar.color);
+        button.style.setProperty('--cell-bar-length', look.bar.length + '%');
+    }
 }
 /**
  * The look a grid cell shows: its own, or for a cell Excel saved nothing for, its row's look and otherwise its
@@ -75,7 +80,7 @@ function applyCellBorders(td, look) {
         if (borders[side])
             td.style.setProperty('--border-' + side, borders[side]);
 }
-/** The classes of the look's font: bold, italic, underline, strikethrough and its size. */
+/** The classes of the look's font (bold, italic, underline, strikethrough and its size) and of its data bar. */
 function cellFontClasses(look) {
     if (!look)
         return '';
@@ -83,7 +88,8 @@ function cellFontClasses(look) {
         (look.italic ? ' italic' : '') +
         (look.underline ? ' underline' : '') +
         (look.strikethrough ? ' strikethrough' : '') +
-        (look.fontScale ? ' scaled' : ''));
+        (look.fontScale ? ' scaled' : '') +
+        (look.bar ? ' barred' : ''));
 }
 /** WCAG's contrast ratio of two #RRGGBB colours, from 1 to 21. */
 function contrastRatio(a, b) {

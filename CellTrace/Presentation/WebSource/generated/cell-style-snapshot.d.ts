@@ -4,6 +4,7 @@
  */
 
 import type { CellBorderSnapshot } from './cell-border-snapshot';
+import type { CellBarSnapshot } from './cell-bar-snapshot';
 
 export interface CellStyleSnapshot {
   fill?: string;
@@ -17,4 +18,5 @@ export interface CellStyleSnapshot {
   right?: CellBorderSnapshot;
   bottom?: CellBorderSnapshot;
   left?: CellBorderSnapshot;
+  bar?: CellBarSnapshot;
 }

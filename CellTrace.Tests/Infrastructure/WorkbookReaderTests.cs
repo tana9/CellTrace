@@ -612,8 +612,9 @@ public sealed class WorkbookReaderTests
     }
 
     /// <summary>
-    /// Fixtures/ExcelConditional.xlsx holds comparisons with constants, overlapping rules, a rule that stops the rest
-    /// and colour scales, saved by Excel with the colours it drew (Fixtures/make-excel-conditional.ps1).
+    /// Fixtures/ExcelConditional.xlsx holds comparisons with constants and cells, overlapping rules, a rule that stops
+    /// the rest, colour scales, top and bottom, averages, duplicates, texts, errors and a data bar, saved by Excel with
+    /// the colours it drew (Fixtures/make-excel-conditional.ps1).
     /// </summary>
     [Test]
     public void ColoursConditionalFormatsAsExcelDrawsThem()
@@ -636,6 +637,45 @@ public sealed class WorkbookReaderTests
         Assert.That(misses, Is.Empty);
         Assert.That(sheet.Cells.Where(c => c.Address.StartsWith('H')).Select(c => c.Style), Is.All.Null,
             "a rule with a formula is not evaluated");
+        // Column X has a data bar as Excel 2010 and later draw it, from no length at the lowest value to the full cell.
+        var bars = Enumerable.Range(1, 10).Select(row => sheet.Cells.Single(c => c.Address == $"X{row}"))
+            .Select(c => sheet.CellStyles![c.Style!.Value].Bar!).ToArray();
+        Assert.That(bars.Select(b => b.Length), Is.EqualTo(Enumerable.Range(0, 10).Select(i => (int)Math.Round(i * 100 / 9.0))));
+        Assert.That(bars.Select(b => b.Color).Distinct(), Is.EqualTo(["#638EC6"]), "Excel's first data bar colour");
+    }
+
+    /// <summary>Dates are compared with the day the workbook is read, as Excel does when it opens one.</summary>
+    [Test]
+    public void ColoursDatesInAPeriodAroundToday()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var book = new XLWorkbook())
+            {
+                var sheet = book.AddWorksheet("Dates");
+                var today = DateTime.Today;
+                foreach (var (row, date) in new[] { (1, today), (2, today.AddDays(-3)), (3, today.AddDays(-7)), (4, today.AddDays(1)) })
+                    sheet.Cell(row, 1).Value = date;
+                sheet.Cell(1, 2).Value = today;
+                sheet.Cell(2, 2).Value = today.AddDays(-1);
+                sheet.Range("A1:A4").AddConditionalFormat().WhenDateIs(XLTimePeriod.InTheLast7Days).Fill.SetBackgroundColor(XLColor.FromHtml("#FFC7CE"));
+                sheet.Range("B1:B2").AddConditionalFormat().WhenDateIs(XLTimePeriod.Yesterday).Font.SetBold();
+                book.SaveAs(filename);
+            }
+
+            var read = new ClosedXmlWorkbookReader().Read(filename).Sheets.Single();
+            CellStyleSnapshot? Look(string address) =>
+                read.Cells.Single(c => c.Address == address).Style is { } id ? read.CellStyles![id] : null;
+            Assert.That(new[] { "A1", "A2", "A3", "A4" }.Select(a => Look(a)?.Fill),
+                Is.EqualTo(new[] { "#FFC7CE", "#FFC7CE", null, null }), "the last 7 days are today and the six before");
+            Assert.That(Look("B1")?.Bold, Is.Null);
+            Assert.That(Look("B2")?.Bold, Is.True);
+        }
+        finally
+        {
+            if (File.Exists(filename)) File.Delete(filename);
+        }
     }
 
     /// <summary>

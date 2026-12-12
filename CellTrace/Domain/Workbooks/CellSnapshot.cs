@@ -31,7 +31,10 @@ internal sealed record CellSnapshot(
 internal sealed record CellStyleSnapshot(string? Fill = null, string? FontColor = null, bool? Bold = null,
     bool? Italic = null, bool? Underline = null, bool? Strikethrough = null, double? FontScale = null,
     CellBorderSnapshot? Top = null, CellBorderSnapshot? Right = null, CellBorderSnapshot? Bottom = null,
-    CellBorderSnapshot? Left = null);
+    CellBorderSnapshot? Left = null, CellBarSnapshot? Bar = null);
+
+/// <summary>A conditional format's data bar: its length in percent of the cell's width, and its colour as #RRGGBB.</summary>
+internal sealed record CellBarSnapshot(int Length, string Color);
 
 /// <summary>One side of a cell's border, as the screen draws it.</summary>
 /// <param name="Width">The line's width in pixels: 1 for thin, hair, dotted and dashed lines, 2 for medium ones,

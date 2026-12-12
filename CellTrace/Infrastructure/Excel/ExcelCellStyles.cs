@@ -135,7 +135,8 @@ internal sealed class ExcelCellStyles(
             conditional?.Italic ?? font.Italic ? true : null,
             conditional?.Underline ?? font.Underline != XLFontUnderlineValues.None ? true : null,
             conditional?.Strikethrough ?? font.Strikethrough ? true : null,
-            scale is > 0 and not 1 ? scale : null);
+            scale is > 0 and not 1 ? scale : null,
+            Bar: conditional?.Bar is { } bar ? new CellBarSnapshot(bar.Length, Format(bar.Color)) : null);
         return Plain(look) ? null : look;
     }
 

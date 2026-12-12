@@ -1087,6 +1087,18 @@ console.log('PASS: Excel\'s fill, font colour and bold show, readable, and give 
 }
 console.log('PASS: Excel\'s italic, underline, strikethrough, font size and borders show');
 {
+ run(`loadWorkbook(${JSON.stringify({fileName:'Bars.xlsx',sheets:[{name:'S',mergedRanges:[],cellStyles:[{bar:{length:40,color:'#638EC6'}}],
+  cells:[{address:'A1',value:'4',valueType:'Number',valueState:'input',style:0},{address:'A2',value:'1',valueType:'Number',valueState:'input'}]}]})})`);
+ const gridCell=addr=>run(`grid.cells.find(c=>c.label===${JSON.stringify(addr)})`);
+ run("go(state('S','B1'))");
+ a.ok(gridCell('A1').button.className.split(' ').includes('barred'),'a data bar shows');
+ a.equal(gridCell('A1').button.style['--cell-bar-length'],'40%');
+ a.equal(gridCell('A1').button.style['--cell-bar-color'],'#638EC6');
+ a.equal(gridCell('A2').button.className.includes('barred'),false);
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: a conditional format\'s data bar shows its length and colour');
+{
  run(`loadWorkbook(${JSON.stringify({fileName:'Lines.xlsx',sheets:[{name:'S',mergedRanges:[],
   cellStyles:[{fill:'#E2EFDA'},{fill:'#FCE4D6'},{fill:'#FFFF00'}],rowStyles:[{first:2,last:3,style:0}],columnStyles:[{first:2,last:2,style:1}],
   cells:[{address:'A3',value:'own',valueType:'Text',valueState:'input'},{address:'C2',valueType:'Blank',valueState:'blank',style:2}]}]})})`);

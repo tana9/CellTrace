@@ -16,6 +16,8 @@ interface CellLook {
   fontScale?: number;
   /** The CSS border of each side, such as `2px solid #000000`; an absent side keeps the grid line. */
   borders?: CellBorders;
+  /** A conditional format's data bar: its length in percent of the cell and its colour. */
+  bar?: { length: number; color: string };
 }
 interface CellBorders {
   top?: string;
@@ -56,6 +58,7 @@ function cellLook(style: DeepReadonly<WireCellStyle>): CellLook {
     strikethrough: style.strikethrough === true,
     fontScale,
     borders: cellBorders(style),
+    bar: style.bar && { length: style.bar.length, color: style.bar.color },
   };
 }
 function cellBorders(style: DeepReadonly<WireCellStyle>): CellBorders | undefined {
@@ -73,6 +76,10 @@ function applyCellLook(button: HTMLElement, look: CellLook | undefined) {
   if (look?.ink) button.style.setProperty('--cell-ink', look.ink);
   if (look?.markInk) button.style.setProperty('--cell-mark-ink', look.markInk);
   if (look?.fontScale) button.style.setProperty('--cell-font-scale', String(look.fontScale));
+  if (look?.bar) {
+    button.style.setProperty('--cell-bar-color', look.bar.color);
+    button.style.setProperty('--cell-bar-length', look.bar.length + '%');
+  }
 }
 /**
  * The look a grid cell shows: its own, or for a cell Excel saved nothing for, its row's look and otherwise its
@@ -102,7 +109,7 @@ function applyCellBorders(td: HTMLElement, look: CellLook | undefined) {
   for (const side of ['top', 'right', 'bottom', 'left'] as const)
     if (borders[side]) td.style.setProperty('--border-' + side, borders[side]);
 }
-/** The classes of the look's font: bold, italic, underline, strikethrough and its size. */
+/** The classes of the look's font (bold, italic, underline, strikethrough and its size) and of its data bar. */
 function cellFontClasses(look: CellLook | undefined): string {
   if (!look) return '';
   return (
@@ -110,7 +117,8 @@ function cellFontClasses(look: CellLook | undefined): string {
     (look.italic ? ' italic' : '') +
     (look.underline ? ' underline' : '') +
     (look.strikethrough ? ' strikethrough' : '') +
-    (look.fontScale ? ' scaled' : '')
+    (look.fontScale ? ' scaled' : '') +
+    (look.bar ? ' barred' : '')
   );
 }
 /** WCAG's contrast ratio of two #RRGGBB colours, from 1 to 21. */

@@ -59,7 +59,60 @@ try {
     # A formula rule, which the viewer does not evaluate.
     $rule = $ws.Range('H1:H10').FormatConditions.Add(2, 0, '=MOD(H1,2)=0')
     $rule.Interior.Color = (Rgb 221 235 247)
-    foreach ($column in 'A', 'B', 'C', 'D', 'E', 'F', 'G') {
+    $missing = [Type]::Missing
+    $fruits = @('banana', 'Apple', 'mango', 'kiwi', 'orange', 'PLAN', 'grape', 'cherry', 'lemon', 'ant')
+    foreach ($row in 1..10) {
+        foreach ($column in 'I', 'J', 'K', 'L', 'M', 'N') { $ws.Range("$column$row").Formula = "$row" }
+        $ws.Range("T$row").Formula = "$(($row % 3) * 3)"
+        $ws.Range("O$row").Formula = "$(@(1, 2, 2, 3, 3, 3, 4, 5, 6, 6)[$row - 1])"
+        $ws.Range("P$row").Formula = "$(@(1, 2, 2, 3, 3, 3, 4, 5, 6, 6)[$row - 1])"
+        foreach ($column in 'Q', 'R', 'U') { $ws.Range("$column$row").Formula = $fruits[$row - 1] }
+        $ws.Range("V$row").Formula = if ($row % 3 -eq 0) { '=1/0' } else { "$row" }
+        $ws.Range("X$row").Formula = "$row"
+    }
+    $ws.Range('S1').Formula = '6'
+    # Greater than one cell, $S$1, and than the cell beside each, T1 moving down with the row.
+    $rule = $ws.Range('I1:I10').FormatConditions.Add(1, 5, '=$S$1')
+    $rule.Interior.Color = (Rgb 255 199 206)
+    $rule = $ws.Range('J1:J10').FormatConditions.Add(1, 5, '=T1')
+    $rule.Interior.Color = (Rgb 198 239 206)
+    # The top 3, and the bottom 20 percent.
+    $rule = $ws.Range('K1:K10').FormatConditions.AddTop10()
+    $rule.TopBottom = 1
+    $rule.Rank = 3
+    $rule.Interior.Color = (Rgb 255 235 156)
+    $rule = $ws.Range('L1:L10').FormatConditions.AddTop10()
+    $rule.TopBottom = 0
+    $rule.Rank = 20
+    $rule.Percent = $true
+    $rule.Font.Color = (Rgb 156 0 6)
+    # Above and below the average.
+    $rule = $ws.Range('M1:M10').FormatConditions.AddAboveAverage()
+    $rule.AboveBelow = 0
+    $rule.Interior.Color = (Rgb 221 235 247)
+    $rule = $ws.Range('N1:N10').FormatConditions.AddAboveAverage()
+    $rule.AboveBelow = 1
+    $rule.Font.Bold = $true
+    # Duplicates, and values that appear once.
+    $rule = $ws.Range('O1:O10').FormatConditions.AddUniqueValues()
+    $rule.DupeUnique = 1
+    $rule.Interior.Color = (Rgb 255 199 206)
+    $rule = $ws.Range('P1:P10').FormatConditions.AddUniqueValues()
+    $rule.DupeUnique = 0
+    $rule.Interior.Color = (Rgb 198 239 206)
+    # Texts that contain "an", begin with "a" or end with "e", ignoring case.
+    $rule = $ws.Range('Q1:Q10').FormatConditions.Add(9, $missing, $missing, $missing, 'an', 0)
+    $rule.Interior.Color = (Rgb 255 235 156)
+    $rule = $ws.Range('R1:R10').FormatConditions.Add(9, $missing, $missing, $missing, 'a', 2)
+    $rule.Font.Color = (Rgb 0 112 192)
+    $rule = $ws.Range('U1:U10').FormatConditions.Add(9, $missing, $missing, $missing, 'e', 3)
+    $rule.Font.Bold = $true
+    # Error values.
+    $rule = $ws.Range('V1:V10').FormatConditions.Add(16)
+    $rule.Interior.Color = (Rgb 255 199 206)
+    # A data bar: Excel does not report it through DisplayFormat, so it is checked on its own.
+    $ws.Range('X1:X10').FormatConditions.AddDatabar() | Out-Null
+    foreach ($column in 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'U', 'V') {
         foreach ($row in 1..10) {
             $format = $ws.Range("$column$row").DisplayFormat
             $expected["$column$row"] = [ordered]@{

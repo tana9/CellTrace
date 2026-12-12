@@ -6,12 +6,13 @@ using DocumentFormat.OpenXml.Spreadsheet;
 namespace CellTrace.Infrastructure.Excel;
 
 /// <summary>
-/// The sheet's conditional formats that compare a cell with constants, and its colour scales, read from the file:
-/// ClosedXML reads a rule's format without telling which parts it sets, and not its priority.
+/// The sheet's conditional formats that can be worked out from the saved values, read from the file: ClosedXML reads
+/// a rule's format without telling which parts it sets, and not its priority.
 /// </summary>
 /// <remarks>
-/// A rule that compares with a formula, a cell or anything but a number or a text, and the other kinds of rules
-/// (formulas, top and bottom, duplicates, text, dates, data bars and icon sets), are not shown.
+/// Shown: comparisons with constants or with one cell of the same sheet, top and bottom, above and below average,
+/// duplicates and unique values, texts that contain, begin or end with a text, errors, dates in a period, colour scales
+/// and data bars. Not shown: rules with a formula, which would need calculating, and icon sets.
 /// </remarks>
 internal static class ExcelConditionalFormats
 {
@@ -36,25 +37,78 @@ internal static class ExcelConditionalFormats
             return null;
         var priority = rule.Priority?.Value ?? int.MaxValue;
         var stop = rule.StopIfTrue?.Value ?? false;
-        if (rule.Type?.Value == ConditionalFormatValues.CellIs)
+        var type = rule.Type?.Value;
+        if (type == ConditionalFormatValues.ColorScale)
+            return rule.GetFirstChild<ColorScale>() is { } scale && Scale(scale) is { } colours
+                ? new(ranges, priority, stop, null, null, colours, null)
+                : null;
+        if (type == ConditionalFormatValues.DataBar)
+            return rule.GetFirstChild<DataBar>() is { } bar && Bar(bar, rule) is { } shown
+                ? new(ranges, priority, stop, null, null, null, shown)
+                : null;
+        var format = rule.FormatId?.Value is { } id && id < formats.Length ? formats[id] : null;
+        return format is not null && Test(rule, type, ranges[0]) is { } test
+            ? new(ranges, priority, stop, format, test, null, null)
+            : null;
+    }
+
+    /// <summary>What a rule that applies a format checks; none for a kind that cannot be worked out.</summary>
+    private static RuleTest? Test(ConditionalFormattingRule rule, ConditionalFormatValues? type, CellRange anchor)
+    {
+        if (type == ConditionalFormatValues.CellIs)
         {
-            var constants = rule.Elements<Formula>().Select(formula => Constant(formula.Text)).ToArray();
-            var format = rule.FormatId?.Value is { } id && id < formats.Length ? formats[id] : null;
-            if (format is null || rule.Operator?.Value is not { } comparison || constants.Any(c => c is null)
-                || constants.Length < (comparison == ConditionalFormattingOperatorValues.Between
-                    || comparison == ConditionalFormattingOperatorValues.NotBetween ? 2 : 1))
-                return null;
-            return new(ranges, priority, stop, format, new Comparison(comparison, [.. constants.OfType<XLCellValue>()]), null);
+            var operands = rule.Elements<Formula>().Select(formula => Operand(formula.Text, anchor)).ToArray();
+            var comparison = rule.Operator?.Value;
+            var needed = comparison == ConditionalFormattingOperatorValues.Between
+                || comparison == ConditionalFormattingOperatorValues.NotBetween ? 2 : 1;
+            return comparison is { } op && operands.Length >= needed && operands.All(o => o is not null)
+                ? new Comparison(op, [.. operands.OfType<Operand>()])
+                : null;
         }
-        if (rule.Type?.Value == ConditionalFormatValues.ColorScale && rule.GetFirstChild<ColorScale>() is { } scale)
-        {
-            var points = scale.Elements<ConditionalFormatValueObject>().Select(Point).ToArray();
-            var colors = scale.Elements<Color>().Select(color => Colour(color.Rgb, color.Theme, color.Tint, color.Indexed)).ToArray();
-            if (points.Length is < 2 or > 3 || colors.Length != points.Length || points.Any(p => p is null) || colors.Any(c => c is null))
-                return null;
-            return new(ranges, priority, stop, null, null, new ColourScale([.. points.OfType<ScalePoint>()], [.. colors.OfType<GradientStopColor>()]));
-        }
-        return null;
+        if (type == ConditionalFormatValues.Top10)
+            return rule.Rank?.Value is { } rank and > 0
+                ? new RankTest(rule.Bottom?.Value ?? false, rule.Percent?.Value ?? false, (int)rank)
+                : null;
+        if (type == ConditionalFormatValues.AboveAverage)
+            return new AverageTest(rule.AboveAverage?.Value ?? true, rule.EqualAverage?.Value ?? false, rule.StdDev?.Value ?? 0);
+        if (type == ConditionalFormatValues.DuplicateValues || type == ConditionalFormatValues.UniqueValues)
+            return new DuplicateTest(type == ConditionalFormatValues.UniqueValues);
+        if (type == ConditionalFormatValues.ContainsErrors || type == ConditionalFormatValues.NotContainsErrors)
+            return new ErrorTest(type == ConditionalFormatValues.ContainsErrors);
+        if (type == ConditionalFormatValues.TimePeriod)
+            return rule.TimePeriod?.Value is { } period ? new PeriodTest(period) : null;
+        var kind = type == ConditionalFormatValues.ContainsText ? TextKind.Contains
+            : type == ConditionalFormatValues.NotContainsText ? TextKind.NotContains
+            : type == ConditionalFormatValues.BeginsWith ? TextKind.BeginsWith
+            : type == ConditionalFormatValues.EndsWith ? TextKind.EndsWith
+            : (TextKind?)null;
+        return kind is { } k && rule.Text?.Value is { } text ? new TextTest(k, text) : null;
+    }
+
+    private static ColourScale? Scale(ColorScale scale)
+    {
+        var points = scale.Elements<ConditionalFormatValueObject>().Select(Point).ToArray();
+        var colors = scale.Elements<Color>().Select(color => Colour(color.Rgb, color.Theme, color.Tint, color.Indexed)).ToArray();
+        return points.Length is >= 2 and <= 3 && colors.Length == points.Length && points.All(p => p is not null)
+            && colors.All(c => c is not null)
+            ? new ColourScale([.. points.OfType<ScalePoint>()], [.. colors.OfType<GradientStopColor>()])
+            : null;
+    }
+
+    /// <summary>
+    /// A data bar. Excel 2007's bars run from 10% to 90% of the cell; a bar Excel 2010 or later wrote also carries an
+    /// extension, and those run from 0% to 100% unless it says otherwise.
+    /// </summary>
+    private static DataBarRule? Bar(DataBar bar, ConditionalFormattingRule rule)
+    {
+        var points = bar.Elements<ConditionalFormatValueObject>().Select(Point).ToArray();
+        var colour = bar.GetFirstChild<Color>() is { } c ? Colour(c.Rgb, c.Theme, c.Tint, c.Indexed) : null;
+        if (points.Length != 2 || points.Any(p => p is null) || colour is null)
+            return null;
+        var modern = rule.GetFirstChild<ConditionalFormattingRuleExtensionList>() is not null;
+        var shortest = bar.MinLength?.Value ?? (modern ? 0u : 10u);
+        var longest = bar.MaxLength?.Value ?? (modern ? 100u : 90u);
+        return new(points[0]!, points[1]!, colour, (int)Math.Min(shortest, 100), (int)Math.Clamp(longest, shortest, 100));
     }
 
     private static ConditionalFormat Format(DifferentialFormat format)
@@ -95,6 +149,12 @@ internal static class ExcelConditionalFormats
         return null;
     }
 
+    /// <summary>A comparison's operand: a constant, or one cell of the same sheet; none for anything else.</summary>
+    private static Operand? Operand(string formula, CellRange anchor) =>
+        Constant(formula) is { } constant ? new Operand(constant, null)
+        : CellOperand.Parse(formula.Trim().TrimStart('='), anchor) is { } cell ? new Operand(null, cell)
+        : null;
+
     /// <summary>A rule's constant: a number, a text in double quotes, TRUE or FALSE; none for anything else.</summary>
     internal static XLCellValue? Constant(string formula)
     {
@@ -126,22 +186,26 @@ internal static class ExcelConditionalFormats
             : null;
     }
 
-    private static (int Row, int Column)? Address(string address)
+    internal static (int Row, int Column)? Address(string address)
     {
         var column = 0;
         var index = 0;
         address = address.Replace("$", "");
         for (; index < address.Length && char.IsAsciiLetter(address[index]); index++)
             column = column * 26 + char.ToUpperInvariant(address[index]) - 'A' + 1;
-        return index > 0 && int.TryParse(address[index..], NumberStyles.None, CultureInfo.InvariantCulture, out var row)
+        return index is > 0 and <= 3 && int.TryParse(address[index..], NumberStyles.None, CultureInfo.InvariantCulture, out var row)
+            && row > 0
             ? (row, column) : null;
     }
 }
 
-/// <summary>A conditional rule the viewer shows: a comparison that applies a format, or a colour scale.</summary>
+/// <summary>
+/// A rule the viewer shows: a test that applies a format, a colour scale or a data bar. The test of a rule written
+/// for its first range's top-left cell moves with the cell, as Excel's relative references do.
+/// </summary>
 internal sealed record ConditionalRule(
-    CellRange[] Ranges, int Priority, bool StopIfTrue, ConditionalFormat? Format, Comparison? Comparison,
-    ColourScale? Scale)
+    CellRange[] Ranges, int Priority, bool StopIfTrue, ConditionalFormat? Format, RuleTest? Test,
+    ColourScale? Scale, DataBarRule? Bar)
 {
     public bool Covers(int row, int column) =>
         Ranges.Any(range => row >= range.FirstRow && row <= range.LastRow
@@ -154,7 +218,53 @@ internal sealed record CellRange(int FirstRow, int FirstColumn, int LastRow, int
 internal sealed record ConditionalFormat(
     GradientStopColor? Fill, GradientStopColor? FontColor, bool? Bold, bool? Italic, bool? Underline, bool? Strikethrough);
 
-internal sealed record Comparison(ConditionalFormattingOperatorValues Operator, XLCellValue[] Constants);
+/// <summary>What a rule checks of a cell's value.</summary>
+internal abstract record RuleTest;
+
+/// <summary>Compares the value with constants or cells, as Excel's "cell value" rules do.</summary>
+internal sealed record Comparison(ConditionalFormattingOperatorValues Operator, Operand[] Operands) : RuleTest;
+
+/// <summary>A constant, or a cell of the same sheet.</summary>
+internal sealed record Operand(XLCellValue? Constant, CellOperand? Cell);
+
+/// <summary>
+/// A cell a rule refers to, such as $J$1 or J1: a relative row or column moves with the cell the rule is checking,
+/// counted from the top-left cell of the rule's first range.
+/// </summary>
+internal sealed record CellOperand(int Row, int Column, bool RowFixed, bool ColumnFixed, CellRange Anchor)
+{
+    public static CellOperand? Parse(string text, CellRange anchor)
+    {
+        var columnFixed = text.StartsWith('$');
+        var digits = text.IndexOfAny("0123456789".ToCharArray());
+        if (digits <= 0 || ExcelConditionalFormats.Address(text) is not { } at)
+            return null;
+        return new(at.Row, at.Column, text[digits - 1] == '$', columnFixed, anchor);
+    }
+
+    public (int Row, int Column) For(int row, int column) =>
+        (RowFixed ? Row : Row + row - Anchor.FirstRow, ColumnFixed ? Column : Column + column - Anchor.FirstColumn);
+}
+
+/// <summary>Among the highest or lowest values of the rule's cells, by count or by percent.</summary>
+internal sealed record RankTest(bool Bottom, bool Percent, int Rank) : RuleTest;
+
+/// <summary>Above or below the average of the rule's cells, optionally by standard deviations.</summary>
+internal sealed record AverageTest(bool Above, bool Equal, int StdDev) : RuleTest;
+
+/// <summary>A value that appears more than once among the rule's cells, or only once.</summary>
+internal sealed record DuplicateTest(bool Unique) : RuleTest;
+
+/// <summary>An error value, or anything but one.</summary>
+internal sealed record ErrorTest(bool Errors) : RuleTest;
+
+internal enum TextKind { Contains, NotContains, BeginsWith, EndsWith }
+
+/// <summary>The value's text contains, begins or ends with a text, ignoring case.</summary>
+internal sealed record TextTest(TextKind Kind, string Text) : RuleTest;
+
+/// <summary>A date in a period around today, such as this week or the last 7 days.</summary>
+internal sealed record PeriodTest(TimePeriodValues Period) : RuleTest;
 
 internal enum ScaleKind { Min, Max, Number, Percent, Percentile }
 
@@ -162,150 +272,10 @@ internal sealed record ScalePoint(ScaleKind Kind, double Value);
 
 internal sealed record ColourScale(ScalePoint[] Points, GradientStopColor[] Colors);
 
+/// <summary>A data bar: the values at its shortest and longest, its colour, and its lengths in percent of the cell.</summary>
+internal sealed record DataBarRule(ScalePoint Low, ScalePoint High, GradientStopColor Color, int Shortest, int Longest);
+
 /// <summary>What the sheet's conditional formats give one cell, with colours resolved.</summary>
 internal sealed record ConditionalLook(
     (int R, int G, int B)? Fill, (int R, int G, int B)? FontColor, bool? Bold, bool? Italic, bool? Underline,
-    bool? Strikethrough);
-
-/// <summary>
-/// Works out which of the sheet's conditional formats apply to a cell, as Excel does: in priority order, each
-/// matching rule sets what the rules before it left, and a matching rule that stops the rest ends the search.
-/// </summary>
-internal sealed class ExcelConditionalFormatting(IXLWorksheet sheet, ConditionalRule[] rules)
-{
-    private readonly Dictionary<ConditionalRule, double[]> _numbers = [];
-
-    public bool IsEmpty => rules.Length == 0;
-
-    public ConditionalLook? For(IXLCell cell, XLCellValue value, Func<GradientStopColor, (int R, int G, int B)?> resolve)
-    {
-        if (rules.Length == 0 || value.IsBlank || value.IsError)
-            return null;
-        var (row, column) = (cell.Address.RowNumber, cell.Address.ColumnNumber);
-        (int R, int G, int B)? fill = null, font = null;
-        bool? bold = null, italic = null, underline = null, strike = null;
-        var matched = false;
-        foreach (var rule in rules)
-        {
-            if (!rule.Covers(row, column))
-                continue;
-            if (rule.Scale is { } scale)
-            {
-                if (value.IsUnifiedNumber && Scale(rule, scale, value.GetUnifiedNumber(), resolve) is { } colour)
-                {
-                    fill ??= colour;
-                    matched = true;
-                }
-                continue;
-            }
-            if (rule.Comparison is not { } comparison || rule.Format is not { } format || !Matches(comparison, value))
-                continue;
-            matched = true;
-            fill ??= format.Fill is { } f ? resolve(f) : null;
-            font ??= format.FontColor is { } c ? resolve(c) : null;
-            bold ??= format.Bold;
-            italic ??= format.Italic;
-            underline ??= format.Underline;
-            strike ??= format.Strikethrough;
-            if (rule.StopIfTrue)
-                break;
-        }
-        return matched ? new(fill, font, bold, italic, underline, strike) : null;
-    }
-
-    private static bool Matches(Comparison comparison, XLCellValue value)
-    {
-        var first = Compare(value, comparison.Constants[0]);
-        if (comparison.Operator == ConditionalFormattingOperatorValues.Between
-            || comparison.Operator == ConditionalFormattingOperatorValues.NotBetween)
-        {
-            // Excel takes the two bounds in either order.
-            var second = Compare(value, comparison.Constants[1]);
-            var inside = (first >= 0 && second <= 0) || (first <= 0 && second >= 0);
-            return comparison.Operator == ConditionalFormattingOperatorValues.Between ? inside : !inside;
-        }
-        var op = comparison.Operator;
-        return op == ConditionalFormattingOperatorValues.Equal ? first == 0
-            : op == ConditionalFormattingOperatorValues.NotEqual ? first != 0
-            : op == ConditionalFormattingOperatorValues.GreaterThan ? first > 0
-            : op == ConditionalFormattingOperatorValues.GreaterThanOrEqual ? first >= 0
-            : op == ConditionalFormattingOperatorValues.LessThan ? first < 0
-            : op == ConditionalFormattingOperatorValues.LessThanOrEqual && first <= 0;
-    }
-
-    /// <summary>Excel's order of values: numbers, then texts ignoring case, then FALSE and TRUE.</summary>
-    private static int Compare(XLCellValue value, XLCellValue constant)
-    {
-        var (rank, other) = (Rank(value), Rank(constant));
-        if (rank != other)
-            return rank.CompareTo(other);
-        return rank switch
-        {
-            0 => value.GetUnifiedNumber().CompareTo(constant.GetUnifiedNumber()),
-            1 => string.Compare(value.GetText(), constant.GetText(), CultureInfo.InvariantCulture, CompareOptions.IgnoreCase),
-            _ => value.GetBoolean().CompareTo(constant.GetBoolean()),
-        };
-    }
-
-    private static int Rank(XLCellValue value) => value.IsUnifiedNumber ? 0 : value.IsText ? 1 : 2;
-
-    private (int R, int G, int B)? Scale(ConditionalRule rule, ColourScale scale, double value,
-        Func<GradientStopColor, (int R, int G, int B)?> resolve)
-    {
-        var numbers = Numbers(rule);
-        if (numbers.Length == 0)
-            return null;
-        var points = scale.Points.Select(point => point.Kind switch
-        {
-            ScaleKind.Min => numbers[0],
-            ScaleKind.Max => numbers[^1],
-            ScaleKind.Number => point.Value,
-            ScaleKind.Percent => numbers[0] + (numbers[^1] - numbers[0]) * point.Value / 100,
-            _ => Percentile(numbers, point.Value / 100),
-        }).ToArray();
-        var colours = scale.Colors.Select(resolve).ToArray();
-        if (colours.Any(c => c is null))
-            return null;
-        if (value <= points[0])
-            return colours[0];
-        for (var i = 1; i < points.Length; i++)
-        {
-            if (value > points[i])
-                continue;
-            var span = points[i] - points[i - 1];
-            var share = span <= 0 ? 1 : (value - points[i - 1]) / span;
-            var (low, high) = (colours[i - 1]!.Value, colours[i]!.Value);
-            return ((int)Math.Round(low.R + (high.R - low.R) * share),
-                (int)Math.Round(low.G + (high.G - low.G) * share),
-                (int)Math.Round(low.B + (high.B - low.B) * share));
-        }
-        return colours[^1];
-    }
-
-    /// <summary>The rule's numbers in order, which its scale's lowest, highest and percentile points come from.</summary>
-    private double[] Numbers(ConditionalRule rule)
-    {
-        if (!_numbers.TryGetValue(rule, out var numbers))
-        {
-            numbers = [.. rule.Ranges
-                .SelectMany(range => sheet.Range(range.FirstRow, range.FirstColumn, range.LastRow, range.LastColumn)
-                    .CellsUsed(XLCellsUsedOptions.Contents))
-                .Select(cell => cell.HasFormula ? cell.CachedValue : cell.Value)
-                .Where(value => value.IsUnifiedNumber)
-                .Select(value => value.GetUnifiedNumber())
-                .Order()];
-            _numbers[rule] = numbers;
-        }
-        return numbers;
-    }
-
-    /// <summary>Excel's PERCENTILE.INC.</summary>
-    private static double Percentile(double[] sorted, double share)
-    {
-        var position = (sorted.Length - 1) * Math.Clamp(share, 0, 1);
-        var below = (int)Math.Floor(position);
-        return below + 1 < sorted.Length
-            ? sorted[below] + (sorted[below + 1] - sorted[below]) * (position - below)
-            : sorted[below];
-    }
-}
+    bool? Strikethrough, (int Length, (int R, int G, int B) Color)? Bar = null);
