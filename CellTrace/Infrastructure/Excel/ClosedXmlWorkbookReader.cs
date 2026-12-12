@@ -48,7 +48,8 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
         var sheets = workbook.Worksheets.Select(sheet =>
             ReadSheet(sheet, cellReader, metadata.For(sheet.Name), tables[sheet.Name], metadata.TableStyles,
                 cancellationToken)).ToArray();
-        return new WorkbookSnapshot(fileName, sheets, names, metadata.DefaultFontName, metadata.DefaultFontSize);
+        return new WorkbookSnapshot(fileName, sheets, names, metadata.DefaultFontName, metadata.DefaultFontSize,
+            metadata.ManualCalculation);
     }
 
     private static void EnsureWithinCellLimit(XLWorkbook workbook)

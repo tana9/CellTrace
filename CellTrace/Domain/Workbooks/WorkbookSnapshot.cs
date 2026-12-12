@@ -1,7 +1,11 @@
 namespace CellTrace.Domain.Workbooks;
 
+/// <param name="ManualCalculation">
+/// Excel was set to calculate only on request when the workbook was saved, so saved results may predate their inputs.
+/// </param>
 internal sealed record WorkbookSnapshot(
-    string FileName, SheetSnapshot[] Sheets, NameSnapshot[] Names, string DefaultFontName = "Calibri", double DefaultFontSize = 11);
+    string FileName, SheetSnapshot[] Sheets, NameSnapshot[] Names, string DefaultFontName = "Calibri", double DefaultFontSize = 11,
+    bool ManualCalculation = false);
 
 /// <param name="CellStyles">The distinct looks of the sheet's cells; each cell names its own by index.</param>
 /// <param name="DefaultRowHeight">The height in points of a row with no height of its own.</param>

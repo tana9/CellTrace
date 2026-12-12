@@ -7,7 +7,7 @@ namespace CellTrace.Infrastructure.Excel;
 
 /// <summary>
 /// What ClosedXML does not read, read from the package itself: each sheet's notes and comments, layout, gradient
-/// fills and conditional formats, and the workbook's usual font and own table styles.
+/// fills and conditional formats, and the workbook's usual font, own table styles and calculation mode.
 /// </summary>
 internal static class WorkbookPackageMetadataReader
 {
@@ -30,8 +30,12 @@ internal static class WorkbookPackageMetadataReader
                     ExcelGradientFills.Cells(xml, gradientStyles, cancellationToken), ExcelConditionalFormats.Read(xml, workbook))
                 : SheetMetadata.Empty with { Annotations = annotations.Read(worksheet) };
         }
-        return new(bySheet, fontName, fontSize, ExcelCustomTableStyles.Read(workbook));
+        return new(bySheet, fontName, fontSize, ExcelCustomTableStyles.Read(workbook), SavedInManualCalculation(workbook));
     }
+
+    /// <summary>Whether Excel was set to calculate only on request when the workbook was saved.</summary>
+    private static bool SavedInManualCalculation(WorkbookPart workbook) =>
+        workbook.Workbook.CalculationProperties?.CalculationMode?.Value == CalculateModeValues.Manual;
 
     private static (string Name, double Size) ReadDefaultFont(WorkbookPart workbook)
     {
@@ -46,7 +50,8 @@ internal sealed record WorkbookPackageMetadata(
     IReadOnlyDictionary<string, SheetMetadata> Sheets,
     string DefaultFontName,
     double DefaultFontSize,
-    IReadOnlyDictionary<string, CustomTableStyle> TableStyles)
+    IReadOnlyDictionary<string, CustomTableStyle> TableStyles,
+    bool ManualCalculation = false)
 {
     public static readonly WorkbookPackageMetadata Empty = new(
         new Dictionary<string, SheetMetadata>(), "Calibri", 11, new Dictionary<string, CustomTableStyle>());

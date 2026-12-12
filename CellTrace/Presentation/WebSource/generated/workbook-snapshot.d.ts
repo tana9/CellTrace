@@ -12,4 +12,5 @@ export interface WorkbookSnapshot {
   names: NameSnapshot[];
   defaultFontName: string;
   defaultFontSize: number;
+  manualCalculation: boolean;
 }

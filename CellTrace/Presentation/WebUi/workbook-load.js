@@ -17,6 +17,8 @@ function loadWorkbook(data, revision = 0, report, keepPosition = false) {
     book.dependents = null;
     resetNavigation(startCell(book.sheets.values().next().value, previous));
     showWorkspace();
+    // Saved results are what CellTrace shows; in manual calculation they can be older than their inputs.
+    $('calc-notice').hidden = data.manualCalculation !== true;
     if (review.ready)
         updateCheckStatus();
     grid = null;

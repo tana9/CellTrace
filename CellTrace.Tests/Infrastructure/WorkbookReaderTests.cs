@@ -302,6 +302,28 @@ public sealed class WorkbookReaderTests
         }
     }
 
+    [TestCase(XLCalculateMode.Manual, true)]
+    [TestCase(XLCalculateMode.Auto, false)]
+    public void ReadsWhetherTheWorkbookWasSavedInManualCalculation(XLCalculateMode mode, bool manual)
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var workbook = new XLWorkbook())
+            {
+                workbook.AddWorksheet("Calc").Cell("A1").Value = 1;
+                workbook.CalculateMode = mode;
+                workbook.SaveAs(filename);
+            }
+
+            Assert.That(new ClosedXmlWorkbookReader().Read(filename).ManualCalculation, Is.EqualTo(manual));
+        }
+        finally
+        {
+            if (File.Exists(filename)) File.Delete(filename);
+        }
+    }
+
     [Test]
     public void ReadsWorkbookDefaultFont()
     {
