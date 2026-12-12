@@ -261,6 +261,55 @@ function matchLookup(call) {
             `（${position + 1}番目、${estimatedFromSaved}）`,
     };
 }
+/** INDEX: the cell (or whole row or column, for 0) at a row and column of the range, counted from 1. */
+function indexLookup(call) {
+    const [arrayArg, rowArg, columnArg] = call.arguments;
+    const array = argumentRange(arrayArg);
+    let row = argumentNumber(rowArg, NaN), column = argumentNumber(columnArg, NaN);
+    if (!array || row === null || column === null || call.arguments.length > 3)
+        return noEstimate;
+    if (columnArg === undefined) {
+        // INDEX(row of cells, n) counts along the row; a block with only a row number gives the whole row.
+        if (array.r1 === array.r2)
+            [row, column] = [1, row];
+        else
+            column = array.c1 === array.c2 ? 1 : 0;
+    }
+    if (!Number.isFinite(row) || !Number.isFinite(column))
+        return noEstimate;
+    const r1 = row ? array.r1 + row - 1 : array.r1, r2 = row ? r1 : array.r2, c1 = column ? array.c1 + column - 1 : array.c1, c2 = column ? c1 : array.c2;
+    if (row < 0 || column < 0 || r2 > array.r2 || c2 > array.c2)
+        return {
+            ...noEstimate,
+            note: `INDEX: 行・列の番号が ${cellName(array.sheet, array.addr)} の外です（${estimatedFromSaved}）`,
+        };
+    const target = sheetRange(array.sheet, r1, c1, r2, c2);
+    return {
+        target,
+        value: valueAt(target),
+        note: `INDEX: ${cellName(array.sheet, array.addr)} の中の ${cellName(target.sheet, target.addr)} を返したと${estimatedFromSaved}`,
+    };
+}
+/** OFFSET: the base moved by rows and columns, as tall and wide as asked or as the base. */
+function offsetLookup(call) {
+    const [baseArg, rowsArg, columnsArg, heightArg, widthArg] = call.arguments;
+    const base = argumentRange(baseArg);
+    if (!base)
+        return noEstimate;
+    const rows = argumentNumber(rowsArg, 0), columns = argumentNumber(columnsArg, 0), height = argumentNumber(heightArg, base.r2 - base.r1 + 1), width = argumentNumber(widthArg, base.c2 - base.c1 + 1);
+    if (rows === null || columns === null || !height || !width || height < 1 || width < 1)
+        return noEstimate;
+    const r1 = base.r1 + rows, c1 = base.c1 + columns, r2 = r1 + height - 1, c2 = c1 + width - 1;
+    if (r1 < 1 || c1 < 1 || r2 > lastExcelRow || c2 > lastExcelColumn)
+        return { ...noEstimate, note: `OFFSET: ずらした先がシートの外です（${estimatedFromSaved}）` };
+    const target = sheetRange(base.sheet, r1, c1, r2, c2);
+    return {
+        target,
+        value: valueAt(target),
+        note: `OFFSET: ${cellName(base.sheet, base.addr)} から ${rows}行・${columns}列ずらした ` +
+            `${cellName(target.sheet, target.addr)} を指していたと${estimatedFromSaved}`,
+    };
+}
 function estimateLookup(call) {
     switch (call.function) {
         case 'VLOOKUP':
@@ -271,14 +320,22 @@ function estimateLookup(call) {
         case 'MATCH':
         case 'XMATCH':
             return matchLookup(call);
+        case 'INDEX':
+            return indexLookup(call);
+        case 'OFFSET':
+            return offsetLookup(call);
         default:
             return noEstimate;
     }
 }
 // ---- The formula ------------------------------------------------------------------------------------
-/** The cells the formula's lookups used, as references, and a note for each. */
+/**
+ * The cells the formula's lookups used, as references, and a note for each. Also the functions whose calls were all
+ * followed, so their "decided at calculation time" reason can give way to the estimate.
+ */
 function lookupEstimates(formula) {
     const refs = [], notes = [];
+    const unfollowed = new Set(), followed = new Set();
     const saved = savedLookupValue(cell(formula.sheet, formula.addr));
     for (const call of formula.lookups ?? []) {
         const estimate = estimateLookup(call);
@@ -287,11 +344,14 @@ function lookupEstimates(formula) {
             note += `。保存値 ${shownLookupValue(saved)} と合わないため、推定が外れている可能性があります`;
         if (note)
             notes.push(note);
+        (estimate.target ? followed : unfollowed).add(call.function);
         const target = estimate.target;
         if (target && !formula.refs.some(r => r.sheet === target.sheet && r.addr === target.addr))
             refs.push({ ...target, alias: call.function + '（保存値から）' });
     }
-    return { refs, notes };
+    for (const fn of unfollowed)
+        followed.delete(fn);
+    return { refs, notes, followed };
 }
 const tracedFormulas = new WeakMap();
 /** The formula's references and notes, with the cells its lookups used added from the saved values. */
@@ -301,10 +361,11 @@ function tracedFormula(sheet, addr) {
         return formula;
     let traced = tracedFormulas.get(formula);
     if (!traced) {
-        const { refs, notes } = lookupEstimates(formula);
+        const { refs, notes, followed } = lookupEstimates(formula);
+        const kept = formula.warnings.filter(w => ![...followed].some(fn => w === fn + ': 動的に決まる参照は未確定'));
         traced =
             refs.length || notes.length
-                ? { ...formula, refs: [...formula.refs, ...refs], warnings: [...formula.warnings, ...notes] }
+                ? { ...formula, refs: [...formula.refs, ...refs], warnings: [...kept, ...notes] }
                 : formula;
         tracedFormulas.set(formula, traced);
     }

@@ -44,4 +44,14 @@ public sealed class FormulaLookupsTests
     {
         Assert.That(_analyzer.Analyze("=SUM(商品!B2:B9)", "集計").Lookups, Is.Null);
     }
+
+    [Test]
+    public void DescribesIndexAndOffsetWithTheMatchInside()
+    {
+        var lookups = _analyzer.Analyze(
+            "=INDEX(商品!C2:C9,MATCH(B2,商品!A2:A9,0))+SUM(OFFSET(商品!A1,1,2,3))", "集計").Lookups!;
+        Assert.That(lookups.Select(c => c.Function), Is.EqualTo(["INDEX", "OFFSET"]));
+        Assert.That(lookups[0].Arguments.Select(Describe), Is.EqualTo(["商品!C2:C9", "MATCH(集計!B2,商品!A2:A9,0)"]));
+        Assert.That(lookups[1].Arguments.Select(Describe), Is.EqualTo(["商品!A1", "1", "2", "3"]));
+    }
 }

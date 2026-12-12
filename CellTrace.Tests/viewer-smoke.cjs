@@ -1951,3 +1951,31 @@ console.log('PASS: lookups show the row they used, estimated from saved values')
  run("setReferenceMode('src')");
 }
 console.log('PASS: tree ranges show their count and total');
+{
+ // INDEX and OFFSET point at a cell worked out from the saved values; their "decided at calculation" note gives way.
+ const ref=(sheet,addr)=>{const [s,e]=addr.split(':');const p=run('pt')(s),q=run('pt')(e??s);return {sheet,addr,r1:p.r,r2:q.r,c1:p.c,c2:q.c}};
+ const arg=x=>typeof x==='string'&&x.includes('!')?{reference:ref(...x.split('!'))}:x&&typeof x==='object'?x:{literal:String(x)};
+ const call=(fn,args,whole=true)=>({function:fn,arguments:args.map(arg),whole});
+ const formula=(address,value,lookups,refs,warnings=[])=>({address,formula:'=…',value:String(value),valueType:'Number',analysis:{refs,warnings,unresolvedReferences:warnings.length?warnings:undefined,lookups}});
+ const text=(address,value)=>({address,value,valueType:'Text'}),num=(address,value)=>({address,value:String(value),valueType:'Number'});
+ const dyn=fn=>fn+': 動的に決まる参照は未確定';
+ run(`loadWorkbook(${JSON.stringify({sheets:[
+  {name:'表',mergedRanges:[],cells:[text('A2','ペン'),text('A3','ノート'),text('A4','消しゴム'),num('B2',100),num('B3',200),num('B4',60),num('C2',1),num('C3',2),num('C4',3)]},
+  {name:'計',mergedRanges:[],cells:[text('B1','ノート'),
+   formula('C1',200,[call('INDEX',['表!B2:B4',{call:call('MATCH',['計!B1','表!A2:A4',0],false)}])],[ref('表','B2:B4'),ref('計','B1'),ref('表','A2:A4')],[dyn('INDEX')]),
+   formula('C2',3,[call('INDEX',['表!A2:C4',3,3])],[ref('表','A2:C4')],[dyn('INDEX')]),
+   formula('C3',360,[call('OFFSET',['表!B1',1,0,3],false)],[ref('表','B1')],[dyn('OFFSET')]),
+   formula('C4',0,[call('INDEX',['表!A2:C4',9,1])],[ref('表','A2:C4')],[dyn('INDEX')])]}]})})`);
+ const traced=addr=>run(`tracedFormula('計','${addr}')`);
+ const estimated=addr=>[...traced(addr).refs].filter(r=>r.alias?.endsWith('（保存値から）')).map(r=>r.sheet+'!'+r.addr);
+ a.deepEqual(estimated('C1'),['表!B3'],'INDEX with MATCH');
+ a.ok(!traced('C1').warnings.includes(dyn('INDEX')),'the estimate replaces the undecided note');
+ a.deepEqual(estimated('C2'),['表!C4']);
+ a.deepEqual(estimated('C3'),['表!B2:B4'],'OFFSET with a height');
+ a.ok(traced('C3').warnings.some(w=>w.includes('1行・0列ずらした')));
+ a.deepEqual(estimated('C4'),[]);
+ a.ok(traced('C4').warnings.includes(dyn('INDEX')),'an index outside the range keeps the undecided note');
+ a.ok(traced('C4').warnings.some(w=>w.includes('の外です')));
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: INDEX and OFFSET show where they pointed, estimated from saved values');

@@ -14,6 +14,7 @@ interface DependentRowNode {
 }
 type DependentIndex = Map<string, DependentRowNode>;
 const lastExcelRow = 1_048_576;
+const lastExcelColumn = 16_384;
 
 function addDependent(node: DependentRowNode, entry: DependentEntry, low = 1, high = lastExcelRow): void {
   const middle = (low + high) >>> 1;

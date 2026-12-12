@@ -3,15 +3,16 @@ using CellTrace.Domain.Workbooks;
 namespace CellTrace.Infrastructure.Excel;
 
 /// <summary>
-/// Finds a formula's lookup function calls and describes their arguments, so the viewer can estimate from the
-/// saved values which row or cell each call used. Nothing is calculated here.
+/// Finds a formula's lookup and reference function calls (VLOOKUP, MATCH, INDEX, OFFSET, ...) and describes their
+/// arguments, so the viewer can estimate from the saved values which row or cell each call used. Nothing is
+/// calculated here.
 /// </summary>
 internal static class FormulaLookups
 {
     private static readonly HashSet<string> Functions =
     [
         with(StringComparer.OrdinalIgnoreCase),
-        "VLOOKUP", "HLOOKUP", "XLOOKUP", "MATCH", "XMATCH"
+        "VLOOKUP", "HLOOKUP", "XLOOKUP", "MATCH", "XMATCH", "INDEX", "OFFSET"
     ];
 
     /// <summary>

@@ -40,7 +40,7 @@ internal sealed record FormulaReference(
     string? Alias = null, string? Literal = null);
 
 /// <summary>
-/// A lookup function call (VLOOKUP, MATCH, ...) and what each of its arguments is, so the viewer can work out
+/// A lookup or reference function call (VLOOKUP, MATCH, INDEX, OFFSET, ...) and what each of its arguments is, so the viewer can work out
 /// from the saved values which cells it used. Calls inside another one appear as that call's arguments.
 /// </summary>
 /// <param name="Function">The function's name in capitals, without the file's prefixes.</param>
