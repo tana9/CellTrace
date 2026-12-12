@@ -111,6 +111,7 @@ internal static class SalesSample
         summary.Cell("B18").Style.NumberFormat.Format = "#,##0";
         Widths(book);
         Colours(summary, sales, settings, work);
+        Fonts(summary, settings, work);
         book.SaveAs(path, new SaveOptions { EvaluateFormulasBeforeSaving = true });
         ApplyReadOnlyExamples(path);
     }
@@ -201,6 +202,22 @@ internal static class SalesSample
         // Negative numbers in red through the number format, as accounts often show them.
         summary.Range("B20:B22").Style.NumberFormat.Format = "#,##0;[Red]-#,##0";
         work.Range("A3:B3").Style.Font.FontColor = XLColor.FromTheme(XLThemeColor.Text1, 0.5);
+    }
+
+    /// <summary>
+    /// Fonts and borders: larger titles, the totals boxed with a double line under the total, an input box drawn
+    /// as a box, and a note in italics.
+    /// </summary>
+    private static void Fonts(IXLWorksheet summary, IXLWorksheet settings, IXLWorksheet work)
+    {
+        foreach (var sheet in new[] { summary, settings, work })
+            sheet.Cell("A1").Style.Font.FontSize = 14;
+        var totals = summary.Range("A3:B5").Style.Border;
+        totals.OutsideBorder = XLBorderStyleValues.Thin;
+        totals.InsideBorder = XLBorderStyleValues.Hair;
+        summary.Range("A5:B5").Style.Border.BottomBorder = XLBorderStyleValues.Double;
+        settings.Cell("B11").Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        work.Range("A3:B3").Style.Font.Italic = true;
     }
 
     private static void Title(IXLWorksheet sheet, string value, string address)

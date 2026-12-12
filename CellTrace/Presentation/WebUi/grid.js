@@ -88,7 +88,11 @@ function buildGrid(s, frame) {
             gridCell.look = gridCell.item?.style === undefined ? undefined : s.looks[gridCell.item.style];
             applyCellLook(gridCell.button, gridCell.look);
             cells.push(gridCell);
-            tr.append(gridCellElement(gridCell, rN, cN));
+            const td = gridCellElement(gridCell, rN, cN);
+            // A hidden column has no width, so its borders would show as stray lines.
+            if (!columnIsHidden(s, j))
+                applyCellBorders(td, gridCell.look);
+            tr.append(td);
         }
         body.append(tr);
     }

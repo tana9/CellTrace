@@ -3,6 +3,9 @@
 /** The sheet's text colour (--ink) and background, for cells that set only one of the two. */
 const sheetInk = '#172d28';
 const sheetPaper = '#ffffff';
+/** Font sizes beyond these shares of the usual size are drawn at the share: rows are too short for more. */
+const smallestFontScale = 0.6;
+const largestFontScale = 2;
 /** Below this contrast the text would be hard to read on its fill, so it turns black or white. */
 const minimumCellContrast = 3;
 /** Excel's look made readable: text that would fade into its fill becomes black or white. */
@@ -13,7 +16,25 @@ function cellLook(style) {
     if (contrastRatio(background, ink ?? sheetInk) < minimumCellContrast)
         ink = contrastRatio(background, '#000000') >= contrastRatio(background, '#ffffff') ? '#000000' : '#ffffff';
     const markInk = style.fontColor && contrastRatio(sheetPaper, style.fontColor) >= minimumCellContrast ? style.fontColor : undefined;
-    return { fill, ink, markInk, bold: style.bold === true };
+    const fontScale = style.fontScale === undefined
+        ? undefined
+        : Math.min(largestFontScale, Math.max(smallestFontScale, style.fontScale));
+    return {
+        fill,
+        ink,
+        markInk,
+        bold: style.bold === true,
+        italic: style.italic === true,
+        underline: style.underline === true,
+        strikethrough: style.strikethrough === true,
+        fontScale,
+        borders: cellBorders(style),
+    };
+}
+function cellBorders(style) {
+    const css = (side) => side && side.width + 'px ' + side.line + ' ' + side.color;
+    const borders = { top: css(style.top), right: css(style.right), bottom: css(style.bottom), left: css(style.left) };
+    return Object.values(borders).some(Boolean) ? borders : undefined;
 }
 /**
  * Puts the look's colours on the cell. The sheet shows them through the `styled` class, and under a mark through the
@@ -26,6 +47,31 @@ function applyCellLook(button, look) {
         button.style.setProperty('--cell-ink', look.ink);
     if (look?.markInk)
         button.style.setProperty('--cell-mark-ink', look.markInk);
+    if (look?.fontScale)
+        button.style.setProperty('--cell-font-scale', String(look.fontScale));
+}
+/**
+ * Draws the cell's borders over the grid lines around it. Each side lies on the line it shares with the neighbouring
+ * cell, so a border either cell sets shows the same way.
+ */
+function applyCellBorders(td, look) {
+    const borders = look?.borders;
+    if (!borders)
+        return;
+    td.className = td.className ? td.className + ' bordered' : 'bordered';
+    for (const side of ['top', 'right', 'bottom', 'left'])
+        if (borders[side])
+            td.style.setProperty('--border-' + side, borders[side]);
+}
+/** The classes of the look's font: bold, italic, underline, strikethrough and its size. */
+function cellFontClasses(look) {
+    if (!look)
+        return '';
+    return ((look.bold ? ' bold' : '') +
+        (look.italic ? ' italic' : '') +
+        (look.underline ? ' underline' : '') +
+        (look.strikethrough ? ' strikethrough' : '') +
+        (look.fontScale ? ' scaled' : ''));
 }
 /** WCAG's contrast ratio of two #RRGGBB colours, from 1 to 21. */
 function contrastRatio(a, b) {

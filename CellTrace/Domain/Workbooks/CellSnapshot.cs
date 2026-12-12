@@ -22,10 +22,23 @@ internal sealed record CellSnapshot(
     int? Style = null);
 
 /// <summary>
-/// The look a cell has in Excel: its fill and font colour as #RRGGBB, and bold. Each is left out when it looks
-/// as a plain cell does (no fill or white, automatic or black text, not bold), so plain cells need no entry.
+/// The look a cell has in Excel: its fill and font colour as #RRGGBB, bold, italic, underline, strikethrough, the
+/// font's size and the cell's borders. Each is left out when it looks as a plain cell does (no fill or white,
+/// automatic or black text, plain text in the workbook's usual size, no borders), so plain cells need no entry.
 /// </summary>
-internal sealed record CellStyleSnapshot(string? Fill = null, string? FontColor = null, bool? Bold = null);
+/// <param name="FontScale">The font's size as a share of the workbook's usual size, such as 1.5 for 16.5pt in an
+/// 11pt workbook.</param>
+internal sealed record CellStyleSnapshot(string? Fill = null, string? FontColor = null, bool? Bold = null,
+    bool? Italic = null, bool? Underline = null, bool? Strikethrough = null, double? FontScale = null,
+    CellBorderSnapshot? Top = null, CellBorderSnapshot? Right = null, CellBorderSnapshot? Bottom = null,
+    CellBorderSnapshot? Left = null);
+
+/// <summary>One side of a cell's border, as the screen draws it.</summary>
+/// <param name="Width">The line's width in pixels: 1 for thin, hair, dotted and dashed lines, 2 for medium ones,
+/// 3 for thick and double lines.</param>
+/// <param name="Line">solid, dashed, dotted or double.</param>
+/// <param name="Color">The line's colour as #RRGGBB.</param>
+internal sealed record CellBorderSnapshot(int Width, string Line, string Color);
 
 /// <summary>The type of the value shown: the input, or the cached result of a formula.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<CellValueType>))]

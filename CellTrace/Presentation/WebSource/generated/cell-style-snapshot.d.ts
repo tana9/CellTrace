@@ -3,8 +3,18 @@
  * Any changes made to this file can be lost when this file is regenerated.
  */
 
+import type { CellBorderSnapshot } from './cell-border-snapshot';
+
 export interface CellStyleSnapshot {
   fill?: string;
   fontColor?: string;
   bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  fontScale?: number;
+  top?: CellBorderSnapshot;
+  right?: CellBorderSnapshot;
+  bottom?: CellBorderSnapshot;
+  left?: CellBorderSnapshot;
 }

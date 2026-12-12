@@ -963,6 +963,28 @@ console.log('PASS: text runs over the empty cells on its right, up to the next c
 }
 console.log('PASS: Excel\'s fill, font colour and bold show, readable, and give way to the marks');
 {
+ const styled=(address,style)=>({address,value:address,valueType:'Text',valueState:'input',style});
+ const thin={width:1,line:'solid',color:'#000000'};
+ run(`loadWorkbook(${JSON.stringify({fileName:'Fonts.xlsx',sheets:[{name:'S',mergedRanges:[],
+  columnWidths:[{firstColumn:3,lastColumn:3,width:9,isHidden:true}],
+  cellStyles:[{italic:true,underline:true,strikethrough:true,fontScale:3},{top:thin,bottom:{width:3,line:'double',color:'#FF0000'}},{left:thin}],
+  cells:[styled('A1',0),styled('A2',1),styled('C2',2),{address:'A3',value:'plain',valueType:'Text',valueState:'input'}]}]})})`);
+ const gridCell=addr=>run(`grid.cells.find(c=>c.label===${JSON.stringify(addr)})`);
+ const classes=addr=>gridCell(addr).button.className.split(' ');
+ const cellOf=addr=>elements.grid.all().find(n=>n.tagName==='td'&&n.children.includes(gridCell(addr).button));
+ run("go(state('S','B1'))");
+ a.ok(['italic','underline','strikethrough','scaled'].every(name=>classes('A1').includes(name)),'italic, underline, strikethrough and size show');
+ a.equal(gridCell('A1').button.style['--cell-font-scale'],'2','a font far larger than the row is drawn at twice the usual size');
+ a.equal(cellOf('A2').className,'bordered','a cell with borders draws them over its grid lines');
+ a.equal(cellOf('A2').style['--border-top'],'1px solid #000000');
+ a.equal(cellOf('A2').style['--border-bottom'],'3px double #FF0000');
+ a.equal(cellOf('A2').style['--border-left'],undefined,'a side without a border keeps the grid line');
+ a.equal(cellOf('C2').className??'','','a hidden column draws no borders');
+ a.equal(classes('A3').some(name=>['italic','underline','strikethrough','scaled'].includes(name)),false,'a plain cell keeps the usual font');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: Excel\'s italic, underline, strikethrough, font size and borders show');
+{
  const shaped=(address,formula,shape)=>({address,formula,value:'1',valueType:'Number',valueState:'cached',formulaShape:shape});
  run(`loadWorkbook(${JSON.stringify({fileName:'Menu.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[
   {address:'A1',value:'1',valueType:'Number',valueState:'input'},

@@ -9,6 +9,7 @@ type WireOperand = import('./generated/formula-operand').FormulaOperand;
 type WireReference = import('./generated/formula-reference').FormulaReference;
 type WireIf = import('./generated/if-analysis').IfAnalysis;
 type WireCellStyle = import('./generated/cell-style-snapshot').CellStyleSnapshot;
+type WireCellBorder = import('./generated/cell-border-snapshot').CellBorderSnapshot;
 type WireIfPart = import('./generated/if-part').IfPart;
 type WireTransferHeader = import('./generated/workbook-transfer-header').WorkbookTransferHeader;
 type WireReport = import('./generated/interactive-report-payload').InteractiveReportPayload;

@@ -5,14 +5,16 @@ using ClosedXML.Excel;
 namespace CellTrace.Infrastructure.Excel;
 
 /// <summary>
-/// Reads the fill, font colour and bold of one sheet's cells, and numbers each distinct look so that a cell
+/// Reads the fill, font and borders of one sheet's cells, and numbers each distinct look so that a cell
 /// carries only that number. Theme colours are resolved with their tint, as Excel draws them, and a colour the
 /// number format gives the value, such as red for negative numbers, takes the font colour's place.
 /// </summary>
 /// <param name="gradients">The sheet's cells filled with a gradient, which ClosedXML does not read, by address.</param>
 /// <param name="tables">The sheet's table styles, which colour a table's cells where the cells set no colour.</param>
+/// <param name="usualFontSize">The workbook's usual font size in points, which other sizes are measured against.</param>
 internal sealed class ExcelCellStyles(
-    IXLTheme theme, IReadOnlyDictionary<string, GradientStopColor[]>? gradients = null, ExcelTableStyles? tables = null)
+    IXLTheme theme, IReadOnlyDictionary<string, GradientStopColor[]>? gradients = null, ExcelTableStyles? tables = null,
+    double usualFontSize = 11)
 {
     private static readonly (int R, int G, int B) White = (255, 255, 255);
     private static readonly (int R, int G, int B) Black = (0, 0, 0);
@@ -30,14 +32,61 @@ internal sealed class ExcelCellStyles(
         var value = cell.HasFormula ? cell.CachedValue : cell.Value;
         var format = cell.Style.NumberFormat;
         var numberColor = ExcelNumberFormatColor.For(ExcelCellFormatter.Code(format.Format, format.NumberFormatId), value);
-        return Read(cell.Style, gradient, numberColor, tables?.For(cell)) is { } style ? Number(style) : null;
+        var look = WithBorders(Read(cell.Style, gradient, numberColor, tables?.For(cell)) ?? new CellStyleSnapshot(), cell);
+        return Plain(look) ? null : Number(look);
     }
 
-    /// <summary>The number of a cell's fill when it has no value: font colour and bold do not show without text.</summary>
-    public int? FillId(IXLCell cell)
+    /// <summary>
+    /// The number of a cell's fill and borders when it has no value, such as an input box: the font does not show
+    /// without text.
+    /// </summary>
+    public int? BlankId(IXLCell cell)
     {
         var gradient = gradients?.GetValueOrDefault(cell.Address.ToString()!);
-        return Read(cell.Style, gradient, null, tables?.For(cell))?.Fill is { } fill ? Number(new CellStyleSnapshot(fill)) : null;
+        var look = WithBorders(new CellStyleSnapshot(Read(cell.Style, gradient, null, tables?.For(cell))?.Fill), cell);
+        return Plain(look) ? null : Number(look);
+    }
+
+    private static bool Plain(CellStyleSnapshot look) => look == new CellStyleSnapshot();
+
+    /// <summary>
+    /// The cell's borders. A merged area is drawn from its first cell, so it takes its right edge from the area's
+    /// top-right cell and its bottom edge from the bottom-left one, where Excel keeps them.
+    /// </summary>
+    private CellStyleSnapshot WithBorders(CellStyleSnapshot look, IXLCell cell)
+    {
+        var border = cell.Style.Border;
+        var (right, bottom) = (border, border);
+        if (cell.IsMerged() && cell.MergedRange() is { } merge)
+        {
+            right = merge.FirstRow().LastCell().Style.Border;
+            bottom = merge.LastRow().FirstCell().Style.Border;
+        }
+        return look with
+        {
+            Top = Side(border.TopBorder, border.TopBorderColor),
+            Right = Side(right.RightBorder, right.RightBorderColor),
+            Bottom = Side(bottom.BottomBorder, bottom.BottomBorderColor),
+            Left = Side(border.LeftBorder, border.LeftBorderColor),
+        };
+    }
+
+    private CellBorderSnapshot? Side(XLBorderStyleValues line, XLColor color)
+    {
+        var (width, kind) = line switch
+        {
+            XLBorderStyleValues.None => (0, ""),
+            XLBorderStyleValues.Medium => (2, "solid"),
+            XLBorderStyleValues.Thick => (3, "solid"),
+            XLBorderStyleValues.Double => (3, "double"),
+            XLBorderStyleValues.Dotted or XLBorderStyleValues.Hair => (1, "dotted"),
+            XLBorderStyleValues.Dashed or XLBorderStyleValues.DashDot or XLBorderStyleValues.DashDotDot => (1, "dashed"),
+            XLBorderStyleValues.MediumDashed or XLBorderStyleValues.MediumDashDot or XLBorderStyleValues.MediumDashDotDot
+                or XLBorderStyleValues.SlantDashDot => (2, "dashed"),
+            _ => (1, "solid"),
+        };
+        // A border's automatic colour is black.
+        return width == 0 ? null : new(width, kind, Format(Rgb(color) ?? Black));
     }
 
     private int Number(CellStyleSnapshot style)
@@ -62,10 +111,17 @@ internal sealed class ExcelCellStyles(
         var ownFont = Rgb(style.Font.FontColor);
         var fontColor = numberColor ?? (ownFont is { } own && own != Black ? own : ((int R, int G, int B)?)null)
             ?? (table?.FontColor is { } tableFont ? Rgb(tableFont) : null);
-        bool? bold = style.Font.Bold || table?.Bold == true ? true : null;
+        var font = style.Font;
+        bool? bold = font.Bold || table?.Bold == true ? true : null;
         var shownFill = fill is { } f && f != White ? Format(f) : null;
         var shownFont = fontColor is { } c && c != Black ? Format(c) : null;
-        return shownFill is null && shownFont is null && bold is null ? null : new(shownFill, shownFont, bold);
+        var scale = usualFontSize > 0 ? Math.Round(font.FontSize / usualFontSize, 2) : 1;
+        var look = new CellStyleSnapshot(shownFill, shownFont, bold,
+            font.Italic ? true : null,
+            font.Underline != XLFontUnderlineValues.None ? true : null,
+            font.Strikethrough ? true : null,
+            scale is > 0 and not 1 ? scale : null);
+        return Plain(look) ? null : look;
     }
 
     /// <summary>

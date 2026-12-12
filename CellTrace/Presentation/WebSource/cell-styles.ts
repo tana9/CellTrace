@@ -1,5 +1,5 @@
 'use strict';
-// Excel's cell colours and bold on the sheet: kept readable. Where a mark colours the cell, the fill gives way to it,
+// Excel's cell colours, font and borders on the sheet: kept readable. Where a mark colours the cell, the fill gives way to it,
 // and the text keeps its colour only if it reads on the mark's light background.
 
 /** The colours a cell is drawn with; an absent one leaves the sheet's own. */
@@ -9,11 +9,27 @@ interface CellLook {
   /** Excel's text colour under a mark: the font's own colour when it reads on a light background. */
   markInk?: string;
   bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  strikethrough: boolean;
+  /** The font's size against the sheet's usual size, kept within what a row can show. */
+  fontScale?: number;
+  /** The CSS border of each side, such as `2px solid #000000`; an absent side keeps the grid line. */
+  borders?: CellBorders;
+}
+interface CellBorders {
+  top?: string;
+  right?: string;
+  bottom?: string;
+  left?: string;
 }
 
 /** The sheet's text colour (--ink) and background, for cells that set only one of the two. */
 const sheetInk = '#172d28';
 const sheetPaper = '#ffffff';
+/** Font sizes beyond these shares of the usual size are drawn at the share: rows are too short for more. */
+const smallestFontScale = 0.6;
+const largestFontScale = 2;
 /** Below this contrast the text would be hard to read on its fill, so it turns black or white. */
 const minimumCellContrast = 3;
 
@@ -26,7 +42,27 @@ function cellLook(style: DeepReadonly<WireCellStyle>): CellLook {
     ink = contrastRatio(background, '#000000') >= contrastRatio(background, '#ffffff') ? '#000000' : '#ffffff';
   const markInk =
     style.fontColor && contrastRatio(sheetPaper, style.fontColor) >= minimumCellContrast ? style.fontColor : undefined;
-  return { fill, ink, markInk, bold: style.bold === true };
+  const fontScale =
+    style.fontScale === undefined
+      ? undefined
+      : Math.min(largestFontScale, Math.max(smallestFontScale, style.fontScale));
+  return {
+    fill,
+    ink,
+    markInk,
+    bold: style.bold === true,
+    italic: style.italic === true,
+    underline: style.underline === true,
+    strikethrough: style.strikethrough === true,
+    fontScale,
+    borders: cellBorders(style),
+  };
+}
+function cellBorders(style: DeepReadonly<WireCellStyle>): CellBorders | undefined {
+  const css = (side: DeepReadonly<WireCellBorder> | undefined) =>
+    side && side.width + 'px ' + side.line + ' ' + side.color;
+  const borders = { top: css(style.top), right: css(style.right), bottom: css(style.bottom), left: css(style.left) };
+  return Object.values(borders).some(Boolean) ? borders : undefined;
 }
 /**
  * Puts the look's colours on the cell. The sheet shows them through the `styled` class, and under a mark through the
@@ -36,6 +72,29 @@ function applyCellLook(button: HTMLElement, look: CellLook | undefined) {
   if (look?.fill) button.style.setProperty('--cell-fill', look.fill);
   if (look?.ink) button.style.setProperty('--cell-ink', look.ink);
   if (look?.markInk) button.style.setProperty('--cell-mark-ink', look.markInk);
+  if (look?.fontScale) button.style.setProperty('--cell-font-scale', String(look.fontScale));
+}
+/**
+ * Draws the cell's borders over the grid lines around it. Each side lies on the line it shares with the neighbouring
+ * cell, so a border either cell sets shows the same way.
+ */
+function applyCellBorders(td: HTMLElement, look: CellLook | undefined) {
+  const borders = look?.borders;
+  if (!borders) return;
+  td.className = td.className ? td.className + ' bordered' : 'bordered';
+  for (const side of ['top', 'right', 'bottom', 'left'] as const)
+    if (borders[side]) td.style.setProperty('--border-' + side, borders[side]);
+}
+/** The classes of the look's font: bold, italic, underline, strikethrough and its size. */
+function cellFontClasses(look: CellLook | undefined): string {
+  if (!look) return '';
+  return (
+    (look.bold ? ' bold' : '') +
+    (look.italic ? ' italic' : '') +
+    (look.underline ? ' underline' : '') +
+    (look.strikethrough ? ' strikethrough' : '') +
+    (look.fontScale ? ' scaled' : '')
+  );
 }
 /** WCAG's contrast ratio of two #RRGGBB colours, from 1 to 21. */
 function contrastRatio(a: string, b: string): number {

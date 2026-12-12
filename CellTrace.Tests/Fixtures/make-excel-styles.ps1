@@ -1,6 +1,7 @@
 ﻿param([string]$Out)
 # Excel's ThemeColor 1 is Background 1 (lt1), 2 Text 1 (dk1), 3 Background 2, 4 Text 2, 5 Accent 1.
-# Builds a small workbook with Excel itself, and prints the colours Excel reports for each cell.
+# Builds a small workbook with Excel itself, and prints the colours Excel reports for each cell. Column A holds
+# fills, colours, font styles and borders; C13 is an empty box and C15:D16 a merged area with a thick box around it.
 $excel = New-Object -ComObject Excel.Application
 $excel.Visible = $false
 $excel.DisplayAlerts = $false
@@ -21,7 +22,16 @@ try {
         @{ Label = 'font red bold'; Set = { param($c) $c.Font.Color = (Rgb 255 0 0); $c.Font.Bold = $true } },
         @{ Label = 'font accent2 no fill'; Set = { param($c) $c.Font.ThemeColor = 6 } },
         @{ Label = 'indexed fill 6'; Set = { param($c) $c.Interior.ColorIndex = 6 } },
-        @{ Label = 'plain'; Set = { param($c) } }
+        @{ Label = 'plain'; Set = { param($c) } },
+        @{ Label = 'italic'; Set = { param($c) $c.Font.Italic = $true } },
+        @{ Label = 'double underline'; Set = { param($c) $c.Font.Underline = -4119 } },
+        @{ Label = 'strikethrough'; Set = { param($c) $c.Font.Strikethrough = $true } },
+        @{ Label = 'size 16.5'; Set = { param($c) $c.Font.Size = 16.5 } },
+        @{ Label = 'thin red box'; Set = { param($c) $c.BorderAround(1, 2) | Out-Null; foreach ($edge in 7..10) { $c.Borders.Item($edge).Color = (Rgb 255 0 0) } } },
+        @{ Label = 'medium bottom'; Set = { param($c) $b = $c.Borders.Item(9); $b.LineStyle = 1; $b.Weight = -4138 } },
+        @{ Label = 'double bottom'; Set = { param($c) $c.Borders.Item(9).LineStyle = -4119 } },
+        # Setting an edge sets the neighbour's facing edge too, so this row keeps off the double line above it.
+        @{ Label = 'dashed left, dotted right'; Set = { param($c) $c.Borders.Item(7).LineStyle = -4115; $c.Borders.Item(10).LineStyle = -4118 } }
     )
     for ($i = 0; $i -lt $rows.Count; $i++) {
         $cell = $ws.Cells.Item($i + 1, 1)
@@ -31,6 +41,12 @@ try {
         $hex = { param($v) '#{0:X2}{1:X2}{2:X2}' -f ([int]$v -band 255), (([int]$v -shr 8) -band 255), (([int]$v -shr 16) -band 255) }
         '{0}|pattern={1}|fill={2}|font={3}|bold={4}' -f $rows[$i].Label, $cell.Interior.Pattern, (& $hex $fill), (& $hex $font), $cell.Font.Bold
     }
+    # An empty input box with borders, and a merged area with a thick box around it.
+    $ws.Range('C13').BorderAround(1, 2) | Out-Null
+    $merged = $ws.Range('C15:D16')
+    $merged.Merge()
+    $merged.Value2 = 'merged box'
+    $merged.BorderAround(1, 4) | Out-Null
     $book.SaveAs($Out, 51)
     $book.Close($false)
 }

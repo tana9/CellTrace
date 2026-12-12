@@ -10,7 +10,7 @@ interface GridCell {
   label: string;
   merge?: Bounds;
   item?: CellDto;
-  /** Excel's colours and bold for the cell, if it has any. */
+  /** Excel's colours, font and borders for the cell, if it has any. */
   look?: CellLook;
   title: string;
   /** How many pixels the cell's text may run into the empty cells on its right; 0 keeps it in its cell. */
@@ -120,7 +120,10 @@ function buildGrid(s: ViewerSheet, frame: GridFrame): GridView {
       gridCell.look = gridCell.item?.style === undefined ? undefined : s.looks[gridCell.item.style];
       applyCellLook(gridCell.button, gridCell.look);
       cells.push(gridCell);
-      tr.append(gridCellElement(gridCell, rN, cN));
+      const td = gridCellElement(gridCell, rN, cN);
+      // A hidden column has no width, so its borders would show as stray lines.
+      if (!columnIsHidden(s, j)) applyCellBorders(td, gridCell.look);
+      tr.append(td);
     }
     body.append(tr);
   }

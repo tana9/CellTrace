@@ -67,7 +67,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
     {
         var shapes = new FormulaShapes();
         var tableStyles = new ExcelTableStyles(sheet);
-        var styles = new ExcelCellStyles(sheet.Workbook.Theme, gradients, tableStyles);
+        var styles = new ExcelCellStyles(sheet.Workbook.Theme, gradients, tableStyles, sheet.Workbook.Style.Font.FontSize);
         var cells = sheet.CellsUsed(XLCellsUsedOptions.Contents)
             .Select(cell =>
             {
@@ -88,9 +88,9 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
     }
 
     /// <summary>
-    /// Adds the cells that have a fill but no value, such as coloured input boxes, bands and a table's empty cells, up to
+    /// Adds the cells that have a fill or borders but no value, such as input boxes, bands and a table's empty cells, up to
     /// <see cref="WorkbookLimits.MaximumFilledBlankCellsPerSheet"/> so a sheet formatted to its last row stays small.
-    /// A fill set on a whole row or column, rather than on its cells, is not read.
+    /// A fill or border set on a whole row or column, rather than on its cells, is not read.
     /// </summary>
     private static void AddFilledBlankCells(IEnumerable<IXLCell> candidates, Dictionary<string, CellSnapshot> cells,
         ExcelCellStyles styles, CancellationToken cancellationToken)
@@ -101,7 +101,7 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
             if ((added & 1023) == 0)
                 cancellationToken.ThrowIfCancellationRequested();
             var address = cell.Address.ToString()!;
-            if (cells.ContainsKey(address) || styles.FillId(cell) is not { } style)
+            if (cells.ContainsKey(address) || styles.BlankId(cell) is not { } style)
                 continue;
             if (++added > WorkbookLimits.MaximumFilledBlankCellsPerSheet)
                 break;

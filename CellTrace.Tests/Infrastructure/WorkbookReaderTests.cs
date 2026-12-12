@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -113,14 +113,20 @@ public sealed class WorkbookReaderTests
             return target.CellStyles![target.Cells.Single(c => c.Address == address).Style!.Value];
         };
         Assert.That(looks("売上明細", "A3"), Is.EqualTo(new CellStyleSnapshot("#1F4E78", "#FFFFFF", true)));
-        Assert.That(looks("集計", "B5"), Is.EqualTo(new CellStyleSnapshot("#FFF2CC", Bold: true)));
+        var line = (int width, string kind) => new CellBorderSnapshot(width, kind, "#000000");
+        Assert.That(looks("集計", "B5"), Is.EqualTo(new CellStyleSnapshot("#FFF2CC", Bold: true, Top: line(1, "dotted"),
+            Right: line(1, "solid"), Bottom: line(3, "double"), Left: line(1, "dotted"))), "the total, boxed with a double line below");
+        Assert.That(looks("集計", "A1").FontScale, Is.EqualTo(1.27), "a 14pt title in an 11pt workbook");
+        Assert.That(looks("作業用", "A3").Italic, Is.True);
         Assert.That(looks("集計", "B15"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#C00000")));
         Assert.That(looks("集計", "B22"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#FF0000")), "-760 in red by its number format");
         Assert.That(workbook.Sheets[0].Cells.Single(c => c.Address == "B21").Style, Is.Null, "a positive number stays plain");
         Assert.That(looks("設定", "B3").Fill, Is.Not.Null.And.Not.EqualTo("#FFFFFF"), "a theme colour with its tint");
         var emptyInput = workbook.Sheets.Single(s => s.Name == "設定").Cells.Single(c => c.Address == "B11");
         Assert.That((emptyInput.ValueState, emptyInput.Value), Is.EqualTo((CellValueState.Blank, (string?)null)));
-        Assert.That(looks("設定", "B11"), Is.EqualTo(new CellStyleSnapshot(looks("設定", "B3").Fill)), "an empty cell keeps only its fill");
+        var box = line(1, "solid");
+        Assert.That(looks("設定", "B11"), Is.EqualTo(new CellStyleSnapshot(looks("設定", "B3").Fill, Top: box, Right: box, Bottom: box, Left: box)),
+            "an empty cell keeps only its fill and borders");
         Assert.That(workbook.Names.Any(n => n.Name == "SalesAmounts" && n.SheetScope is null), Is.True);
         var summary = workbook.Sheets[0];
         Assert.That(Enumerable.Single(summary.Cells.Single(c => c.Address == "B16").Analysis!.UnresolvedReferences!), Does.Contain("INDIRECT"));
@@ -543,6 +549,35 @@ public sealed class WorkbookReaderTests
     {
         var sheet = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "Fixtures", "ExcelStyles.xlsx")).Sheets.Single();
         Assert.That(sheet.Cells.Single(c => c.Address == "A12").Style, Is.Null);
+    }
+
+    /// <summary>The font styles and borders Excel saved in Fixtures/ExcelStyles.xlsx (A13:A20, C13, C15:D16).</summary>
+    [Test]
+    public void ReadsFontStylesAndBordersAsExcelSavesThem()
+    {
+        var sheet = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "Fixtures", "ExcelStyles.xlsx")).Sheets.Single();
+        CellStyleSnapshot Look(string address) =>
+            sheet.Cells.Single(c => c.Address == address).Style is { } id ? sheet.CellStyles![id] : new CellStyleSnapshot();
+        var black = (int width, string line) => new CellBorderSnapshot(width, line, "#000000");
+        var red = new CellBorderSnapshot(1, "solid", "#FF0000");
+        var thick = black(3, "solid");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Look("A13"), Is.EqualTo(new CellStyleSnapshot(Italic: true)));
+            Assert.That(Look("A14"), Is.EqualTo(new CellStyleSnapshot(Underline: true)));
+            Assert.That(Look("A15"), Is.EqualTo(new CellStyleSnapshot(Strikethrough: true)));
+            Assert.That(Look("A16"), Is.EqualTo(new CellStyleSnapshot(FontScale: 1.5)));
+            Assert.That(Look("A17"), Is.EqualTo(new CellStyleSnapshot(Top: red, Right: red, Bottom: red, Left: red)));
+            Assert.That(Look("A18"), Is.EqualTo(new CellStyleSnapshot(Top: red, Bottom: black(2, "solid"))),
+                "Excel moves the box's bottom edge above to the top of the cell below");
+            Assert.That(Look("A19"), Is.EqualTo(new CellStyleSnapshot(Top: black(2, "solid"), Bottom: black(3, "double"))));
+            Assert.That(Look("A20"), Is.EqualTo(new CellStyleSnapshot(Top: black(3, "double"), Right: black(1, "dotted"), Left: black(1, "dashed"))));
+            Assert.That(sheet.Cells.Single(c => c.Address == "C13").ValueType, Is.EqualTo(CellValueType.Blank));
+            var box = black(1, "solid");
+            Assert.That(Look("C13"), Is.EqualTo(new CellStyleSnapshot(Top: box, Right: box, Bottom: box, Left: box)));
+            Assert.That(Look("C15"), Is.EqualTo(new CellStyleSnapshot(Top: thick, Right: thick, Bottom: thick, Left: thick)),
+                "a merged area takes its right and bottom edges from its last column and row");
+        });
     }
 
     private static void AssertColour(string? actual, string? expected)
