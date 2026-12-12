@@ -33,7 +33,15 @@ const formulaList = {
     scroll: { top: 0, left: 0 },
     buttons: [],
     revealOnReturn: false,
+    /** The sheet that 表示中のシート stands for now. */
+    scopeSheet: '',
 };
+/**
+ * The sheet filter's value for the sheet being viewed, which the list follows from sheet to sheet. A colon
+ * cannot be part of a sheet name, so it cannot be taken for one.
+ */
+const formulaCurrentSheet = ':current';
+let formulaCurrentSheetOption = null;
 const formulaSheetSelect = $('formula-list-sheet');
 const formulaColumnSelect = $('formula-list-column');
 const formulaQuery = $('formula-list-search');
@@ -57,7 +65,8 @@ function setFormulaListLayout(layout) {
         $('workspace').classList.add('formula-docked');
     else
         $('workspace').classList.remove('formula-docked');
-    $('workbook-view-formulas').setAttribute('aria-pressed', String(layout !== 'hidden'));
+    // The open list closes from its own × button, so the button by the sheet tabs only opens it.
+    $('workbook-view-formulas').hidden = layout !== 'hidden';
     const expand = $('formula-list-expand');
     expand.hidden = book.reportMode;
     expand.setAttribute('aria-pressed', String(layout === 'full'));
@@ -98,6 +107,8 @@ function resetFormulaList() {
     formulaList.scroll = { top: 0, left: 0 };
     formulaList.buttons = [];
     formulaList.revealOnReturn = false;
+    formulaList.scopeSheet = '';
+    formulaCurrentSheetOption = null;
     formulaOnlyWarnings.checked = false;
     formulaQuery.value = '';
     formulaSheetSelect.replaceChildren();
@@ -113,12 +124,40 @@ function formulaListOption(value, label) {
     option.value = value;
     return option;
 }
-function refreshFormulaSheets(inventory) {
-    formulaSheetSelect.replaceChildren(formulaListOption('', '全シート（' + formulaCountText(inventory.total) + '件）'), ...[...inventory.sheets.values()].map(sheet => formulaListOption(sheet.name, sheet.name + (sheet.hidden ? '［非表示］' : '') + '（' + formulaCountText(sheet.rows.length) + '件）')));
-    formulaSheetSelect.value = '';
+/** The list starts on the sheet being viewed; 全シート and each sheet by name stay where they are chosen. */
+function refreshFormulaSheets(inventory, current) {
+    formulaCurrentSheetOption = formulaListOption(formulaCurrentSheet, '');
+    formulaSheetSelect.replaceChildren(formulaCurrentSheetOption, formulaListOption('', '全シート（' + formulaCountText(inventory.total) + '件）'), ...[...inventory.sheets.values()].map(sheet => formulaListOption(sheet.name, sheet.name + (sheet.hidden ? '［非表示］' : '') + '（' + formulaCountText(sheet.rows.length) + '件）')));
+    formulaSheetSelect.value = formulaCurrentSheet;
+    setFormulaScopeSheet(current);
+}
+function setFormulaScopeSheet(name) {
+    formulaList.scopeSheet = name;
+    const count = formulaList.inventory?.sheets.get(name)?.rows.length ?? 0;
+    if (formulaCurrentSheetOption)
+        formulaCurrentSheetOption.textContent = '表示中のシート（' + name + '・' + formulaCountText(count) + '件）';
+}
+function followsCurrentSheet() {
+    return formulaSheetSelect.value === formulaCurrentSheet;
+}
+/** The sheet the list shows, or '' for every sheet. */
+function formulaListSheet() {
+    return followsCurrentSheet() ? formulaList.scopeSheet : formulaSheetSelect.value;
+}
+/**
+ * While the list follows the sheet being viewed, moving to another sheet shows that sheet's formulas. True when
+ * the list was filtered again.
+ */
+function followFormulaScope(target) {
+    if (!formulaList.inventory || !followsCurrentSheet() || formulaList.scopeSheet === target.sheet)
+        return false;
+    setFormulaScopeSheet(target.sheet);
+    refreshFormulaColumns();
+    filterFormulaList(target);
+    return true;
 }
 function refreshFormulaColumns() {
-    const sheet = formulaList.inventory?.sheets.get(formulaSheetSelect.value);
+    const sheet = formulaList.inventory?.sheets.get(formulaListSheet());
     const columns = sheet?.columns ?? formulaList.inventory?.allColumns ?? new Map();
     formulaColumnSelect.replaceChildren(formulaListOption('', '全列'), ...[...columns]
         .sort(([a], [b]) => a - b)
@@ -151,11 +190,11 @@ function showFormulaList() {
     setFormulaListLayout(full ? 'full' : 'docked');
     if (!formulaList.inventory) {
         // Built on first open: a workbook that never shows the list never pays for it.
-        refreshFormulaSheets((formulaList.inventory = buildFormulaInventory(book.sheets.values())));
+        refreshFormulaSheets((formulaList.inventory = buildFormulaInventory(book.sheets.values())), here().sheet);
         refreshFormulaColumns();
         filterFormulaList(here());
     }
-    else {
+    else if (!followFormulaScope(here())) {
         renderFormulaListPage();
     }
     if (formulaList.revealOnReturn) {
@@ -180,7 +219,7 @@ function formulaListIssues(row) {
 /** The filters as the list's controls are set now. */
 function formulaListFilter() {
     return {
-        sheet: formulaSheetSelect.value,
+        sheet: formulaListSheet(),
         column: Number(formulaColumnSelect.value),
         query: foldFormulaQuery(formulaQuery.value.trim()),
         warningsOnly: formulaOnlyWarnings.checked,
@@ -189,7 +228,8 @@ function formulaListFilter() {
 /** The rows that pass the sheet, column, text and warnings filters. */
 function matchingFormulaRows(inventory, filter) {
     const sheet = inventory?.sheets.get(filter.sheet);
-    const groups = sheet ? [sheet] : (inventory?.sheets.values() ?? []);
+    // A named sheet without formulas has no rows; only '' stands for every sheet.
+    const groups = filter.sheet ? (sheet ? [sheet] : []) : (inventory?.sheets.values() ?? []);
     const rows = [];
     for (const group of groups)
         for (const row of group.rows) {
@@ -269,6 +309,18 @@ function setFormulaGroupOpen(group, open, focus = false) {
     if (focus)
         formulaList.buttons[formulaList.active % formulaListPageSize]?.focus({ preventScroll: true });
     revealFormulaListRow();
+    if (formulaList.docked && keepHeader) {
+        // Below the sheet the sheet moves with the selection: to the group's first cell, marking its range. Left
+        // where it was, the list would follow it back into the group.
+        const first = formulaList.rows[formulaList.selected];
+        const label = formulaList.groups[group].label;
+        go(state(first.sheet, first.addr), {
+            record: false,
+            reveal: true,
+            range: label.includes(':') ? rect(label) : null,
+        });
+        return;
+    }
     render();
 }
 function updateFormulaListReviewStatus() {
@@ -319,9 +371,11 @@ function renderFormulaListPager(start, end) {
             ? range + '件 / ' + formulaCountText(cells) + '件'
             : range + '行 / ' + formulaCountText(lines) + '行（数式' + formulaCountText(cells) + '件）';
     $('formula-list-empty').hidden = cells > 0;
-    $('formula-list-empty').textContent = formulaList.inventory?.total
-        ? '条件に一致する数式はありません。'
-        : 'このブックに数式はありません。';
+    $('formula-list-empty').textContent = !formulaList.inventory?.total
+        ? 'このブックに数式はありません。'
+        : followsCurrentSheet() && !formulaList.inventory.sheets.get(formulaList.scopeSheet)?.rows.length
+            ? 'このシートに数式はありません。シートで「全シート」を選ぶとブック全体を表示します。'
+            : '条件に一致する数式はありません。';
     $('formula-list-prev').disabled = start === 0;
     $('formula-list-next').disabled = end >= lines;
 }
@@ -445,6 +499,10 @@ function sameFormulaCell(a, b) {
 function followSheetInFormulaList(target) {
     if (!formulaList.docked)
         return;
+    if (followFormulaScope(target)) {
+        revealFormulaListRow();
+        return;
+    }
     const row = formulaList.indexOf.get(cellId(target.sheet, target.addr));
     if (row === undefined || row === formulaList.selected) {
         markFormulaListRow();
@@ -523,7 +581,8 @@ function revealFormulaListRow() {
 function hasFormulaMatchSearch() {
     return (!!formulaList.inventory &&
         (!!formulaQuery.value.trim() ||
-            !!formulaSheetSelect.value ||
+            // Following the sheet being viewed is where the list starts, not a search to step through with F3.
+            (!!formulaSheetSelect.value && !followsCurrentSheet()) ||
             !!formulaColumnSelect.value ||
             formulaOnlyWarnings.checked));
 }
@@ -558,14 +617,14 @@ function formulaSearchNavigation() {
         move: moveFormulaMatch,
     };
 }
-// One button opens the list and closes it again.
+// The button hides while the list is open, so the focus moves into the list: to its line, or to the filters
+// when no line matches.
 $('workbook-view-formulas').addEventListener('click', () => {
-    if (!formulaList.open && !formulaList.docked) {
-        showFormulaList();
+    showFormulaList();
+    if (!formulaList.open && !formulaList.docked)
         return;
-    }
-    closeFormulaList();
-    render();
+    const line = formulaList.buttons[formulaList.active % formulaListPageSize];
+    (line ?? formulaSheetSelect).focus({ preventScroll: true });
 });
 $('formula-list-open-cell').addEventListener('click', () => {
     const target = inspectedCell();
@@ -621,6 +680,8 @@ function applyFormulaFilters() {
     render();
 }
 formulaSheetSelect.addEventListener('change', () => {
+    if (followsCurrentSheet() && nav.current)
+        setFormulaScopeSheet(nav.current.sheet);
     refreshFormulaColumns();
     applyFormulaFilters();
 });

@@ -728,7 +728,11 @@ setTimeout(()=>{
  a.equal(e('panel').hidden,true);
  elements['workbook-view-formulas'].click();
  a.equal(elements['sheet-view'].hidden,true);
- a.equal(e('sheet').children.at(0).textContent,'全シート（206件）');
+ a.equal(e('sheet').value,':current','the list starts on the sheet being viewed');
+ a.equal(e('sheet').children.at(0).textContent,'表示中のシート（Inputs・0件）');
+ a.equal(e('rows').children.length,0);
+ a.match(e('empty').textContent,/^このシートに数式はありません。/);
+ a.equal(e('sheet').children.at(1).textContent,'全シート（206件）');
  a.equal(e('sheet').children.find(x=>x.value==='Orders').textContent,'Orders（206件）');
  e('sheet').value='Orders';e('sheet').change();
  a.equal(e('column').children.find(x=>x.value==='5').textContent,'E列（205件・E2:E206）');
@@ -775,6 +779,41 @@ setTimeout(()=>{
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: workbook and column counts, bounded formula list, review/search, keyboard, preserved filters and explicit sheet jump');
+
+{
+ run("loadWorkbook({fileName:'Two.xlsx',sheets:listBook.sheets})");
+ const e=key=>elements['formula-list-'+key];
+ elements['workbook-view-formulas'].click();
+ const wasFull=e('expand').attrs['aria-pressed']==='true';
+ if(wasFull) e('expand').click();
+ a.equal(elements['sheet-view'].hidden,false);
+ a.equal(e('sheet').value,':current');
+ a.equal(e('sheet').children[0].textContent,'表示中のシート（Inputs・0件）');
+ a.equal(e('rows').children.length,0);
+ a.equal(elements['formula-match-nav'].hidden,true,'following the sheet is not a search to step through');
+ run("go(state('Orders','E2'))");
+ a.equal(e('sheet').children[0].textContent,'表示中のシート（Orders・206件）','the list follows the sheet');
+ a.equal(e('rows').children.length,100);
+ a.equal(e('count').textContent,'1〜100件 / 206件');
+ e('sheet').value='';e('sheet').change();
+ run("go(state('Inputs','B2'))");
+ a.equal(e('count').textContent,'1〜100件 / 206件','全シート stays when the sheet changes');
+ e('sheet').value='Orders';e('sheet').change();
+ run("go(state('Inputs','B2'))");
+ a.equal(e('count').textContent,'1〜100件 / 206件','a sheet chosen by name stays too');
+ e('sheet').value=':current';e('sheet').change();
+ a.equal(e('rows').children.length,0,'back to the sheet being viewed');
+ e('close').click();
+ run("go(state('Orders','E2'))");
+ elements['workbook-view-formulas'].click();
+ a.equal(e('sheet').children[0].textContent,'表示中のシート（Orders・206件）','reopening shows the sheet now viewed');
+ a.equal(e('rows').children.length,100);
+ // The tests after this one open the list in the layout the earlier ones chose.
+ if(wasFull) e('expand').click();
+ e('close').click();
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: the list starts on the sheet being viewed and follows it, until a sheet or 全シート is chosen');
 
 {
  const shaped=(address,formula,shape,extra={})=>({address,formula,value:'1',valueType:'Number',valueState:'cached',formulaShape:shape,...extra});
@@ -841,6 +880,8 @@ console.log('PASS: neighbouring formulas of one shape share a line that opens, c
  a.equal(f3(),false,'do not intercept F3 without a formula search');
  click('workbook-view-formulas');
  a.equal(elements['formula-match-nav'].hidden,true);
+ elements['formula-list-sheet'].value='';elements['formula-list-sheet'].change();
+ a.equal(elements['formula-match-nav'].hidden,true,'全シート alone is not a search either');
  elements['formula-list-search'].value='SUM(';
  elements['formula-list-search'].input();
  a.equal(result.textContent,'1 / 102件');
@@ -904,6 +945,10 @@ console.log('PASS: single match stepping, F3 and Shift+F3, page/sheet boundaries
  run("go(state('S','F4'))");
  a.deepEqual(marked(),['F4'],'the list follows the sheet, opening the group of a cell that is not its first');
  a.equal(lines().length,8);
+ lines()[2].children[1].children[0].keydown({key:'ArrowLeft',preventDefault(){}});
+ a.equal(lines().length,5,'Left closes the group below the sheet too');
+ a.equal(run('here().addr'),'E4','closing moves the sheet to the group\'s first cell');
+ a.deepEqual(marked(),['E4 ほか2件']);
  run("go(state('S','A1'))");
  a.deepEqual(marked(),[],'a cell without a formula marks no line');
  e('search').value='E7';e('search').input();
@@ -924,13 +969,13 @@ console.log('PASS: single match stepping, F3 and Shift+F3, page/sheet boundaries
  lines()[2].children[1].children[1].keydown({key:'Enter',preventDefault(){}});
  a.equal(run('here().addr'),'E7');
  a.equal(e('panel').hidden,false,'Enter keeps the list below the sheet');
- a.equal(elements['workbook-view-formulas'].attrs['aria-pressed'],'true');
- elements['workbook-view-formulas'].click();
- a.equal(e('panel').hidden,true,'the same button closes the list');
+ a.equal(elements['workbook-view-formulas'].hidden,true,'the open list needs no button to open it'); e('close').click();
+ a.equal(e('panel').hidden,true);
  a.equal(elements['formula-dock-splitter'].hidden,true);
- a.equal(elements['workbook-view-formulas'].attrs['aria-pressed'],'false');
+ a.equal(elements['workbook-view-formulas'].hidden,false,'the button comes back to open the list again');
  elements['workbook-view-formulas'].click();
  a.equal(elements['sheet-view'].hidden,false,'the list reopens below the sheet');
+ a.equal(run('formulaList.buttons[formulaList.active%100].focused'),true,'opening moves the focus to the list\'s line');
  e('expand').click();
  a.equal(elements['sheet-view'].hidden,true);
  a.equal(run('here().addr'),'E7');
@@ -941,7 +986,7 @@ console.log('PASS: single match stepping, F3 and Shift+F3, page/sheet boundaries
  a.equal(e('panel').hidden,true,'the list closes from its own button');
  a.equal(elements['formula-dock-splitter'].hidden,true);
  a.equal(elements['sheet-view'].hidden,false);
- a.equal(elements['workbook-view-formulas'].attrs['aria-pressed'],'false');
+ a.equal(elements['workbook-view-formulas'].hidden,false);
  a.equal(elements['workbook-view-formulas'].focused,true,'the focus goes to the button that reopens the list');
  a.equal(run('here().addr'),'E7','closing keeps the sheet\'s cell');
  elements['workbook-view-formulas'].click();

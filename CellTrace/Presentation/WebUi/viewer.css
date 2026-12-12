@@ -169,7 +169,7 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 .formula-list-pager{justify-content:space-between;color:var(--sub);border-top:1px solid var(--line)}
 .formula-list-empty{padding:12px 14px;font-size:12px}
 @media(max-width:850px){.formula-list-scroll{max-height:380px}}
-@media(forced-colors:active){.formula-list-table tbody tr[data-selected=true] td:first-child{border-bottom:2px solid Highlight}#workbook-view-formulas[aria-pressed=true]{border:2px solid Highlight}}
+@media(forced-colors:active){.formula-list-table tbody tr[data-selected=true] td:first-child{border-bottom:2px solid Highlight}}
 
 #review-toggle,.review-detail,.review-panel{color:#704811;background:#fff9ec;border:1px solid #ebd6a8;border-radius:7px}
 #review-toggle{font-size:11px;font-weight:700}
@@ -184,7 +184,7 @@ footer{margin-top:12px;color:var(--sub);font-size:11px}
 @media(forced-colors:active){.cell.needs-review,.swatch.review{border-inline-start:3px solid CanvasText}}
 
 .check-trigger{font-size:12px;color:var(--accent)}
-.check-trigger:is([aria-expanded=true],[aria-pressed=true]){background:var(--accent-bg);border-color:#a9cfbf}
+.check-trigger[aria-expanded=true]{background:var(--accent-bg);border-color:#a9cfbf}
 .formula-results { background:#f5f9f7; border:1px solid #d4e3dc; border-radius:8px; margin:8px 12px; padding:8px 10px; font-size:12px; }
 .formula-results-head { display:flex; align-items:center; justify-content:space-between; gap:6px; }
 .formula-results h2 { font-size:14px; margin:0; }
