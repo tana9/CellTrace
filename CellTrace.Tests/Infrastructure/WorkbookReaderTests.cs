@@ -95,7 +95,25 @@ public sealed class WorkbookReaderTests
         var workbook = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"));
         Assert.That(workbook.Sheets.Length, Is.EqualTo(4));
         Assert.That(workbook.Sheets.Where(sheet => sheet.IsHidden).Select(sheet => sheet.Name), Is.EqualTo(["作業用"]));
-        Assert.That(workbook.Sheets[0].ColumnWidths, Is.EqualTo([new ColumnWidthSnapshot(1, 5, 19.710625)]));
+        // ClosedXML saves each width with Excel's 0.71 character padding added.
+        var widths = (string sheet) => workbook.Sheets.Single(s => s.Name == sheet).ColumnWidths;
+        Assert.That(widths("集計"), Is.EqualTo([new ColumnWidthSnapshot(1, 1, 30.710625), new ColumnWidthSnapshot(2, 2, 14.710625)]));
+        Assert.That(widths("売上明細"), Is.EqualTo([
+            new ColumnWidthSnapshot(1, 1, 12.710625), new ColumnWidthSnapshot(2, 2, 10.710625),
+            new ColumnWidthSnapshot(3, 3, 7.710625), new ColumnWidthSnapshot(4, 5, 12.710625),
+            new ColumnWidthSnapshot(6, 6, 9.140625, IsHidden: true), new ColumnWidthSnapshot(7, 9, 9.710625)]));
+        var work = workbook.Sheets.Single(s => s.Name == "作業用");
+        Assert.That((work.ColumnWidths, work.DefaultColumnWidth, work.DefaultColumnWidthIsOpenXml),
+            Is.EqualTo((Array.Empty<ColumnWidthSnapshot>(), 16.710625, true)));
+        var looks = (string sheet, string address) =>
+        {
+            var target = workbook.Sheets.Single(s => s.Name == sheet);
+            return target.CellStyles![target.Cells.Single(c => c.Address == address).Style!.Value];
+        };
+        Assert.That(looks("売上明細", "A3"), Is.EqualTo(new CellStyleSnapshot("#1F4E78", "#FFFFFF", true)));
+        Assert.That(looks("集計", "B5"), Is.EqualTo(new CellStyleSnapshot("#FFF2CC", Bold: true)));
+        Assert.That(looks("集計", "B15"), Is.EqualTo(new CellStyleSnapshot(FontColor: "#C00000")));
+        Assert.That(looks("設定", "B3").Fill, Is.Not.Null.And.Not.EqualTo("#FFFFFF"), "a theme colour with its tint");
         Assert.That(workbook.Names.Any(n => n.Name == "SalesAmounts" && n.SheetScope is null), Is.True);
         var summary = workbook.Sheets[0];
         Assert.That(Enumerable.Single(summary.Cells.Single(c => c.Address == "B16").Analysis!.UnresolvedReferences!), Does.Contain("INDIRECT"));

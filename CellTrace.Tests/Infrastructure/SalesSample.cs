@@ -104,9 +104,8 @@ internal static class SalesSample
         settings.Cell("B6").FormulaA1 = "B3+1";
         summary.Range("B3:B13").Style.NumberFormat.Format = "#,##0";
         summary.Cell("B18").Style.NumberFormat.Format = "#,##0";
-        foreach (var ws in book.Worksheets) ws.Columns(1, 5).Width = 19;
-        sales.Range("A3:E3").Style.Font.Bold = true;
-        summary.Range("A5:B5").Style.Font.Bold = true;
+        Widths(book);
+        Colours(summary, sales, settings, work);
         book.SaveAs(path, new SaveOptions { EvaluateFormulasBeforeSaving = true });
         ApplyReadOnlyExamples(path);
     }
@@ -144,6 +143,51 @@ internal static class SalesSample
         var sheet = sheets.Elements<Sheet>().Single(item => item.Name?.Value == name);
         return ((WorksheetPart)workbook.GetPartById(sheet.Id!.Value!)).Worksheet
             ?? throw new InvalidOperationException("サンプルのシートがありません: " + name);
+    }
+
+    /// <summary>
+    /// Column widths that differ from column to column, so the viewer shows it restores them: wide label columns,
+    /// narrow number columns, a hidden column and a sheet with its own default width.
+    /// </summary>
+    private static void Widths(XLWorkbook book)
+    {
+        var summary = book.Worksheet("集計");
+        summary.Column("A").Width = 30;
+        summary.Column("B").Width = 14;
+        var sales = book.Worksheet("売上明細");
+        sales.Column("A").Width = 12;
+        sales.Column("B").Width = 10;
+        sales.Column("C").Width = 7;
+        sales.Columns("D:E").Width = 12;
+        // An empty column hidden in Excel: the viewer leaves it out too.
+        sales.Column("F").Hide();
+        sales.Columns("G:I").Width = 9;
+        var settings = book.Worksheet("設定");
+        settings.Column("A").Width = 26;
+        settings.Column("B").Width = 12;
+        // No column of its own: the sheet's default width sets them all.
+        book.Worksheet("作業用").ColumnWidth = 16;
+    }
+
+    /// <summary>
+    /// Fills, font colours and bold as a workbook commonly uses them: headings, input cells in a theme colour,
+    /// the total, an error and a muted note.
+    /// </summary>
+    private static void Colours(IXLWorksheet summary, IXLWorksheet sales, IXLWorksheet settings, IXLWorksheet work)
+    {
+        var header = sales.Range("A3:E3").Style;
+        header.Font.Bold = true;
+        header.Fill.BackgroundColor = XLColor.FromHtml("#1F4E78");
+        header.Font.FontColor = XLColor.White;
+        sales.Range("C4:D7").Style.Fill.BackgroundColor = XLColor.FromTheme(XLThemeColor.Accent1, 0.8);
+        sales.Cell("G3").Style.Font.Bold = true;
+        sales.Range("I4:I6").Style.Fill.BackgroundColor = XLColor.FromHtml("#FCE4D6");
+        settings.Range("B3:B8").Style.Fill.BackgroundColor = XLColor.FromTheme(XLThemeColor.Accent1, 0.8);
+        var total = summary.Range("A5:B5").Style;
+        total.Font.Bold = true;
+        total.Fill.BackgroundColor = XLColor.FromHtml("#FFF2CC");
+        summary.Range("A15:B15").Style.Font.FontColor = XLColor.FromHtml("#C00000");
+        work.Range("A3:B3").Style.Font.FontColor = XLColor.FromTheme(XLThemeColor.Text1, 0.5);
     }
 
     private static void Title(IXLWorksheet sheet, string value, string address)
