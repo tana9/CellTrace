@@ -114,22 +114,29 @@ function emptyEdgeAddress(point, step, sheet, hidden) {
     const column = dc > 0 ? visibleColumn(usedEdge ? used.c2 : 16384, -1, hidden) : point.c;
     return selectionAddress(a1(row, column), sheet.merges);
 }
-/** PgUp or PgDn: a page of rows that show, passing over hidden ones, stopping at the sheet's first or last row. */
-function pageAddress(point, direction, pageRows, sheet, hidden) {
+/**
+ * PgUp or PgDn: as many rows as fit in a screen by their heights, at least one, passing over hidden ones and
+ * stopping at the sheet's first or last row.
+ */
+function pageAddress(point, direction, page, sheet, hidden) {
     let row = point.r;
-    for (let moved = 0; moved < pageRows;) {
-        const next = row + direction;
+    for (let moved = 0, used = 0;;) {
+        let next = row + direction;
+        while (next >= 1 && next <= 1048576 && hidden.row(next))
+            next += direction;
         if (next < 1 || next > 1048576)
             break;
+        used += page.height(next);
+        if (moved > 0 && used > page.space)
+            break;
         row = next;
-        if (!hidden.row(row))
-            moved++;
+        moved++;
     }
     row = hidden.row(row) ? visibleRow(row, direction === 1 ? -1 : 1, hidden) : row;
     return selectionAddress(a1(row, point.c), sheet.merges);
 }
 /** The cell that Home, Ctrl+Home, Ctrl+End, PgUp, PgDn or Ctrl+arrow moves to, or null for other keys. */
-function keyboardTargetAddress(key, ctrl, point, sheet, pageRows, hidden = noHiddenLines) {
+function keyboardTargetAddress(key, ctrl, point, sheet, page, hidden = noHiddenLines) {
     const at = (r, c) => selectionAddress(ab(Math.min(16384, Math.max(1, c))) + Math.min(1048576, Math.max(1, r)), sheet.merges);
     const first = visibleColumn(1, 1, hidden);
     if (key === 'Home')
@@ -141,7 +148,7 @@ function keyboardTargetAddress(key, ctrl, point, sheet, pageRows, hidden = noHid
             : at(visibleRow(1, 1, hidden), first);
     }
     if ((key === 'PageUp' || key === 'PageDown') && !ctrl)
-        return pageAddress(point, key === 'PageUp' ? -1 : 1, pageRows, sheet, hidden);
+        return pageAddress(point, key === 'PageUp' ? -1 : 1, page, sheet, hidden);
     const step = arrowSteps.get(key);
     return step && ctrl ? dataEdgeAddress(point, step, sheet, hidden) : null;
 }
@@ -177,5 +184,5 @@ function gridKeyTarget(e, point, sheet) {
     const hidden = { row: row => rowIsHidden(sheet, row), column: column => columnIsHidden(sheet, column) };
     return step && !e.ctrlKey
         ? nextGridAddress(point, step, sheet.merges, hidden)
-        : keyboardTargetAddress(e.key, e.ctrlKey, point, sheet, gridCapacity.rows, hidden);
+        : keyboardTargetAddress(e.key, e.ctrlKey, point, sheet, { space: gridCapacity.rowSpace, height: row => rowHeight(sheet, row) }, hidden);
 }

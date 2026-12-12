@@ -28,7 +28,13 @@ interface GridView {
   rowHeads: Map<number, HTMLElement>;
   columnHeads: Map<number, HTMLElement>;
 }
-let gridCapacity = { rows: 22, columns: 10 };
+/**
+ * How many rows of the usual height and columns fit on screen, and the rows' space in pixels. The window of cells
+ * holds more rows where they are low or hidden, so that the rows that show still fill the space.
+ */
+let gridCapacity = { rows: 22, columns: 10, rowSpace: 22 * gridRowHeight };
+/** The most rows a window holds, hidden ones included, to keep the table's size bounded. */
+const maximumGridRows = 300;
 // The cells on screen. Moving inside the same window only redecorates them instead of rebuilding the table.
 let grid: GridView | null = null;
 
@@ -40,9 +46,13 @@ function getGridCapacity(columnWidth = defaultColumnWidth) {
       ? sheetScrollHeight(scroll)
       : NaN;
   // Keep the usual window at 22 × 10; show more cells when there is space without making the DOM unbounded.
+  const rows = Number.isFinite(height)
+    ? Math.min(100, Math.max(22, Math.ceil((height - gridRowHeight) / gridRowHeight)))
+    : 22;
   return {
-    rows: Number.isFinite(height) ? Math.min(100, Math.max(22, Math.ceil((height - 28) / 28))) : 22,
+    rows,
     columns: Math.min(32, Math.max(10, Math.ceil((scroll.clientWidth - rowHeadingWidth) / columnWidth) || 10)),
+    rowSpace: rows * gridRowHeight,
   };
 }
 /**
@@ -53,16 +63,29 @@ function sheetScrollHeight(scroll: HTMLElement): number {
   const cap = parseFloat(getComputedStyle(scroll).maxHeight);
   return Number.isFinite(cap) ? cap : scroll.clientHeight || NaN;
 }
-function gridWindow(p: CellPosition) {
-  const { rows, columns } = gridCapacity;
-  const r0 = p.r <= rows ? 1 : Math.min(1048577 - rows, p.r - 5);
+function gridWindow(sheet: ViewerSheet, p: CellPosition) {
+  const { rows: usualRows, columns, rowSpace } = gridCapacity;
+  const r0 = p.r <= usualRows ? 1 : Math.min(1048577 - usualRows, p.r - 5);
   const c0 = p.c <= columns ? 1 : Math.min(16385 - columns, p.c - 3);
-  return { r0, c0, rows, columns };
+  return { r0, c0, rows: windowRows(sheet, r0, usualRows, rowSpace), columns };
+}
+/**
+ * The rows the window holds from r0: at least the usual number, and more while the rows so far, low or hidden ones
+ * among them, are too few to fill the space.
+ */
+function windowRows(sheet: ViewerSheet, r0: number, usualRows: number, rowSpace: number) {
+  let rows = 0,
+    filled = 0;
+  while (r0 + rows <= 1048576 && rows < maximumGridRows && (rows < usualRows || filled < rowSpace)) {
+    filled += rowHeight(sheet, r0 + rows);
+    rows++;
+  }
+  return rows;
 }
 function drawCurrentGrid(sheet: ViewerSheet, point: CellPosition) {
   gridCapacity = getGridCapacity(sheet.defaultColumnWidthPx);
   const { addr } = here();
-  const frame = gridWindow(point);
+  const frame = gridWindow(sheet, point);
   if (
     !grid ||
     grid.sheet !== sheet ||

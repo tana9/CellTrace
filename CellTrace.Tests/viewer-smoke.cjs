@@ -128,6 +128,26 @@ console.log('PASS: arrows, Ctrl+arrows, Home and Ctrl+End pass over hidden colum
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: row heights in proportion, hidden rows collapsed and passed over by the keyboard');
+// The window and a page follow the rows' heights: hidden and low rows add rows, tall ones make a page shorter.
+{
+ const at=address=>{elements.address.value=address;elements.jump.submit({preventDefault(){}});};
+ const selected=()=>elements.selected.textContent;
+ const cell=(address,value)=>({address,value,valueType:'Text',valueState:'input'});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Heights.xlsx',sheets:[{name:'S',mergedRanges:[],defaultRowHeight:15,
+  rowHeights:[{firstRow:1,lastRow:1,height:15,isHidden:true},{firstRow:3,lastRow:4,height:15,isHidden:true},{firstRow:6,lastRow:6,height:3,isHidden:false}],
+  cells:[cell('A2','first')]},{name:'T',mergedRanges:[],defaultRowHeight:15,
+  rowHeights:[{firstRow:3,lastRow:10,height:30,isHidden:false}],cells:[cell('A1','first')]}]})})`);
+ at('S!A2');
+ // 22 rows of 28px fill 616px; three hidden rows and a 6px row leave 510px, so four more rows come in.
+ a.equal(run('grid.rows'),26,'hidden and low rows make room for more rows in the window');
+ a.equal(elements.grid.children[2].children.length,26);
+ at('T!A1');
+ a.equal(run('grid.rows'),22,'tall rows keep the usual window');
+ key('PageDown');a.equal(selected(),'T!A15','a page holds as many rows as fit by height: 28px, eight of 56px and five of 28px');
+ key('PageUp');a.equal(selected(),'T!A1');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: the window and PgUp/PgDn follow the rows\' heights');
 
 // Excel-style jumps on 集計, whose column B starts with runs of filled cells between blanks (B3:B5, B7, B9:B13).
 {
