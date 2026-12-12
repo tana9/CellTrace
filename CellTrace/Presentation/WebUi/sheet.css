@@ -1,0 +1,61 @@
+/* The sheet: its grid and cells with their marks, the sheet tabs and list, and the legend. */
+.legend{color:var(--sub);font-size:11px;display:grid;gap:6px}.legend span{display:inline-flex;align-items:center;gap:5px}
+.swatch{width:9px;height:9px;border:1px solid #178262;border-radius:2px;background:var(--accent-bg)}.swatch.ref{border-color:#3683bd;background:var(--link-bg)}.swatch.dependent{border:1px dashed var(--dependent);background:var(--dependent-bg)}.swatch.review{border-color:#d9e3de;background:#fff;box-shadow:inset 3px 0 #ca801c}.swatch.note{position:relative;border-color:#d9e3de;background:#fff}.swatch.note::after{content:"";position:absolute;top:-1px;right:-1px;border-top:6px solid #7455a7;border-left:6px solid transparent}
+.grid{border-spacing:0;table-layout:fixed;isolation:isolate}.grid thead{position:sticky;top:0;z-index:3}.grid td,.grid th{border-right:1px solid var(--line);border-bottom:1px solid var(--line);height:28px;padding:0}
+.grid th{background:#f0f5f2;color:#4e685d;font-size:11px;font-weight:650;text-align:center}.grid th:first-child{width:41px;position:sticky;left:0;z-index:2}.grid thead th:first-child{z-index:4}.grid th.active-head{background:#dcf0e5;color:#04563f;font-weight:750}
+.grid td{background:#fff}.grid .merged{background:#eaf3ee}.grid .sum{color:#0b5241;font-weight:660}
+.cell{width:100%;height:27px;border:0;border-radius:0;background:transparent;padding:1px 7px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.cell.number{text-align:right;font-variant-numeric:tabular-nums}.cell:hover{background:#f1f7f3}.cell.ref{background:var(--link-bg);box-shadow:inset 0 0 0 1px #4b8dbb}.cell.selected{box-shadow:inset 0 0 0 2px #087354;background:var(--accent-bg)}.cell.selected.ref{box-shadow:inset 0 0 0 2px #087354,inset 0 0 0 4px #a4cbe7}.cell.dependent{background:var(--dependent-bg);outline:1px dashed var(--dependent);outline-offset:-2px}.cell:focus-visible{outline-offset:-3px}.merged .cell{font-weight:700}
+/* Text runs over the empty cells on its right as in Excel; clicks there still reach those cells. */
+.cell-text{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell.spills{overflow:visible}.cell.spills .cell-text{position:relative;z-index:1;width:max-content;max-width:calc(100% + var(--spill,0px));pointer-events:none}
+.cell.jump-target{--jump-outline:#00593f;animation:jump-target-outline .65s ease-out}
+@keyframes jump-target-outline{
+  0%,25%{outline:4px solid var(--jump-outline);outline-offset:-4px}
+  100%{outline:4px solid transparent;outline-offset:-4px}
+}
+@media(prefers-reduced-motion:reduce){.cell.jump-target{animation-timing-function:steps(1,end)}}
+@media(forced-colors:active){.cell.jump-target{--jump-outline:Highlight}}
+.sheet-foot{background:#fbfdfb;border-top:1px solid var(--rule)}.tabs{display:flex;align-items:center;gap:6px;overflow:auto;padding:8px 11px}.tabs button{flex:none;white-space:nowrap;font-size:12px;border-color:transparent;background:transparent;color:#4a655a}.tabs button[aria-current=true]{background:var(--accent-bg);color:#055c44;border-color:#a9cfbf;font-weight:700}
+/* The visible range and short notices sit in the sheet tabs' row, before 数式一覧. */
+.status{flex:0 1 auto;min-width:0;padding-inline:8px;font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs button.has-reference::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:6px;border-radius:50%;background:var(--link);vertical-align:middle}
+/* Dependents: a ring instead of a dot, so the two marks differ in shape as well as colour; both make a ringed dot. */
+.tabs button.has-dependent::after,.sheet-list-item.has-dependent::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:6px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--dependent);vertical-align:middle}
+.tabs button.has-reference.has-dependent::after,.sheet-list-item.has-reference.has-dependent::after{box-shadow:0 0 0 1.5px var(--dependent)}
+@media(forced-colors:active){.tabs button.has-reference::after{background:LinkText;forced-color-adjust:none}.tabs button.has-dependent::after,.sheet-list-item.has-dependent::after{forced-color-adjust:none;box-shadow:inset 0 0 0 1.5px CanvasText}.tabs button.has-reference.has-dependent::after,.sheet-list-item.has-reference.has-dependent::after{box-shadow:0 0 0 1.5px CanvasText}}
+.grid thead th[scope=col]{position:relative;user-select:none}
+.column-resizer{position:absolute;top:0;bottom:0;right:0;width:10px;cursor:col-resize;touch-action:none}
+.column-resizer:hover,.column-resizer:active{background:#08735436}
+.scroll.resizing,.scroll.resizing *{cursor:col-resize;user-select:none}
+.cell.has-annotation{position:relative;padding-right:11px}.cell.has-annotation::after{content:"";position:absolute;top:0;right:0;border-top:7px solid #7455a7;border-left:7px solid transparent;pointer-events:none}
+.sheet-legend{position:relative}
+.sheet-legend summary{cursor:pointer;padding:5px 6px;font-size:12px;white-space:nowrap;color:var(--sub)}
+.sheet-legend summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* The sources and dependents rows switch their highlight; an off row is struck through as well as dimmed. */
+.legend-toggle{display:inline-flex;align-items:center;gap:5px;margin:-3px -5px;padding:3px 5px;border:0;border-radius:5px;background:none;color:inherit;font-size:inherit;text-align:start}.legend-toggle:hover{background:#f1f8f4}.legend-toggle[aria-pressed=false]{color:#7a8c86;text-decoration:line-through}.legend-toggle[aria-pressed=false] .swatch{opacity:.35}
+.sheet-legend .legend{position:absolute;z-index:22;inset-inline-end:0;top:calc(100% + 4px);min-width:182px;max-width:calc(100vw - 26px);padding:9px;background:var(--white);border:1px solid var(--rule);border-radius:8px;box-shadow:0 8px 24px #17372b29}
+.panel:has(.sheet-legend[open]){overflow:visible}
+.cell.needs-review{box-shadow:inset 3px 0 #ca801c}.cell.selected.needs-review{box-shadow:inset 0 0 0 2px #087354,inset 5px 0 #ca801c}
+/* Forced colors drop box-shadow, so the review mark becomes a border there. */
+@media(forced-colors:active){.cell.needs-review,.swatch.review{border-inline-start:3px solid CanvasText}}
+.sheet-foot{position:relative}.sheet-row{display:flex;align-items:center;min-width:0}.sheet-row .tabs{flex:1;min-width:0}
+.sheet-list-toggle{--icon:var(--icon-sheet-list);margin-left:11px}
+.sheet-list-toggle[aria-expanded=true]{background:var(--accent-bg);color:#055c44;border-color:#a9cfbf}
+.sheet-list{position:absolute;left:11px;bottom:calc(100% - 4px);z-index:20;width:min(300px,calc(100% - 22px));background:var(--white);border:1px solid var(--rule);border-radius:10px;box-shadow:0 8px 24px #17372b29;padding:8px}
+.sheet-list input{width:100%;box-sizing:border-box;margin:0 0 6px}
+.sheet-list-items{max-height:min(320px,50vh);overflow:auto;display:flex;flex-direction:column;gap:2px}
+.sheet-list-item{text-align:left;border-color:transparent;background:transparent;color:#2f4a40;font-size:12px;overflow-wrap:anywhere}
+.sheet-list-item:hover,.sheet-list-item:focus-visible{background:#eef6f2}
+.sheet-list-item[aria-current=true]{background:var(--accent-bg);color:#055c44;font-weight:700}
+.sheet-list-item.has-reference::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:6px;border-radius:50%;background:var(--link);vertical-align:middle}
+.sheet-list-items p{margin:4px 6px;color:var(--sub);font-size:12px}
+/* A sheet hidden in Excel: an eye with a stroke through it, and muted italic text. */
+.hidden-sheet{font-style:italic;color:#6b7f76}
+.hidden-sheet::before{content:"";display:inline-block;width:13px;height:13px;margin-inline-end:4px;vertical-align:-2px;background:currentColor;-webkit-mask:var(--hidden-sheet-icon) center/contain no-repeat;mask:var(--hidden-sheet-icon) center/contain no-repeat}
+:root{--hidden-sheet-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4'%3E%3Cpath d='M1.5 8S3.9 3.5 8 3.5 14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z'/%3E%3Ccircle cx='8' cy='8' r='2'/%3E%3Cpath d='M2.5 2.5l11 11' stroke-width='1.6'/%3E%3C/svg%3E")}
+@media(forced-colors:active){.hidden-sheet::before{forced-color-adjust:none;background:CanvasText}}
+/* A pinned cell: a blue corner at the top left, apart from the comment's corner at the top right. */
+.cell.pinned{position:relative}.cell.pinned::before,.swatch.pin::before{content:"";position:absolute;top:0;left:0;border-top:11px solid #2f6fae;border-right:11px solid transparent;pointer-events:none}
+.swatch.pin{position:relative;overflow:hidden;border-color:#d9e3de;background:#fff}.swatch.pin::before{border-top-width:6px;border-right-width:6px}
+@media(forced-colors:active){.cell.pinned::before,.swatch.pin::before{border-top-color:CanvasText}}

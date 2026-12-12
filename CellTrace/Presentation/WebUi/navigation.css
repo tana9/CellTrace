@@ -1,0 +1,41 @@
+/* Getting around: the jump bar, the search results, the search's step bar and the history. */
+.bar{padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}.actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.actions label{font-size:11px;color:var(--sub);font-weight:650;margin-left:4px}
+#address{width:164px}.cell-search{margin-top:8px;padding:6px;border:1px solid var(--rule);border-radius:8px;background:#f8fbf9}
+.search-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 3px;font-size:12px;overflow-wrap:anywhere}
+.search-header button{padding:1px 6px}
+#search-results{list-style:none;margin:0;padding:0;max-height:164px;overflow:auto}
+.search-result{display:flex;width:100%;align-items:center;gap:12px;margin:2px 0;text-align:left;font-size:12px}
+.search-result strong{min-width:100px;color:var(--accent)}.search-result span{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search-result .search-kind{flex:none;padding:0 6px;border-radius:3px;background:var(--link-bg);color:var(--link);font-size:11px}
+.search-result .search-formula{font-family:Consolas,"Segoe UI",monospace}
+.search-more button{margin:6px 0 2px;font-size:12px}
+/* The jump controls and the sheet's own tools share one row; the tools wrap below it when the row is narrow. */
+.bar-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.bar-row #jump{flex:1 1 auto;min-width:0}
+.sheet-tools{display:flex;align-items:center;gap:6px;margin-inline-start:auto}
+@media(max-width:340px){.bar-row{column-gap:3px}.sheet-tools{gap:2px}}
+.formula-match-nav{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:6px 12px;border-bottom:1px solid var(--rule);background:#f2f8f5;font-size:12px;color:var(--sub)}
+.formula-match-label{font-weight:700;color:var(--accent)}
+.formula-match-query{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.formula-match-query:empty{display:none}
+#formula-match-position{min-width:74px;text-align:center;font-variant-numeric:tabular-nums}
+.panel:has(#history-panel:not([hidden])){overflow:visible}
+.history-controls{position:relative;display:inline-flex;align-items:center;gap:6px}
+.icon-button.history-toggle{width:26px;--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.history-toggle[aria-expanded=true]{background:var(--accent-bg)}
+@media(max-width:520px){
+  .bar{padding-inline:8px}
+  .history-controls{gap:3px}
+  #address{flex:1 1 58px;min-width:58px}
+  #origin{padding-inline:6px}
+}
+@media(min-width:370px) and (max-width:520px){
+  #jump{display:grid;grid-template-columns:auto auto minmax(44px,1fr) auto;gap:4px}
+  #address{width:100%;min-width:0}
+}
+#history-panel{position:absolute;inset-inline-start:0;top:calc(100% + 5px);z-index:21;width:min(260px,calc(100vw - 32px));max-height:min(300px,45vh);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:#fff;border:1px solid var(--rule);border-radius:9px;padding:6px;box-shadow:0 8px 24px #17372b29}
+.history-section{display:grid;gap:2px}
+.history-section+.history-section{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.history-section p{margin:3px 7px;font-size:11px;color:var(--sub);font-weight:650}
+.history-section button{text-align:start;border-color:transparent;overflow-wrap:anywhere}
+.history-section button:focus-visible{outline-offset:-2px}

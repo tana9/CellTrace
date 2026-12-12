@@ -125,7 +125,7 @@ elements.tabs.children.find(x=>x.textContent==='設定').click();a.equal(colWidt
 elements.tabs.children.find(x=>x.textContent==='集計').click();a.equal(colWidth(),'152px');
 resizeHandle().dblclick();a.equal(colWidth(),'92px');
 a.equal(fs.readFileSync('CellTrace/App.xaml','utf8').includes('ThemeMode="Light"'),true);
-const css=fs.readFileSync('CellTrace/Presentation/WebUi/viewer.css','utf8');
+const css=fs.readdirSync('CellTrace/Presentation/WebUi').filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync('CellTrace/Presentation/WebUi/'+f,'utf8')).join('\n');
 a.match(css,/color-scheme:only light/);a.doesNotMatch(css,/prefers-color-scheme/);
 console.log('PASS: column drag, per-sheet width and reset, fixed light appearance');
 const sheetKey = (key,mods={}) => {
@@ -1105,7 +1105,7 @@ console.log('PASS: the list below the sheet moves the sheet, follows it, resizes
 console.log('PASS: compact sheet status, one-click check results and on-demand explanations');
 {
  const html=fs.readFileSync('CellTrace/Presentation/WebUi/Viewer.html','utf8');
- const css=fs.readFileSync('CellTrace/Presentation/WebUi/viewer.css','utf8');
+ const css=fs.readdirSync('CellTrace/Presentation/WebUi').filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync('CellTrace/Presentation/WebUi/'+f,'utf8')).join('\n');
  for (const [id,glyph] of [['formula-match-prev','match-prev'],['formula-match-next','match-next'],['back','history-back'],['forward','history-forward'],['formula-results-close','panel-close']]) {
   const tag=html.match(new RegExp('<button(?=[^>]*id="'+id+'")[^>]*></button>'))?.[0];
   a.ok(tag,'icon-only control exists: '+id);
@@ -1119,7 +1119,7 @@ console.log('PASS: compact sheet status, one-click check results and on-demand e
 }
 console.log('PASS: named search and history icons and reachable close action');
 {
- const css=fs.readFileSync('CellTrace/Presentation/WebUi/viewer.css','utf8');
+ const css=fs.readdirSync('CellTrace/Presentation/WebUi').filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync('CellTrace/Presentation/WebUi/'+f,'utf8')).join('\n');
  a.match(css,/\.celltrace-report :is\(#sheet-scroll,#formula-list-scroll[^)]*\)\{max-height:none\}/);
  ctx.scrollFixture={
   area:{scrollTop:0,scrollLeft:0,clientHeight:80,clientWidth:100,getBoundingClientRect:()=>({left:0,top:0})},

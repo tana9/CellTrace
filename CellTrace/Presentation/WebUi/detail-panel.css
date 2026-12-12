@@ -1,0 +1,51 @@
+/* The detail panel: the selected cell's value, formulas, comments, references, trace and pins. */
+.inspector-body{padding:10px 14px 14px}
+.selection-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:8px}
+.summary{background:#f5faf7;border-left:3px solid #b7d9ca;border-radius:0 7px 7px 0;padding:5px 10px 7px;margin:0 0 12px}
+.summary[data-state=missingCache]{background:#fff8ea;border-color:#b5731b}
+#selected{font-family:Consolas,"Segoe UI",monospace;color:var(--accent);font-size:14px;overflow-wrap:anywhere}
+.amount{font-variant-numeric:tabular-nums;font-size:clamp(22px,2.5vw,31px);font-weight:700;line-height:1.23;margin:5px 0 2px;overflow-wrap:anywhere}.value-status{color:var(--sub);font-size:11px}.section-label{display:block;margin:0;font-size:12px;font-weight:680;color:#34544a}.formula{margin:4px 0 13px;background:#f4f7f6;border:1px solid #e1e9e5;border-radius:7px;padding:8px 9px;overflow-wrap:anywhere;font:12px/1.6 Consolas,"Segoe UI",monospace;color:#243f36;max-height:130px;overflow:auto}
+.segment{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#edf2ef;border:1px solid #e0e9e3;border-radius:8px;padding:3px}.segment button{background:transparent;border-color:transparent;color:#466357;font-size:12px}.segment button[aria-pressed=true]{background:white;color:#075b45;font-weight:700;border-color:#c5ddd1;box-shadow:0 1px 3px #17372b12}
+.impact-pager{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:8px;color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}.impact-pager button{font-size:11px;padding:4px 7px}.impact-pager button+button{margin-left:4px}
+.links{border-collapse:collapse;width:100%;margin:7px 0 0;text-align:left}.links th,.links td{padding:6px 5px;border-bottom:1px solid var(--line);vertical-align:top}.links th{font-size:11px;color:var(--sub)}.links td:last-child{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.links th:last-child{text-align:right}.links td[colspan]{text-align:left;color:var(--sub)}.links button{color:#075e4b;text-align:left;font-size:12px;overflow-wrap:anywhere;max-width:100%;border-color:#d5e7de;background:#f8fcfa}
+.notice{background:#fff8eb;border:1px solid #efdfbb;border-radius:7px;padding:7px 8px;margin-top:10px;color:#6a4b1d;font-size:11px;overflow-wrap:anywhere}.notice:empty{display:none}
+.formula-preview{background:#eef7f2;border-color:#d1e6db;margin-bottom:4px}
+.inline-help{margin:2px 0 9px;font-size:11px;color:var(--sub)}
+.inline-help summary{width:max-content;cursor:pointer;color:var(--link)}
+.inline-help summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.inline-help p{margin-top:4px;padding-left:10px;border-left:2px solid var(--rule)}
+.formula-value-link{display:inline;padding:0;border:0;border-radius:2px;background:transparent;color:#125b8b;font:inherit;line-height:inherit;text-decoration:underline;text-underline-offset:2px;user-select:text}
+.formula-value-link:hover,.formula-value-link:focus-visible{background:#e4eff7;color:#0b486f}
+.annotations{margin:0 0 13px}.annotation{margin:5px 0 0;padding:6px 9px;border-left:2px solid #74639f;background:#f7f4fb;border-radius:4px;max-height:180px;overflow:auto}
+.annotation.reply{margin-inline-start:10px}.annotation-label{font-size:11px;color:#584b73}.annotation-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:var(--ink)}
+.segment{grid-template-columns:repeat(3,minmax(0,1fr))}
+#trace-panel{margin-top:7px}
+.trace-tree,.trace-tree ul{list-style:none;margin:0;padding:0}
+#trace-tree{overflow:auto;max-height:420px;padding:2px 2px 4px}
+.trace-tree{min-width:max-content;font-size:12px}
+.trace-tree ul{margin:2px 0 4px 9px;padding-left:7px;border-left:1px solid #c9ddd3}
+.trace-row{display:flex;align-items:center;gap:5px;min-height:26px;padding:1px 0}
+.trace-tree button{padding:2px 6px;font-size:11px}
+/* Small buttons keep their look; the clickable area reaches 24px tall. */
+.trace-tree button,.review-detail button{position:relative}.trace-tree button::after,.review-detail button::after{content:"";position:absolute;inset:-2px 0}
+.trace-tree .trace-toggle{min-width:24px;font-weight:750;color:#075e4b}
+.trace-link{color:#075e4b}
+.trace-value{color:var(--sub);font-variant-numeric:tabular-nums;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trace-badge,.trace-message{color:#765922;font-size:11px;padding:2px 5px}
+.trace-badge{border:1px solid #e4d1a8;border-radius:5px}
+.pin-current{margin-top:.45rem}
+.cell-actions{display:flex;align-items:center;gap:6px;justify-content:end}
+.copy-actions{display:inline-flex;align-items:center;gap:3px}
+.pinned-panel{margin:.65rem 0;padding:.55rem .65rem;border:1px solid var(--line);border-radius:8px}
+.pinned-panel h3{font-size:.85rem;margin:0 0 .35rem}
+.pinned-panel ul{list-style:none;padding:0;margin:0;max-height:10rem;overflow:auto}
+.pinned-panel li{display:flex;align-items:center;gap:.35rem;margin:.2rem 0}
+.pinned-panel .pin-jump{flex:1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pin-current{--icon:var(--icon-pin)}
+.pin-current[aria-pressed=true]{--icon:var(--icon-pin-filled);background:var(--accent-bg);color:#055c44;border-color:#a9cfbf}
+.icon-button.unpin{--icon:var(--icon-unpin);width:28px;height:26px;color:#5b7268}
+.icon-button.unpin:hover{color:#9a3b2a}
+/* Counts on the 参照元 and 影響先 tabs; 0 stays visible but dimmed. */
+.tab-count{display:inline-block;margin-inline-start:5px;min-width:1.4em;padding:0 5px;border-radius:9px;background:#dcebe3;color:#21543f;font-size:11px;font-weight:600;line-height:1.5;font-variant-numeric:tabular-nums}
+.tab-count:empty{display:none}
+.tab-count.zero{background:transparent;color:#8aa197;font-weight:400}

@@ -1,0 +1,23 @@
+/* Where the page is shown changes it: a narrow window, forced colours, an exported report and the app window. Loaded last. */
+@media(max-width:850px){main{padding:15px 11px}.layout{grid-template-columns:1fr;gap:14px}.panel-splitter{display:none}.scroll{max-height:420px}}
+@media(forced-colors:active){.cell.selected{outline:2px solid Highlight;outline-offset:-2px}.cell.ref:not(.selected){outline:1px dashed LinkText;outline-offset:-2px}.cell.dependent,.swatch.dependent{outline:2px dotted CanvasText;outline-offset:-3px}.segment button[aria-pressed=true],.tabs button[aria-current=true]{border:1px solid Highlight}}
+/* In an exported HTML report the document owns vertical scrolling. Keep horizontal scrolling
+   on wide tables and keep transient overlays constrained; the desktop viewer uses its usual heights. */
+.celltrace-report :is(#sheet-scroll,#formula-list-scroll,#search-results,#trace-tree,.formula,.annotation,.formula-result-groups,.pinned-panel ul,.review-panel ul){max-height:none}
+/* The app fills the window: the sheet, and the formula list below it, reach the window's bottom edge, and the
+   detail panel scrolls on its own. An exported report and a narrow window keep scrolling the page. */
+/* In the app the window's header, with 「Excelを開く」, sits right above the page and already leaves 9px below
+   it: the page starts close under it. */
+html:not(.celltrace-report) main:has(>#workspace:not([hidden])){padding-top:6px}
+@media(min-width:851px){
+html:not(.celltrace-report) main:has(>#workspace:not([hidden])){height:100vh;display:flex;flex-direction:column}
+html:not(.celltrace-report) #workspace{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+html:not(.celltrace-report) #workspace>section.panel{align-self:stretch;display:flex;flex-direction:column;min-height:0}
+html:not(.celltrace-report) #detail-panel{max-height:100%;overflow:auto}
+html:not(.celltrace-report) #sheet-view{flex:1;min-height:0;display:flex;flex-direction:column}
+html:not(.celltrace-report) #sheet-scroll{flex:1;min-height:160px;max-height:none}
+html:not(.celltrace-report) #formula-results-panel{flex:none;max-height:45vh;overflow:auto}
+html:not(.celltrace-report) #formula-list-panel{flex:none;display:flex;flex-direction:column;min-height:0}
+html:not(.celltrace-report) #workspace:not(.formula-docked) #formula-list-panel{flex:1}
+html:not(.celltrace-report) #workspace:not(.formula-docked) #formula-list-scroll{flex:1;min-height:0;max-height:none}
+}

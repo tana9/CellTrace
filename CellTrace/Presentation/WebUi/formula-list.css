@@ -1,0 +1,50 @@
+/* The formula list: its button, filters, table and pager. */
+/* Formula inventory stays alongside the existing cell inspector. */
+/* At the end of the sheet tabs, right above where the list opens. */
+.formula-list-toggle{flex:none;margin-inline:6px 11px}
+.formula-list-expand{margin-inline-start:auto}
+.formula-list-filters,.formula-list-pager{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;padding:9px 12px;font-size:12px}
+.formula-list-filters{border-bottom:1px solid var(--line)}
+.formula-list-filters label{display:inline-flex;align-items:center;gap:5px;color:var(--sub);font-weight:600}
+.formula-list-filters select{max-width:230px;border:1px solid #b9ccc1;border-radius:7px;background:var(--white);padding:5px 7px;color:var(--ink);font:inherit}
+.formula-list-filters input[type=search]{width:148px}
+.formula-list-check input{width:auto}
+/* The filters, the check and the layout buttons share one row; the buttons keep to its end. */
+.formula-list-review-status{color:var(--sub)}.formula-list-review-status:empty{display:none}
+.formula-list-filters button,.formula-list-pager button,#formula-list-open-cell{font-size:11px}
+.formula-list-scroll{overflow:auto;max-height:max(230px,calc(100vh - 237px))}
+.formula-list-table{width:100%;min-width:495px;border-spacing:0;table-layout:fixed;text-align:left;font-size:12px}
+.formula-list-table thead{position:sticky;top:0;z-index:1;background:#f0f5f2}
+.formula-list-table th,.formula-list-table td{padding:5px 7px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Short columns first and the formula last, so it takes the rest of the width and its value sits by its cell. */
+.formula-list-table th:first-child{width:140px}
+.formula-list-table th:nth-child(2){width:150px}
+.formula-group-toggle{width:18px;margin-inline-end:2px;padding:0!important;border:0;background:transparent;color:var(--sub)!important;font:inherit;cursor:pointer}
+.formula-group-toggle::before{content:"▸"}.formula-group-toggle[aria-expanded=true]::before{content:"▾"}
+.formula-group-count{margin-inline-start:5px;padding:0 5px;border-radius:8px;background:#e4efe9;color:var(--sub);font-size:11px}
+.formula-list-member td:nth-child(2){padding-inline-start:27px}.formula-list-member{color:#3d564e}
+.formula-list-table th:nth-child(3){width:95px;text-align:right}
+/* What needs checking sits at the right end: most lines have nothing there. */
+.formula-list-table th:nth-child(5){width:150px}
+/* The address is the line's focus point but reads as text: the whole line shows the selection and the focus. */
+.formula-list-table td button{padding:1px 0;border:0;border-radius:0;background:transparent;color:var(--accent);font:inherit;font-weight:600}
+.formula-list-table td button:hover{background:transparent;text-decoration:underline}
+.formula-list-table td button:focus-visible{outline:none}
+.formula-list-table tbody tr{cursor:pointer}
+.formula-list-table tbody tr:hover{background:#f2f8f5}
+.formula-list-table tbody tr[data-selected=true]{background:var(--accent-bg)}
+.formula-list-table tbody tr[data-selected=true] td:first-child{box-shadow:inset 3px 0 var(--accent)}
+/* While the list has the keyboard, its selected line takes the stronger colour, as a list's selection does. */
+.formula-list-table tbody tr:focus-within{background:#cde9da}
+.formula-list-table tbody tr:has(button:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.formula-list-equation{font-family:Consolas,"Segoe UI",monospace}
+.formula-list-value{text-align:right;font-variant-numeric:tabular-nums}
+.formula-list-warning{color:#774b05;background:#fff8e8;font-weight:600}
+.formula-list-pager{justify-content:flex-end;color:var(--sub);border-top:1px solid var(--line)}
+.formula-list-count{margin-inline-start:auto;color:var(--sub);font-weight:600}.formula-list-count+.formula-list-expand{margin-inline-start:0}
+/* A list of one sheet hides the sheet column; the selected line's mark moves to the address. */
+.formula-list-table.one-sheet :is(th,td):first-child{display:none}
+.formula-list-table.one-sheet tbody tr[data-selected=true] td:nth-child(2){box-shadow:inset 3px 0 var(--accent)}
+.formula-list-empty{padding:12px 14px;font-size:12px}
+@media(max-width:850px){.formula-list-scroll{max-height:380px}}
+@media(forced-colors:active){.formula-list-table tbody tr[data-selected=true] td:first-child,.formula-list-table.one-sheet tbody tr[data-selected=true] td:nth-child(2){border-bottom:2px solid Highlight}.formula-list-table tbody tr:has(button:focus-visible){outline-color:Highlight}}

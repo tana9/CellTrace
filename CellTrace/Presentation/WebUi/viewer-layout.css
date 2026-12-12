@@ -1,0 +1,18 @@
+/* The page's layout boundaries: the detail panel's and the formula list's splitters. */
+.panel-splitter{align-self:stretch;position:relative;cursor:col-resize;touch-action:none;min-height:60px}
+.panel-splitter::before{content:"";position:absolute;top:0;bottom:0;left:9px;width:1px;background:#dce8e1}
+/* A column of dots, not a pill, so the grip is not mistaken for the sheet's scroll bar next to it. */
+.panel-splitter::after{content:"";position:absolute;top:62px;left:7px;width:5px;height:22px;background:radial-gradient(circle,#7f9c8e 1.3px,transparent 1.8px) center top/5px 5.5px repeat-y,#fff;box-shadow:0 0 0 3px #fff}
+.panel-splitter:hover::before,.panel-splitter:focus-visible::before,.layout.resizing .panel-splitter::before{background:#328569}
+.panel-splitter:focus-visible{outline:2px solid #087354;outline-offset:-2px}
+.layout.resizing,.layout.resizing *{cursor:col-resize;user-select:none}
+/* The formula list below the sheet: the sheet gives up the list's height, and the boundary between them drags. */
+.formula-docked #sheet-scroll{max-height:max(160px,calc(100vh - 275px - var(--formula-dock,260px)))}
+.formula-docked #formula-list-scroll{height:var(--formula-dock,260px);max-height:none}
+.formula-docked #formula-list-panel{border-top:1px solid var(--rule)}
+.formula-dock-splitter{position:relative;height:9px;margin-top:-1px;cursor:row-resize;touch-action:none;background:#f3f7f5;border-top:1px solid var(--rule)}
+.formula-dock-splitter::after{content:"";position:absolute;left:50%;top:3px;width:28px;height:3px;margin-left:-14px;border-radius:2px;background:#9db4a9}
+.formula-dock-splitter:hover,.formula-dock-splitter:focus-visible,.resizing-dock .formula-dock-splitter{background:#e2efe8}
+.formula-dock-splitter:focus-visible{outline:2px solid #087354;outline-offset:-2px}
+.resizing-dock,.resizing-dock *{cursor:row-resize;user-select:none}
+@media(forced-colors:active){.formula-dock-splitter{border-top-color:CanvasText}.formula-dock-splitter::after{background:CanvasText}}
