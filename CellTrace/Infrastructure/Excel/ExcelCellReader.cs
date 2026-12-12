@@ -10,8 +10,7 @@ internal sealed class ExcelCellReader(FormulaReferenceAnalyzer analyzer, ExcelCe
     public CellSnapshot Read(IXLCell cell, string sheet, FormulaShapes shapes)
     {
         var formula = cell.HasFormula ? "=" + cell.FormulaA1 : null;
-        // Never use Value for a formula; it can evaluate instead of returning the saved cache.
-        var value = formula is null ? cell.Value : cell.CachedValue;
+        var value = cell.SavedValue();
         var state = formula is null ? CellValueState.Input : value.IsBlank ? CellValueState.MissingCache : CellValueState.Cached;
         var style = cell.Style.NumberFormat;
         var raw = value.IsBlank ? null : value.ToString(CultureInfo.InvariantCulture);

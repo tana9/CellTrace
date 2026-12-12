@@ -1,12 +1,17 @@
 'use strict';
 // Drawing the inspected cell: the detail panel, the grid and the references, after every move.
 
-function render(
-  focusGrid = false,
-  viewport: NavigationSnapshot | null = null,
-  announceJump = false,
-  revealGrid = false,
-) {
+interface RenderOptions {
+  /** Put the keyboard focus on the selected cell. */
+  focusGrid?: boolean;
+  /** Scroll the sheet and the page back to where this history entry left them. */
+  viewport?: NavigationSnapshot | null;
+  /** Mark the selected cell as the end of a jump, so it briefly stands out. */
+  announceJump?: boolean;
+  /** Scroll the selected cell into view without moving the focus. */
+  revealGrid?: boolean;
+}
+function render({ focusGrid = false, viewport = null, announceJump = false, revealGrid = false }: RenderOptions = {}) {
   renderHistoryControls();
   const target = inspectedCell();
   $('inspector-body').hidden = !target;

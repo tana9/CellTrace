@@ -41,7 +41,7 @@ function go(
   nav.current = next;
   nav.emphasis = range;
   closeCellSearch();
-  render(focusGrid, null, focusGrid && (addHistory || (record && fromFormulaList)), reveal);
+  render({ focusGrid, announceJump: focusGrid && (addHistory || (record && fromFormulaList)), revealGrid: reveal });
 }
 // Keeps the place being left in the back history, or only its trace scroll when the move is not recorded.
 function recordMove(addHistory: boolean, changed: boolean) {
@@ -99,7 +99,7 @@ function navigateHistory(from: NavigationSnapshot[], to: NavigationSnapshot[], s
   const target = from.pop()!;
   restoreSnapshot(target);
   closeCellSearch();
-  render(true, target, true);
+  render({ focusGrid: true, viewport: target, announceJump: true });
 }
 function restoreSnapshot(target: NavigationSnapshot) {
   nav.current = target.current;

@@ -3,8 +3,81 @@
 const rangePageSize = 25;
 const traceDepthLimit = 32;
 
+/**
+ * A list that shows items a page at a time, with a button for the next page, starting with some pages shown. Says
+ * so when there are no items.
+ */
+function pagedList<T>(
+  items: Iterator<T, void>,
+  pages: number,
+  makeRow: (item: T) => HTMLLIElement,
+  onNextPage: () => void,
+): HTMLUListElement {
+  const list = el('ul');
+  let next = items.next();
+  if (next.done) {
+    list.append(traceMessage('この範囲に表示できる値・数式なし'));
+    return list;
+  }
+  const loadRow = el('li');
+  const load = () => {
+    let firstNew: HTMLLIElement | null = null;
+    for (let i = 0; i < rangePageSize && !next.done; i++) {
+      const row = makeRow(next.value);
+      firstNew ??= row;
+      list.insertBefore(row, loadRow);
+      next = items.next();
+    }
+    loadRow.hidden = next.done === true;
+    return firstNew;
+  };
+  const more = button('次の' + rangePageSize + '件を表示', () => {
+    onNextPage();
+    const firstNew = load();
+    if (loadRow.hidden) (firstNew?.children[0]?.children[0] as HTMLElement | undefined)?.focus();
+  });
+  loadRow.append(more);
+  list.append(loadRow);
+  for (let page = 0; page < pages && !next.done; page++) load();
+  return list;
+}
+
+function traceMessage(text: string, tag: 'li' | 'div' = 'li') {
+  const node = el(tag, text);
+  node.className = 'trace-message';
+  return node;
+}
+
+const sortedValueCellCache = new WeakMap<SheetDto, (CellPosition & { item: CellDto })[]>();
+/** The sheet's cells with values or formulas, sorted by row then column; built once per sheet. */
+function sortedValueCells(sheet: SheetDto) {
+  let points = sortedValueCellCache.get(sheet);
+  if (!points) {
+    points = sheet.cells.flatMap(item => {
+      const point = pt(item.address);
+      return point && (item.value != null || item.formula) ? [{ item, ...point }] : [];
+    });
+    points.sort((a, b) => a.r - b.r || a.c - b.c);
+    sortedValueCellCache.set(sheet, points);
+  }
+  return points;
+}
+/** The range's cells with values or formulas, row by row. */
+function* rangeValueCells(sheet: SheetDto | undefined, ref: SheetRange): Generator<CellDto, void, undefined> {
+  if (!sheet) return;
+  const points = sortedValueCells(sheet);
+  let lo = 0,
+    hi = points.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (points[mid].r < ref.r1) lo = mid + 1;
+    else hi = mid;
+  }
+  for (let i = lo; i < points.length && points[i].r <= ref.r2; i++)
+    if (points[i].c >= ref.c1 && points[i].c <= ref.c2) yield points[i].item;
+}
+
 function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTMLUListElement {
-  const rowCache = new WeakMap<SheetDto, (CellPosition & { item: CellDto })[]>();
   const tree = el('ul');
   tree.className = 'trace-tree';
   const source = api.lookup(root.sheet, root.addr);
@@ -44,7 +117,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
       row.append(el('span', cycle ? '循環参照' : 'ここから先はセルを開いて表示'));
       row.children[0].className = 'trace-badge';
     } else if (isRoot) {
-      node.append(message(item?.formula ? '参照を含まない数式' : '入力値のため参照元なし', 'div'));
+      node.append(traceMessage(item?.formula ? '参照を含まない数式' : '入力値のため参照元なし', 'div'));
     }
     row.append(label, value);
     return node;
@@ -60,8 +133,8 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
   ) {
     const children = el('ul');
     refs.forEach((child, i) => children.append(makeReference(child, path, depth + 1, branchKey + '/r' + i)));
-    for (const warning of warnings) children.append(message(warning));
-    if (!refs.length) children.append(message('特定できた参照元なし'));
+    for (const warning of warnings) children.append(traceMessage(warning));
+    if (!refs.length) children.append(traceMessage('特定できた参照元なし'));
     return children;
   }
 
@@ -93,73 +166,14 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
 
   /** A range's cells with values or formulas, shown a page at a time; the pages shown are remembered. */
   function rangeList(ref: SheetRange, path: Set<string>, depth: number, branchKey: string) {
-    const list = el('ul');
-    const items = rangeCells(ref);
-    let next = items.next();
-    if (next.done) {
-      list.append(message('この範囲に表示できる値・数式なし'));
-      return list;
-    }
-    const loadRow = el('li');
-    const load = () => {
-      let firstNew: HTMLLIElement | null = null;
-      for (let i = 0; i < rangePageSize && !next.done; i++) {
-        const item = next.value;
-        const row = makeCell(
-          { sheet: ref.sheet, addr: item.address },
-          item,
-          path,
-          depth + 1,
-          branchKey + '/c' + item.address,
-        );
-        firstNew ??= row;
-        list.insertBefore(row, loadRow);
-        next = items.next();
-      }
-      loadRow.hidden = next.done === true;
-      return firstNew;
-    };
-    const more = button('次の' + rangePageSize + '件を表示', () => {
-      view.pages.set(branchKey, (view.pages.get(branchKey) ?? 1) + 1);
-      const firstNew = load();
-      if (loadRow.hidden) (firstNew?.children[0]?.children[0] as HTMLElement | undefined)?.focus();
-    });
-    loadRow.append(more);
-    list.append(loadRow);
-    const pageCount = view.pages.get(branchKey) ?? 1;
-    for (let page = 0; page < pageCount && !next.done; page++) load();
-    return list;
+    return pagedList(
+      rangeValueCells(api.sheet(ref.sheet), ref),
+      view.pages.get(branchKey) ?? 1,
+      item =>
+        makeCell({ sheet: ref.sheet, addr: item.address }, item, path, depth + 1, branchKey + '/c' + item.address),
+      () => view.pages.set(branchKey, (view.pages.get(branchKey) ?? 1) + 1),
+    );
   }
-
-  /** The sheet's cells with values or formulas, sorted by row then column; built once per sheet. */
-  function sortedValueCells(sheet: SheetDto) {
-    let points = rowCache.get(sheet);
-    if (!points) {
-      points = sheet.cells.flatMap(item => {
-        const point = pt(item.address);
-        return point && (item.value != null || item.formula) ? [{ item, ...point }] : [];
-      });
-      points.sort((a, b) => a.r - b.r || a.c - b.c);
-      rowCache.set(sheet, points);
-    }
-    return points;
-  }
-
-  function* rangeCells(ref: SheetRange): Generator<CellDto, void, undefined> {
-    const sheet = api.sheet(ref.sheet);
-    if (!sheet) return;
-    const points = sortedValueCells(sheet);
-    let lo = 0,
-      hi = points.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      if (points[mid].r < ref.r1) lo = mid + 1;
-      else hi = mid;
-    }
-    for (let i = lo; i < points.length && points[i].r <= ref.r2; i++)
-      if (points[i].c >= ref.c1 && points[i].c <= ref.c2) yield points[i].item;
-  }
-
   function setBranch(
     node: HTMLLIElement,
     row: HTMLDivElement,
@@ -213,12 +227,6 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
   function textRow(label: string, value: string) {
     const { node, row } = traceNode();
     row.append(el('span', label), el('span', value));
-    return node;
-  }
-
-  function message(text: string, tag: 'li' | 'div' = 'li') {
-    const node = el(tag, text);
-    node.className = 'trace-message';
     return node;
   }
 }

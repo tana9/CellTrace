@@ -15,7 +15,6 @@ internal sealed class ExcelConditionalFormatting
     private const int BlockRows = 64;
 
     private readonly IXLWorksheet _sheet;
-    private readonly ConditionalRule[] _rules;
     private readonly Dictionary<int, ConditionalRule[]> _byBlock;
     private readonly Dictionary<ConditionalRule, XLCellValue[]> _values = [];
     private readonly Dictionary<ConditionalRule, double[]> _numbers = [];
@@ -26,12 +25,9 @@ internal sealed class ExcelConditionalFormatting
     public ExcelConditionalFormatting(IXLWorksheet sheet, ConditionalRule[] rules, DateTime? today = null)
     {
         _sheet = sheet;
-        _rules = rules;
         _today = (today ?? DateTime.Today).Date;
         _byBlock = Index(rules, sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 0);
     }
-
-    public bool IsEmpty => _rules.Length == 0;
 
     /// <summary>The rules by block of rows, in priority order, up to the last row with a value.</summary>
     private static Dictionary<int, ConditionalRule[]> Index(ConditionalRule[] rules, int lastRow)
@@ -152,7 +148,7 @@ internal sealed class ExcelConditionalFormatting
         if (r is < 1 or > XLHelper.MaxRowNumber || c is < 1 or > XLHelper.MaxColumnNumber)
             return null;
         var cell = _sheet.Cell(r, c);
-        var value = cell.HasFormula ? cell.CachedValue : cell.Value;
+        var value = cell.SavedValue();
         if (value.IsError)
             return null;
         return value.IsBlank ? 0 : value;
@@ -287,7 +283,7 @@ internal sealed class ExcelConditionalFormatting
             values = [.. rule.Ranges
                 .SelectMany(range => _sheet.Range(range.FirstRow, range.FirstColumn, range.LastRow, range.LastColumn)
                     .CellsUsed(XLCellsUsedOptions.Contents))
-                .Select(cell => cell.HasFormula ? cell.CachedValue : cell.Value)
+                .Select(SavedCellValue.SavedValue)
                 .Where(value => !value.IsBlank)];
             _values[rule] = values;
         }

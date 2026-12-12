@@ -27,8 +27,7 @@ internal sealed class ExcelCellStyles(
     public int? Id(IXLCell cell)
     {
         var gradient = gradients?.GetValueOrDefault(cell.Address.ToString()!);
-        // Never read Value for a formula: it can calculate instead of giving the saved result.
-        var value = cell.HasFormula ? cell.CachedValue : cell.Value;
+        var value = cell.SavedValue();
         var format = cell.Style.NumberFormat;
         var numberColor = ExcelNumberFormatColor.For(ExcelCellFormatter.Code(format.Format, format.NumberFormatId), value);
         var conditional = conditionals?.For(cell, value, _colors.Rgb);
