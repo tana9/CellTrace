@@ -69,6 +69,7 @@ function renderReferences(sheet: string, p: CellPosition, a: FormulaAnalysisDto)
   $('trace-panel').hidden = !trace;
   $('links-table').hidden = trace;
   if (nav.mode !== 'impact') $('impact-pager').hidden = true;
+  renderTraceInputs(trace ? state(sheet, p.addr) : null);
   if (trace) renderTraceTree(sheet, p);
   else {
     $('trace-tree').replaceChildren();

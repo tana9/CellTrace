@@ -4,7 +4,7 @@ const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,do
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));},removeItem:k=>{stored.delete(k);}};
-for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'references-panel.js', 'grid-highlight.js', 'range-selection.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'references-panel.js', 'trace-inputs.js', 'grid-highlight.js', 'range-selection.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
 // A workbook saved in manual calculation says its saved results may be older than their inputs.
 a.equal(elements['calc-notice'].hidden,true);run('loadWorkbook({...workbook,manualCalculation:true})');a.equal(elements['calc-notice'].hidden,false);run('loadWorkbook(workbook)');a.equal(elements['calc-notice'].hidden,true);
@@ -1888,3 +1888,22 @@ console.log('PASS: Shift selects a range whose saved and shown totals appear und
  run("setReferenceMode('src')");
 }
 console.log('PASS: the reference tree follows dependents level by level');
+{
+ // A result lists the inputs at the ends of its sources, each once, without the formulas on the way.
+ run('loadWorkbook(workbook)');
+ const inputs=run("traceInputs(state('売上明細','E8'))");
+ const names=[...inputs.cells].map(k=>run('cellName')(k.sheet,k.addr));
+ a.ok(names.includes('売上明細!C4'),names.join());
+ a.ok([...inputs.cells].every(k=>!run(`cell(${JSON.stringify(k.sheet)},'${k.addr}')`)?.formula),'only cells without formulas');
+ a.equal(new Set(names).size,names.length,'each input once');
+ run("go(state('売上明細','E8'),{record:false})");run("setReferenceMode('trace')");
+ a.equal(elements['trace-inputs'].hidden,false);
+ elements['trace-inputs'].open=true;elements['trace-inputs'].toggle();
+ a.ok(elements['trace-inputs-count'].textContent.includes(String(names.length)),elements['trace-inputs-count'].textContent);
+ a.ok(elements['trace-inputs-body'].all().some(n=>n.textContent==='売上明細!C4'));
+ elements['trace-inputs'].open=false;elements['trace-inputs'].toggle();
+ run("go(state('売上明細','C4'),{record:false})");
+ a.equal(elements['trace-inputs'].hidden,true,'an input has no inputs to list');
+ run("setReferenceMode('src')");
+}
+console.log('PASS: a result lists the input cells it finally comes from');

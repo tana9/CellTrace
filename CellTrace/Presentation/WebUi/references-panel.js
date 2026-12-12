@@ -62,6 +62,7 @@ function renderReferences(sheet, p, a) {
     $('links-table').hidden = trace;
     if (nav.mode !== 'impact')
         $('impact-pager').hidden = true;
+    renderTraceInputs(trace ? state(sheet, p.addr) : null);
     if (trace)
         renderTraceTree(sheet, p);
     else {

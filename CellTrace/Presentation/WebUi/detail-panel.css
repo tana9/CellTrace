@@ -59,3 +59,4 @@
 .tab-count:empty{display:none}
 .tab-count.zero{background:transparent;color:#8aa197;font-weight:400}
 .trace-direction{margin:0 0 6px}
+.trace-inputs{margin-top:8px;font-size:12px}.trace-inputs summary{cursor:pointer;color:#466357;font-weight:600}.trace-inputs .links{margin-top:4px}
