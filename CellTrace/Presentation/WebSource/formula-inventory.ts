@@ -16,6 +16,8 @@ interface FormulaSheetRows {
   name: string;
   hidden: boolean;
   rows: FormulaListRow[];
+  /** The rows that are formulas, without the typed values the review flags. */
+  formulas: number;
   columns: Map<number, FormulaColumnCount>;
 }
 interface FormulaInventory {
@@ -30,19 +32,25 @@ function buildFormulaInventory(sheets: Iterable<ViewerSheet>): FormulaInventory 
     const rows = formulaRows(sheet);
     const columns = new Map<number, FormulaColumnCount>();
     for (const row of rows) {
+      // A value the review flags is listed with the formulas, but the counts stay counts of formulas.
+      if (!row.item.formula) continue;
       countFormulaColumn(columns, row);
       countFormulaColumn(inventory.allColumns, row);
     }
-    inventory.total += rows.length;
-    inventory.sheets.set(sheet.name, { name: sheet.name, hidden: sheet.isHidden === true, rows, columns });
+    const formulas = rows.filter(row => row.item.formula).length;
+    inventory.total += formulas;
+    inventory.sheets.set(sheet.name, { name: sheet.name, hidden: sheet.isHidden === true, rows, formulas, columns });
   }
   return inventory;
 }
-/** The sheet's formula cells, top to bottom and then left to right. */
+/**
+ * The sheet's formula cells, top to bottom and then left to right. While the formula review is on, a typed value
+ * it flags (a number where its neighbours have a formula) is listed too.
+ */
 function formulaRows(sheet: ViewerSheet): FormulaListRow[] {
   const rows: FormulaListRow[] = [];
   for (const item of sheet.cells) {
-    if (!item.formula) continue;
+    if (!item.formula && !(review.enabled && sheet.reviewByAddress.has(item.address))) continue;
     const position = pt(item.address);
     if (!position) continue;
     rows.push({
@@ -51,7 +59,7 @@ function formulaRows(sheet: ViewerSheet): FormulaListRow[] {
       item,
       column: position.c,
       row: position.r,
-      searchText: foldFormulaQuery(item.formula),
+      searchText: foldFormulaQuery(item.formula ?? ''),
     });
   }
   return rows.sort((a, b) => a.row - b.row || a.column - b.column);

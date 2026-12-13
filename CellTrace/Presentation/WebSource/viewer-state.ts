@@ -15,7 +15,7 @@ const book = {
   reportMode: false,
 };
 // The opt-in formula pattern review. In the app the scan runs in C#; a report embeds its results.
-const review = { enabled: false, pending: false, ready: false };
+const review = { enabled: false, pending: false, ready: false, failed: false };
 // Where the user is and how they got there.
 const nav = {
   current: null as CellKey | null,

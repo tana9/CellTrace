@@ -18,20 +18,14 @@ function loadWorkbook(data: WorkbookDto, revision = 0, report?: { includeReview:
   showWorkspace();
   // Saved results are what CellTrace shows; in manual calculation they can be older than their inputs.
   $('calc-notice').hidden = data.manualCalculation !== true;
-  if (review.ready) updateCheckStatus();
   grid = null;
   render();
   return true;
 }
 function resetSessionUi() {
-  $('formula-result-pattern').hidden = book.reportMode && !review.enabled;
-  const reviewOption = $('review-enabled') as HTMLInputElement;
-  if (reviewOption.parentElement) reviewOption.parentElement.hidden = book.reportMode;
-  reviewOption.checked = false;
-  $('check-status').textContent = '';
+  updateFormulaListReviewStatus();
   $('formula-preview-help').removeAttribute('open');
   clearPinnedCells();
-  formulaResults.reset();
   clearCellSearch();
 }
 function showWorkspace() {

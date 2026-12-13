@@ -61,30 +61,37 @@ function setFormulaGroupOpen(group, open, focus = false) {
 }
 function updateFormulaListReviewStatus() {
     const report = book.reportMode;
-    $('formula-list-review-run').hidden = report || review.enabled || review.pending;
-    $('formula-list-review-status').textContent = review.pending
-        ? '数式のずれ：チェック中…'
-        : review.ready && review.enabled
-            ? '数式のずれ：チェック済み'
-            : report
-                ? '数式のずれ：このHTMLには未収録'
-                : '';
+    const count = review.ready ? [...book.sheets.values()].reduce((n, s) => n + s.reviewByAddress.size, 0) : 0;
+    // A report carries its findings or none; it cannot check again.
+    const option = $('review-enabled').parentElement;
+    if (option)
+        option.hidden = report;
+    $('review-enabled').checked = review.enabled;
+    $('formula-list-review-status').textContent = review.failed
+        ? 'チェックできませんでした。もう一度お試しください。'
+        : review.pending
+            ? '数式のずれ：チェック中…'
+            : review.ready && review.enabled
+                ? count
+                    ? '数式のずれ：' + formulaCountText(count) + '件'
+                    : '数式のずれ：候補なし'
+                : report
+                    ? '数式のずれ：このHTMLには未収録'
+                    : '';
 }
+/** The review was turned on or off, or its findings came: flagged values join or leave the list. */
 function refreshFormulaListReview() {
+    updateFormulaListReviewStatus();
     if (!formulaList.inventory)
         return;
-    if (!formulaList.open && !formulaList.docked) {
-        if (formulaOnlyWarnings.checked)
-            filterFormulaList(formulaList.rows[formulaList.selected]);
-        return;
-    }
-    updateFormulaListReviewStatus();
-    if (formulaOnlyWarnings.checked)
-        filterFormulaList(inspectedCell() ?? undefined);
-    else {
-        formulaList.scroll = readScroll($('formula-list-scroll'));
-        renderFormulaListPage();
-    }
+    const sheet = formulaSheetSelect.value;
+    const column = formulaColumnSelect.value;
+    refreshFormulaSheets((formulaList.inventory = buildFormulaInventory(book.sheets.values())), formulaList.scopeSheet);
+    formulaSheetSelect.value = sheet;
+    refreshFormulaColumns();
+    formulaColumnSelect.value = column;
+    const keep = formulaList.open || formulaList.docked ? inspectedCell() : formulaList.rows[formulaList.selected];
+    filterFormulaList(keep ?? undefined);
 }
 function renderFormulaListPage() {
     const start = formulaList.page * formulaListPageSize;
@@ -187,7 +194,7 @@ function handleFormulaListKey(e, entry, index) {
  */
 function formulaListDetailCells(entry) {
     const row = formulaList.rows[entry.row];
-    const formula = textCell(row.item.formula, 'formula-list-equation');
+    const formula = textCell(row.item.formula ?? '（数式なし）', 'formula-list-equation');
     if (entry.kind !== 'group') {
         const value = textCell(display(row.item), 'formula-list-value');
         return [value, formula, statusCell(formulaListIssues(row))];
@@ -234,7 +241,3 @@ function sameFormulaCell(a, b) {
 }
 $('formula-list-prev').addEventListener('click', () => chooseFormulaListEntry((formulaList.page - 1) * formulaListPageSize, true));
 $('formula-list-next').addEventListener('click', () => chooseFormulaListEntry((formulaList.page + 1) * formulaListPageSize, true));
-$('formula-list-review-run').addEventListener('click', () => {
-    $('review-enabled').checked = true;
-    setFormulaReview(true);
-});

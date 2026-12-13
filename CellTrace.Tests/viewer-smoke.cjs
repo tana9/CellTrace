@@ -4,7 +4,7 @@ const elements={},documentEvents={};const ctx=vm.createContext({HTMLElement:E,do
 ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));},removeItem:k=>{stored.delete(k);}};
-for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'lookup-estimate.js', 'references-panel.js', 'trace-inputs.js', 'grid-highlight.js', 'range-selection.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'reference-path.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
+for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'lookup-estimate.js', 'references-panel.js', 'trace-inputs.js', 'grid-highlight.js', 'range-selection.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'reference-path.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
 const run=s=>vm.runInContext(s,ctx);
 // The tree's first level (the selected cell's direct sources or dependents): each row's label, value and link.
 const levelOne=()=>{const root=elements['trace-tree'].children[0]?.children[0];const list=root?.children.find(c=>c.tagName==='ul');return (list?.children??[]).filter(li=>li.children[0]?.className==='trace-row').map(li=>{const parts=li.children[0].children.filter(p=>p.className!=='trace-toggle'&&p.className!=='trace-badge');return {label:parts[0]?.textContent,value:parts[1]?.textContent,link:parts[0]};});};
@@ -542,40 +542,67 @@ splitter.dblclick();a.equal(elements.workspace.style['--detail-width'],'330px');
 console.log('PASS: workbook text search and jump, no matches, fullwidth addresses, resizable panel and reset');
 
 run('loadWorkbook(workbook)');
-a.equal(elements['formula-results-panel'].hidden,true);
-elements['formula-results-open'].click();
-elements['formula-result-pattern'].click();
-a.equal(elements['formula-result-pattern'].textContent,'数式のずれ 0');
-a.equal(elements['review-enabled'].checked,false);
-a.equal(elements.grid.all().some(x=>x.className?.includes('needs-review')),false);
-run("window={chrome:{webview:{postMessage:x=>reviewRequest=x}}}");
-elements['review-enabled'].checked=true;
-elements['review-enabled'].change();
-a.equal(run('reviewRequest'),'celltrace:formula-review');
-run("receiveFormulaReview(999,[{name:'売上明細',findings:[]}])");
-a.equal(elements['formula-result-pattern'].textContent,'数式のずれ 0');
-run("receiveFormulaReview(0,[{name:'売上明細',findings:[{address:'I5',kind:'formulaMismatch',expectedFormula:'=G5*H5',above:'I4',below:'I6'}]}])");
-a.equal(elements['formula-result-pattern'].textContent,'数式のずれ 1');
-a.equal(elements['formula-results-panel'].hidden,false);
-elements['formula-result-groups'].all().find(e=>e.attrs['aria-label']==='売上明細!I5 へ移動').click();
-a.equal(elements.selected.textContent,'売上明細!I5');
-a.equal(elements['review-detail'].hidden,false);
-a.equal(elements['review-detail'].children[1].children[1].textContent,'=G5*H5');
-a.equal(elements.formula.children.map(part=>part.textContent).join(''),'=G4*H5');
-a.ok(elements.grid.all().some(x=>x.className?.includes('needs-review')));
-elements['review-detail'].children[2].children[1].click();
-a.equal(elements.selected.textContent,'売上明細!I4');
-a.equal(elements['review-detail'].hidden,true);
-elements['review-enabled'].checked=false;
-elements['review-enabled'].change();
-a.equal(elements['formula-result-pattern'].textContent,'数式のずれ 0');
-a.equal(elements['review-detail'].hidden,true);
-a.equal(elements.grid.all().some(x=>x.className?.includes('needs-review')),false);
-console.log('PASS: opt-in formula review, stale response, expected pattern, neighbor link, and turning off');
+// The formula list is where the workbook's issues are listed: saved errors, missing results, unresolved references,
+// and, once the review is on, its findings, typed values among formulas included.
+{
+ run('loadWorkbook(workbook)');
+ const listRows=()=>elements['formula-list-rows'].children.map(tr=>{
+  const pick=tr.children[1].children.find(b=>b.className!=='formula-group-toggle'&&b.className!=='formula-group-count');
+  return tr.children[0].textContent+'!'+pick.textContent+'|'+tr.children[3].textContent+'|'+tr.children[4].textContent;
+ });
+ elements['workbook-view-formulas'].click();
+ elements['formula-list-sheet'].value='';elements['formula-list-sheet'].change();
+ elements['formula-list-warnings'].checked=true;elements['formula-list-warnings'].change();
+ const before=listRows();
+ a.ok(before.some(r=>r.startsWith('集計!B15|')&&r.endsWith('|数式エラー')),'saved errors are listed');
+ a.ok(before.some(r=>r.startsWith('設定!B6|')&&r.endsWith('|未取得')),'missing results are listed');
+ a.ok(before.some(r=>r.startsWith('集計!B16|')&&r.endsWith('|参照未確定')),'unresolved references are listed');
+ a.ok(!before.some(r=>r.startsWith('集計!B17|')),'an IF with fixed references is not unresolved');
+ a.equal(elements['review-enabled'].checked,false);
+ a.equal(elements['formula-list-review-status'].textContent,'');
+ a.equal(elements.grid.all().some(x=>x.className?.includes('needs-review')),false);
+ run("window={chrome:{webview:{postMessage:x=>reviewRequest=x}}}");
+ elements['review-enabled'].checked=true;
+ elements['review-enabled'].change();
+ a.equal(run('reviewRequest'),'celltrace:formula-review');
+ a.equal(elements['formula-list-review-status'].textContent,'数式のずれ：チェック中…');
+ run("receiveFormulaReview(999,[{name:'売上明細',findings:[]}])");
+ a.equal(elements['formula-list-review-status'].textContent,'数式のずれ：チェック中…','a stale answer is ignored');
+ run(`receiveFormulaReview(0,[
+  {name:'売上明細',findings:[{address:'I5',kind:'formulaMismatch',expectedFormula:'=G5*H5',above:'I4',below:'I6'}]},
+  {name:'設定',findings:[{address:'B3',kind:'manualNumber',expectedFormula:'=B2*2',above:'B2',below:'B4'}]}])`);
+ a.equal(elements['formula-list-review-status'].textContent,'数式のずれ：2件');
+ const after=listRows();
+ a.ok(after.some(r=>r.startsWith('売上明細!I5|')&&r.endsWith('|数式のずれ')));
+ a.ok(after.includes('設定!B3|（数式なし）|数式のずれ'),'a typed value the review flags is listed with the formulas');
+ a.ok(elements['formula-list-sheet'].children.every(o=>!o.textContent.includes('設定（')||o.textContent==='設定（'+run("formulaList.inventory.sheets.get('設定').formulas")+'件）'),'sheet counts stay counts of formulas');
+ elements['formula-list-rows'].children.find(tr=>tr.children[0].textContent==='売上明細'&&tr.children[1].children.some(b=>b.textContent==='I5')).children[1].children.find(b=>b.textContent==='I5').click();
+ a.equal(elements.selected.textContent,'売上明細!I5');
+ a.equal(elements['review-detail'].hidden,false);
+ a.equal(elements['review-detail'].children[1].children[1].textContent,'=G5*H5');
+ a.equal(elements.formula.children.map(part=>part.textContent).join(''),'=G4*H5');
+ a.ok(elements.grid.all().some(x=>x.className?.includes('needs-review')));
+ run("go(state('設定','B3'));showCellInFormulaList(state('設定','B3'))");
+ a.equal(run("formulaList.rows[formulaList.selected].sheet+'!'+formulaList.rows[formulaList.selected].addr"),'設定!B3','the list shows a flagged typed value');
+ elements['review-enabled'].checked=false;
+ elements['review-enabled'].change();
+ a.equal(elements['formula-list-review-status'].textContent,'');
+ a.ok(!listRows().some(r=>r.includes('数式のずれ')),'turning the review off takes its findings out of the list');
+ a.equal(elements['review-detail'].hidden,true);
+ a.equal(elements.grid.all().some(x=>x.className?.includes('needs-review')),false);
+ run('loadWorkbook(workbook)');
+ run("window={chrome:{webview:{postMessage(){}}}}");
+ elements['workbook-view-formulas'].click();
+ elements['review-enabled'].checked=true;elements['review-enabled'].change();
+ run("receiveFormulaReview(book.revision,null)");
+ a.equal(elements['formula-list-review-status'].textContent,'チェックできませんでした。もう一度お試しください。');
+ a.equal(elements['review-enabled'].checked,false);
+ run("window=undefined");
+}
+console.log('PASS: the formula list lists issues; opt-in review, stale response, flagged typed values, turning off, failure');
 
 // The SUM omission check was removed: no comparison code, panel or result category remains.
 a.equal(run("typeof checkSumRange"),'undefined');
-a.equal(run("checkKinds.includes('sum')"),false);
 a.equal(run("loadWorkbook(workbook)"),true);
 run("go({sheet:'集計',addr:'B10'})");
 a.match(sourceRow(0).textContent,/SalesDetails\[小計（円）\].*売上明細!E4:E7/);
@@ -586,40 +613,19 @@ a.deepEqual(levelOne().map(r=>r.label.split(' → ').at(-1)),['売上明細!C7',
 a.equal(elements['formula-preview'].children.map(c=>c.textContent).join(''),'=5*120');
 console.log('PASS: workbook snapshot resolves [@列] from formula position');
 
-a.equal(elements['formula-results-panel'].hidden,true);
-elements['formula-results-open'].click();
-let issue=elements['formula-result-groups'].all().find(e=>e.attrs['aria-label']==='集計!B15 へ移動');
-a.ok(issue);
-issue.click();
-a.equal(elements.selected.textContent,'集計!B15');
-a.equal(elements.value.textContent,'#DIV/0!');
-elements['formula-result-missing'].click();
-issue=elements['formula-result-groups'].all().find(e=>e.attrs['aria-label']==='設定!B6 へ移動');
-a.ok(issue);
-issue.click();
-a.equal(elements.selected.textContent,'設定!B6');
-a.equal(elements.value.textContent,'未取得');
-a.equal(run("loadWorkbook(workbook)"),true);
-a.equal(elements['formula-results-panel'].hidden,true);
-
-const syntheticResults=JSON.parse(run(`JSON.stringify(collectFormulaResults([{name:'test',cells:[
+run(`loadWorkbook({fileName:'issues.xlsx',sheets:[{name:'test',mergedRanges:[],cells:[
   {address:'B3',formula:'=1/0',value:'#DIV/0!',valueState:'cached',valueType:'Error'},
   {address:'C2',formula:'=0',value:'0',valueState:'cached',valueType:'Number'},
   {address:'D2',formula:'=""',value:'',valueState:'cached',valueType:'Text'},
   {address:'E2',value:'#REF!',valueState:'input',valueType:'Text'},
   {address:'B2',formula:'=1+1',valueState:'missingCache',valueType:'Blank'},
   {address:'A3',formula:'=NA()',value:'#N/A',valueState:'cached',valueType:'Error'}
-]}]))`));
-a.deepEqual(syntheticResults.error.map(r=>r.addr),['A3','B3']);
-a.deepEqual(syntheticResults.missing.map(r=>r.addr),['B2']);
-run(`loadWorkbook({fileName:'many.xlsx',sheets:[{name:'many',mergedRanges:[],
-  cells:Array.from({length:52},(_,i)=>({address:'A'+(i+1),formula:'=1/0',value:'#DIV/0!',valueState:'cached',valueType:'Error'}))}]})`);
-elements['formula-results-open'].click();
-a.equal(elements['formula-result-groups'].all().filter(x=>x.attrs['aria-label']).length,50);
-elements['formula-result-more'].click();
-a.equal(elements['formula-result-groups'].all().filter(x=>x.attrs['aria-label']).length,52);
-a.equal(elements['formula-result-more'].hidden,true);
-console.log('PASS: saved formula errors and missing caches, cell navigation, pagination, and reset');
+]}]})`);
+elements['workbook-view-formulas'].click();
+elements['formula-list-warnings'].checked=true;elements['formula-list-warnings'].change();
+a.deepEqual(elements['formula-list-rows'].children.map(tr=>tr.children[1].children[0].textContent+' '+tr.children[4].textContent),
+ ['B2 未取得','A3 数式エラー','B3 数式エラー'],'0, an empty text and a typed error text are not issues');
+console.log('PASS: saved formula errors and missing caches are the formula list\'s issues');
 
 // Form-like sheets can carry thousands of merges; drawing a window must not scan all of them per cell.
 const mergeStart=performance.now();
@@ -644,18 +650,6 @@ crossLink.pointerleave();
 a.equal(elements['source-preview'].hidden,true);
 console.log('PASS: cross-sheet link preview displays neighbors without navigation');
 
-run("loadWorkbook(workbook)");
-elements['formula-results-open'].click();
-elements['formula-result-unresolved'].click();
-const unresolved=elements['formula-result-groups'].all();
-const unresolvedLink=unresolved.find(e=>e.attrs['aria-label']==='集計!B16 へ移動');
-a.ok(unresolvedLink);
-a.ok(unresolved.some(e=>e.textContent?.includes('INDIRECT')));
-a.ok(!unresolved.some(e=>e.attrs['aria-label']==='集計!B17 へ移動'));
-unresolvedLink.click();
-a.equal(elements.selected.textContent,'集計!B16');
-a.equal(elements['formula-results-panel'].hidden,false);
-console.log('PASS: unresolved source tab distinguishes dynamic references from ordinary IF and opens the cell');
 // Why a cell has no sources or dependents: a value, a formula without references, or references that cannot be followed.
 {
  const at=address=>{elements.address.value=address;elements.jump.submit({preventDefault(){}});};
@@ -664,7 +658,7 @@ console.log('PASS: unresolved source tab distinguishes dynamic references from o
  a.equal(run(`book.sheets.get(norm('集計')).map.get('B16').analysis.unresolvedReferences[0]`),run('indirectUndetermined'),'the viewer knows the analyzer\'s INDIRECT reason');
  at('集計!A3');elements.sources.click();a.equal(links(),'入力値のため参照元なし');
  at('集計!B15');a.equal(links(),'参照を含まない数式','=1/0 refers to nothing');
- at('集計!B16');a.match(treeText(),/INDIRECT（保存値から） → 集計!B3/);a.equal(elements.notice.textContent,run('indirectEstimated'));
+ at('集計!B16');a.match(treeText(),/INDIRECT（保存値から） → 集計!B3/);a.equal(elements.notice.textContent,'','the warning is a row of the tree, not said again below it');a.ok(links().includes(run('indirectEstimated')));
  at('集計!B3');elements.impact.click();a.equal(elements.notice.textContent,'INDIRECTは保存値から推定した参照先で数えています');
  elements.sources.click();
  const formula=(address,text,reasons,extra={})=>({address,formula:text,value:'0',valueType:'Number',valueState:'cached',analysis:{refs:[],warnings:reasons,unresolvedReferences:reasons,...extra}});
@@ -1395,33 +1389,19 @@ console.log('PASS: the list below the sheet moves the sheet, follows it, resizes
  const markup=fs.readFileSync('CellTrace/Presentation/WebUi/Viewer.html','utf8');
  a.match(markup,/<details id="formula-preview-help" class="inline-help"><summary>表示ルール<\/summary>/,'formula explanation is opt-in');
  a.match(markup,/<footer[^>]+>読み取り専用 · 再計算なし<\/footer>/);
- const checks=elements['formula-results-open'];
- checks.click();
- a.equal(elements['formula-results-panel'].hidden,false,'single click opens check results');
- a.equal(checks.attrs['aria-expanded'],'true');
- a.equal(elements['formula-result-help'].hidden,true,'overview does not show explanatory notes');
- elements['formula-result-unresolved'].click();
- a.equal(elements['formula-result-help'].hidden,false,'category help is available on demand');
- checks.click();
- a.equal(elements['formula-results-panel'].hidden,true,'same control closes check results');
- a.equal(checks.attrs['aria-expanded'],'false');
- a.equal(checks.focused,true);
+ a.doesNotMatch(markup,/formula-results|チェック結果/,'the issues are listed in the formula list, not a panel of their own');
  a.doesNotMatch(elements.status.textContent,/矢印|ドラッグ/,'sheet status does not repeat instructions');
 }
-console.log('PASS: compact sheet status, one-click check results and on-demand explanations');
+console.log('PASS: compact sheet status and on-demand explanations');
 {
  const html=fs.readFileSync('CellTrace/Presentation/WebUi/Viewer.html','utf8');
  const css=fs.readdirSync('CellTrace/Presentation/WebUi').filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync('CellTrace/Presentation/WebUi/'+f,'utf8')).join('\n');
- for (const [id,glyph] of [['formula-match-prev','match-prev'],['formula-match-next','match-next'],['back','history-back'],['forward','history-forward'],['formula-results-close','panel-close']]) {
+ for (const [id,glyph] of [['formula-match-prev','match-prev'],['formula-match-next','match-next'],['back','history-back'],['forward','history-forward']]) {
   const tag=html.match(new RegExp('<button(?=[^>]*id="'+id+'")[^>]*></button>'))?.[0];
   a.ok(tag,'icon-only control exists: '+id);
   a.ok(tag.includes('aria-label=') && tag.includes('title='),'icon has readable label and tooltip: '+id);
   a.ok(css.includes('.icon-button.'+glyph+'{--icon:url('),'icon has a mask: '+id);
  }
- const checks=elements['formula-results-open'];
- checks.click();elements['formula-results-close'].click();
- a.equal(elements['formula-results-panel'].hidden,true);
- a.equal(checks.focused,true,'close icon returns focus to its opener');
 }
 console.log('PASS: named search and history icons and reachable close action');
 {
@@ -1866,7 +1846,7 @@ console.log('PASS: a result lists the input cells it finally comes from');
  a.ok(traced('C7').warnings.some(w=>w.includes('見つかりません')));
  run("go(state('集計','C2'),{record:false})");
  a.ok(elements['trace-tree'].all().some(n=>n.textContent==='VLOOKUP（保存値から） → 商品!C3'),'the estimated cell is listed among the sources');
- a.ok(elements.notice.textContent.includes('保存値から推定'));
+ a.ok(elements['trace-tree'].all().some(n=>n.className==='trace-message'&&n.textContent.includes('保存値から推定')),'the estimate is said in the tree');
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: lookups show the row they used, estimated from saved values');

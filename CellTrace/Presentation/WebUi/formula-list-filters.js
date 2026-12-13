@@ -10,13 +10,13 @@ let formulaCurrentSheetOption = null;
 /** The list starts on the sheet being viewed; 全シート and each sheet by name stay where they are chosen. */
 function refreshFormulaSheets(inventory, current) {
     formulaCurrentSheetOption = formulaListOption(formulaCurrentSheet, '');
-    formulaSheetSelect.replaceChildren(formulaCurrentSheetOption, formulaListOption('', '全シート（' + formulaCountText(inventory.total) + '件）'), ...[...inventory.sheets.values()].map(sheet => formulaListOption(sheet.name, sheet.name + (sheet.hidden ? '［非表示］' : '') + '（' + formulaCountText(sheet.rows.length) + '件）')));
+    formulaSheetSelect.replaceChildren(formulaCurrentSheetOption, formulaListOption('', '全シート（' + formulaCountText(inventory.total) + '件）'), ...[...inventory.sheets.values()].map(sheet => formulaListOption(sheet.name, sheet.name + (sheet.hidden ? '［非表示］' : '') + '（' + formulaCountText(sheet.formulas) + '件）')));
     formulaSheetSelect.value = formulaCurrentSheet;
     setFormulaScopeSheet(current);
 }
 function setFormulaScopeSheet(name) {
     formulaList.scopeSheet = name;
-    const count = formulaList.inventory?.sheets.get(name)?.rows.length ?? 0;
+    const count = formulaList.inventory?.sheets.get(name)?.formulas ?? 0;
     if (formulaCurrentSheetOption)
         formulaCurrentSheetOption.textContent = '表示中のシート（' + name + '・' + formulaCountText(count) + '件）';
 }
@@ -117,7 +117,8 @@ function filterFormulaList(keep) {
  * the list follows the cell's sheet again.
  */
 function showCellInFormulaList(target) {
-    if (!cell(target.sheet, target.addr)?.formula)
+    const item = cell(target.sheet, target.addr);
+    if (!item?.formula && !(review.enabled && book.sheets.get(norm(target.sheet))?.reviewByAddress.has(target.addr)))
         return;
     showFormulaList();
     const id = cellId(target.sheet, target.addr);

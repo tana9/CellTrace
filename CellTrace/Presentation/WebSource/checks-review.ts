@@ -1,12 +1,11 @@
 'use strict';
-// The opt-in formula pattern review: turning it on, asking the app to scan, and receiving the findings.
-
-const formulaResults = new FormulaResultsPanel(target => go(state(target.sheet, target.addr), { focusGrid: true }));
+// The opt-in formula pattern review: turning it on from the formula list, asking the app to scan, and receiving
+// the findings.
 
 /** A new workbook starts with the review off, or on with its findings already in hand, as a report saved with them. */
 function resetReview(withFindings: boolean) {
   review.enabled = review.ready = withFindings;
-  review.pending = false;
+  review.pending = review.failed = false;
 }
 function openReviewCell(target: CellKey) {
   go(target, { focusGrid: true });
@@ -14,6 +13,7 @@ function openReviewCell(target: CellKey) {
 function setFormulaReview(enabled: boolean): void {
   if (book.reportMode) return;
   review.enabled = enabled;
+  review.failed = false;
   if (enabled && !review.ready && !review.pending) {
     review.pending = true;
     if (!requestFormulaReview()) {
@@ -21,7 +21,6 @@ function setFormulaReview(enabled: boolean): void {
       return;
     }
   }
-  updateCheckStatus();
   refreshFormulaListReview();
   render();
 }
@@ -38,11 +37,12 @@ function requestFormulaReview(): boolean {
 function receiveFormulaReview(revision: number, response: readonly FormulaReviewResponse[] | null): void {
   if (revision !== book.revision || !review.pending) return;
   review.pending = false;
-  if (response === null) showFormulaReviewFailed();
-  else {
+  if (response === null) {
+    review.enabled = false;
+    review.failed = true;
+  } else {
     storeFormulaReview(response);
     review.ready = true;
-    updateCheckStatus();
   }
   refreshFormulaListReview();
   render();
@@ -53,26 +53,6 @@ function storeFormulaReview(response: readonly FormulaReviewResponse[]) {
     for (const finding of findings) marks?.set(finding.address, finding);
   }
 }
-function showFormulaReviewFailed() {
-  review.enabled = false;
-  formulaResults.updatePatterns(book.sheets.values(), false, false);
-  ($('review-enabled') as HTMLInputElement).checked = false;
-  $('check-status').textContent = 'チェックできませんでした。もう一度お試しください。';
-}
-function updateCheckStatus(): void {
-  formulaResults.updatePatterns(book.sheets.values(), review.enabled, review.ready);
-  const count = review.ready ? [...book.sheets.values()].reduce((n, s) => n + s.reviewByAddress.size, 0) : 0;
-  $('check-status').textContent = !review.enabled
-    ? ''
-    : review.pending
-      ? 'チェック中…'
-      : count
-        ? '要確認 ' + count + '件'
-        : '数式のずれの候補はありません。';
-}
-$('formula-results-open').addEventListener('click', () => {
-  if (nav.current) formulaResults.toggle(book.sheets.values());
-});
 $('review-enabled').addEventListener('change', () =>
   setFormulaReview(($('review-enabled') as HTMLInputElement).checked),
 );
