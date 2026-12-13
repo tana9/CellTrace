@@ -164,3 +164,51 @@ function conditionResult(test: IfTestDto): boolean | null {
   };
   return results[test.op] ?? null;
 }
+
+// ---- The branches in the reference tree ------------------------------------------------------------
+
+/** How a reference sits in the cell's IF: the part it is in (for a single IF), and whether that branch went unused. */
+interface BranchMark {
+  part: string | null;
+  unused: boolean;
+}
+function ifRefKey(ref: DeepReadonly<WireReference> | FormulaReferenceDto): string {
+  return (ref.alias ?? '') + '|' + (ref.sheet ?? '').toUpperCase() + '!' + (ref.addr ?? '');
+}
+/**
+ * For a formula with IFs, a function telling for each of its references the part of the IF it is in and whether
+ * the saved values say it was not used: it is only in the branch the condition did not take, of some IF, and
+ * nowhere else in the formula. Null for a formula without IFs.
+ */
+function ifBranchMarks(item: CellDto | undefined): ((ref: FormulaReferenceDto) => BranchMark | null) | null {
+  const ifs = item?.analysis?.ifs;
+  if (!ifs?.length) return null;
+  const keys = (refs: readonly DeepReadonly<WireReference>[] | undefined) => new Set((refs ?? []).map(ifRefKey));
+  const parts = ifs.map(i => ({
+    condition: keys(i.condition.refs),
+    whenTrue: keys(i.whenTrue.refs),
+    whenFalse: keys(i.whenFalse.refs),
+    outside: keys(i.outside),
+    taken: ifEstimateValue(i),
+  }));
+  return ref => {
+    const key = ifRefKey(ref);
+    const unused = parts.some(
+      p =>
+        p.taken != null &&
+        !p.outside.has(key) &&
+        !p.condition.has(key) &&
+        (p.taken ? p.whenFalse.has(key) && !p.whenTrue.has(key) : p.whenTrue.has(key) && !p.whenFalse.has(key)),
+    );
+    // With nested IFs "the true branch" would not say which IF, so the part is named only for a single one.
+    const only = parts.length === 1 && !parts[0].outside.has(key) ? parts[0] : null;
+    const names = only
+      ? [
+          only.condition.has(key) && '条件',
+          only.whenTrue.has(key) && '真の場合',
+          only.whenFalse.has(key) && '偽の場合',
+        ].filter(name => name)
+      : [];
+    return names.length || unused ? { part: names.length ? names.join('・') : null, unused } : null;
+  };
+}

@@ -88,6 +88,9 @@ public sealed class ExcelAnalysisTests
         Assert.That(inner.Test?.Op, Is.EqualTo("VALUE"));
         Assert.That(inner.Test!.Values![0].Reference?.Addr, Is.EqualTo("C1"));
         Assert.That(result.Refs.Select(r => r.Addr), Is.EqualTo(["A1", "B1", "C1", "D1"]));
+        Assert.That(outer.Outside?.Select(r => r.Addr), Is.EqualTo(["B1"]), "+B1 after the IF");
+        Assert.That(inner.Outside?.Select(r => r.Addr), Is.EqualTo(["A1", "B1"]), "the outer condition and branches");
+        Assert.That(_analyzer.Analyze("=IF(A1>0,B1,C1)", "Summary").Ifs![0].Outside, Is.Null);
     }
 
     [Test]

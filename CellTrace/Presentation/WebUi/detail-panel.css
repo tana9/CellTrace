@@ -41,6 +41,8 @@
 .trace-value{color:var(--sub);font-variant-numeric:tabular-nums;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trace-badge,.trace-message{color:#765922;font-size:11px;padding:2px 5px}
 .trace-badge{border:1px solid #e4d1a8;border-radius:5px}
+/* A branch the saved values say went unused stays readable but steps back. */
+.trace-row[data-branch=unused]{opacity:.6}
 .pin-current{margin-top:.45rem}
 .cell-actions{display:flex;align-items:center;gap:6px;justify-content:end}
 .copy-actions{display:inline-flex;align-items:center;gap:3px}

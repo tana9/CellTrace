@@ -8,8 +8,12 @@ internal sealed record FormulaAnalysis(
     ExternalCellReference[]? Externals = null);
 
 /// <param name="Test">The condition in a form the viewer can test against saved values, when it is one.</param>
+/// <param name="Outside">
+/// References the formula also makes outside this IF, so they are used whichever branch it takes.
+/// </param>
 internal sealed record IfAnalysis(int Start, int Length, IfPart Condition, IfPart WhenTrue, IfPart WhenFalse,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IfTest? Test = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IfTest? Test = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormulaReference[]? Outside = null);
 
 /// <summary>
 /// A condition the viewer can test against the saved values, without calculating the workbook.

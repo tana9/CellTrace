@@ -2098,3 +2098,30 @@ console.log('PASS: opening every level stops at the row limit when cells share m
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: an IF condition is tested against saved values: comparisons, blanks, AND/OR/NOT and type tests');
+{
+ // The tree marks which part of a single IF each source is in, and dims what the saved values say went unused.
+ run('loadWorkbook(workbook)');
+ run("go(state('集計','B17'),{record:false})");elements.sources.click();
+ const badges=label=>{const row=elements['trace-tree'].all().find(n=>n.className==='trace-row'&&n.children.some(c=>c.title===label));return row?row.children.filter(c=>c.className==='trace-badge').map(c=>c.textContent):null;};
+ const rowOf=label=>elements['trace-tree'].all().find(n=>n.className==='trace-row'&&n.children.some(c=>c.title===label));
+ a.deepEqual(badges('集計!B3'),['条件・真の場合']);
+ a.deepEqual(badges('集計!B4'),['偽の場合','使われない分岐（推定）'],'B3>0 was true, so B4 was not used');
+ a.equal(rowOf('集計!B4').attrs['data-branch'],'unused');
+ a.equal(rowOf('集計!B3').attrs['data-branch'],undefined);
+ a.match(treeText(),/集計!B4\t.*［偽の場合］ ［使われない分岐（推定）］/);
+ elements['trace-expand'].click();
+ const toggleOf=label=>rowOf(label).children.find(c=>c.className==='trace-toggle');
+ a.equal(toggleOf('集計!B4').attrs['aria-expanded'],'false','opening every level leaves the unused branch closed');
+ a.equal(toggleOf('集計!B3').attrs['aria-expanded'],'true');
+ elements['trace-collapse'].click();
+ // Nested IFs: no part names, as "the true branch" would not say which IF; the unused ones are still dimmed.
+ run("go(state('集計','B24'),{record:false})");
+ a.deepEqual(badges('設定!B5'),[]);
+ const unused=levelOne().filter(r=>rowOf(r.link.title)?.attrs['data-branch']==='unused').map(r=>r.link.title);
+ a.deepEqual(unused,['売上明細!E4','売上明細!E6'],'B5 is TRUE and B8 FALSE, so only E5 was used');
+ // The dependents tree has no IF marks.
+ run("go(state('設定','B5'),{record:false})");elements.impact.click();
+ a.ok(!elements['trace-tree'].all().some(n=>n.attrs?.['data-branch']));
+ elements.sources.click();
+}
+console.log('PASS: the tree names the part of an IF each source is in and dims branches the saved values say went unused');

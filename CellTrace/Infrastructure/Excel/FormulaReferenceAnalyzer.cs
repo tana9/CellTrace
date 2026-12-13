@@ -91,7 +91,7 @@ internal sealed class FormulaReferenceAnalyzer
         if (found.Conditional)
             warnings.Add(ConditionalAdvisory);
         return new([.. references.Distinct()], [.. warnings], found.Operands.Count == 0 ? null : [.. found.Operands],
-            isStaticSum, unresolved, found.Ifs.Count == 0 ? null : [.. found.Ifs.Select(i => i.Build(resolve))],
+            isStaticSum, unresolved, found.Ifs.Count == 0 ? null : [.. found.Ifs.Select(i => i.Build(resolve, found.References))],
             Externals: found.Externals.Count == 0 ? null : [.. found.Externals.Distinct()]);
     }
 
@@ -284,8 +284,17 @@ internal sealed class FormulaReferenceAnalyzer
                 .ToArray();
         }
 
-        public IfAnalysis Build(Func<FormulaNode, FormulaReference?> resolve) =>
-            new(_offset + _node.Span.Start, _node.Span.Length, Parts[0].Build(), Parts[1].Build(), Parts[2].Build(),
-                IfConditions.Describe(_node.Children![0], resolve));
+        /// <param name="all">Every reference the formula makes, once for each time it is written.</param>
+        public IfAnalysis Build(Func<FormulaNode, FormulaReference?> resolve, List<FormulaReference> all)
+        {
+            // A reference written more often in the whole formula than inside this IF is also used outside it.
+            var inside = Parts.SelectMany(part => part.References).CountBy(reference => reference)
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
+            FormulaReference[] outside = [.. all.CountBy(reference => reference)
+                .Where(pair => pair.Value > inside.GetValueOrDefault(pair.Key))
+                .Select(pair => pair.Key)];
+            return new(_offset + _node.Span.Start, _node.Span.Length, Parts[0].Build(), Parts[1].Build(),
+                Parts[2].Build(), IfConditions.Describe(_node.Children![0], resolve), outside.Length == 0 ? null : outside);
+        }
     }
 }

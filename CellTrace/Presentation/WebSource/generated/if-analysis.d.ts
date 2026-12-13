@@ -5,6 +5,7 @@
 
 import type { IfPart } from './if-part';
 import type { IfTest } from './if-test';
+import type { FormulaReference } from './formula-reference';
 
 export interface IfAnalysis {
   start: number;
@@ -13,4 +14,5 @@ export interface IfAnalysis {
   whenTrue: IfPart;
   whenFalse: IfPart;
   test?: IfTest;
+  outside?: FormulaReference[];
 }
