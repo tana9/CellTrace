@@ -126,7 +126,7 @@ function renderTraceTree(sheet: string, p: CellPosition) {
   );
   setScroll($('trace-tree'), nav.traceView.scroll);
 }
-$('trace-expand').addEventListener('click', () => openTreeTo(expandedTreeDepth));
+$('trace-expand').addEventListener('click', () => openTreeTo(Infinity));
 $('trace-collapse').addEventListener('click', () => openTreeTo());
 $('trace-copy').addEventListener('click', async () => {
   const text = referenceTreeText($('trace-tree'));

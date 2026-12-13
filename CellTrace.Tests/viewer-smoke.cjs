@@ -2018,18 +2018,40 @@ console.log('PASS: other workbooks\' cells show with their kept values');
 }
 console.log('PASS: a circular reference lists the other cells of its loop');
 {
- // "3段まで展開" opens three levels of cells (ranges stay closed); "すべて折りたたむ" goes back to the first level.
+ // "すべて展開" opens every level of cells and ranges; "すべて折りたたむ" goes back to the first level.
  run('loadWorkbook(workbook)');
  run("go(state('集計','B3'),{record:false})");
  const lines=()=>treeText().split('\n');
  const closed=lines().length;
  elements['trace-expand'].click();
  a.ok(lines().length>closed,'more levels open');
- a.equal(run('nav.traceView.openDepth'),3);
+ a.equal(run('nav.traceView.openDepth'),Infinity);
+ a.ok(!treeText().includes('止めました'),'a small tree opens fully');
  elements['trace-collapse'].click();
  a.equal(lines().length,closed,'back to the direct references');
  elements.impact.click();elements['trace-expand'].click();
  a.equal(run('nav.mode'),'impact','the dependents tree opens the same way');
  elements['trace-collapse'].click();elements.sources.click();
 }
-console.log('PASS: the tree opens three levels or closes to the first with one button');
+console.log('PASS: the tree opens every level or closes to the first with one button');
+{
+ // Cells reached by many paths: each A_n refers to both B_n and C_n, which both refer to A_(n+1). Opening every
+ // level would double the rows at each step, so it stops near the row limit and says so.
+ const ref=a=>({sheet:'D',addr:a,r1:+a.slice(1),r2:+a.slice(1),c1:a.charCodeAt(0)-64,c2:a.charCodeAt(0)-64});
+ const cells=[];
+ for(let n=1;n<=20;n++){
+  cells.push({address:'A'+n,formula:'=B'+n+'+C'+n,value:'1',valueType:'Number',analysis:{refs:[ref('B'+n),ref('C'+n)],warnings:[]}});
+  for(const c of ['B','C']) cells.push({address:c+n,formula:'=A'+(n+1),value:'1',valueType:'Number',analysis:{refs:[ref('A'+(n+1))],warnings:[]}});
+ }
+ cells.push({address:'A21',value:'1',valueType:'Number'});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Diamond.xlsx',sheets:[{name:'D',mergedRanges:[],cells}]})})`);
+ run("go(state('D','A1'),{record:false})");
+ elements['trace-expand'].click();
+ const shown=elements['trace-tree'].all().filter(n=>n.className==='trace-row').length;
+ a.ok(shown>=2000&&shown<2100,'stops near 2,000 rows: '+shown);
+ a.match(treeText(),/2,000行を超えたため、そこで止めました/);
+ a.ok(elements['trace-tree'].all().some(n=>n.className==='trace-toggle'&&n.attrs['aria-expanded']==='false'),'the rest can still be opened');
+ elements['trace-collapse'].click();
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: opening every level stops at the row limit when cells share many paths');

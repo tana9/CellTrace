@@ -2,6 +2,8 @@
 'use strict';
 const rangePageSize = 25;
 const traceDepthLimit = 32;
+/** Opening every level stops once this many rows are shown, so a workbook whose cells share many paths does not freeze. */
+const traceOpenRowLimit = 2000;
 /**
  * A list that shows items a page at a time, with a button for the next page, starting with some pages shown. Says
  * so when there are no items.
@@ -117,8 +119,21 @@ function createReferenceTree(root, api, view) {
     const tree = el('ul');
     tree.className = 'trace-tree';
     const source = api.lookup(root.sheet, root.addr);
+    let rows = 0;
+    let stopped = false;
     tree.append(makeCell(root, source, new Set(), 0, 'root', true));
+    if (stopped)
+        tree.append(traceMessage(`開く行が${traceOpenRowLimit.toLocaleString('ja-JP')}行を超えたため、そこで止めました（残りは＋で開けます）`));
     return tree;
+    /** Whether a branch this deep starts open: within the depth asked for, until the tree has its row limit. */
+    function opensAt(depth) {
+        if (depth >= (view.openDepth ?? 0))
+            return false;
+        if (rows < traceOpenRowLimit)
+            return true;
+        stopped = true;
+        return false;
+    }
     function makeCell(ref, item, path, depth, branchKey, isRoot = false) {
         const { node, row } = traceNode();
         const key = cellId(ref.sheet, ref.addr);
@@ -134,7 +149,7 @@ function createReferenceTree(root, api, view) {
         if (!cycle && depth < traceDepthLimit && (refs.length || warnings.length || externals.length)) {
             const branch = new Set(path);
             branch.add(key);
-            setBranch(node, row, key, branchKey, () => referenceList(refs, warnings, externals, branch, depth, branchKey), isRoot || depth < (view.openDepth ?? 0));
+            setBranch(node, row, key, branchKey, () => referenceList(refs, warnings, externals, branch, depth, branchKey), isRoot || opensAt(depth));
         }
         else if (cycle || (depth >= traceDepthLimit && (refs.length || warnings.length))) {
             row.append(el('span', cycle ? '循環参照' : 'ここから先はセルを開いて表示'));
@@ -177,7 +192,7 @@ function createReferenceTree(root, api, view) {
     function makeRange(ref, path, depth, branchKey) {
         const { node, row } = traceNode();
         if (depth < traceDepthLimit)
-            setBranch(node, row, cellName(ref.sheet, ref.addr), branchKey, () => rangeList(ref, path, depth, branchKey), depth < (view.openDepth ?? 0));
+            setBranch(node, row, cellName(ref.sheet, ref.addr), branchKey, () => rangeList(ref, path, depth, branchKey), opensAt(depth));
         const summary = el('span', rangeSummary(ref));
         summary.className = 'trace-value';
         row.append(cellLabel(ref, false), summary);
@@ -240,6 +255,7 @@ function createReferenceTree(root, api, view) {
         const node = el('li'), row = el('div');
         row.className = 'trace-row';
         node.append(row);
+        rows++;
         return { node, row };
     }
     /** A row that only shows text, such as a named constant or a sheet left out of the report. */

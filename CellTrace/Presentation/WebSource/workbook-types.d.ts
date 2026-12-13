@@ -111,7 +111,7 @@ interface ScrollPosition {
 }
 interface TraceView {
   branches: Map<string, boolean>;
-  /** Cells and ranges fewer than this many steps from the root start open. Only the root when absent. */
+  /** Cells and ranges fewer than this many steps from the root start open (Infinity: all), up to the row limit. Only the root when absent. */
   openDepth?: number;
   pages: Map<string, number>;
   scroll: ScrollPosition;

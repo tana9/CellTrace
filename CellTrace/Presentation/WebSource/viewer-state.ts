@@ -34,7 +34,7 @@ const nav = {
 };
 const pinnedCells = new Map<CellId, CellKey>();
 const historyLimit = 60;
-/** How many steps of the reference tree "3段まで展開" and a report opened on a cell show. */
+/** How many steps of the sources tree a report opened on a cell shows. "すべて展開" opens every step instead. */
 const expandedTreeDepth = 3;
 
 const sheetKey = (s: string) => findSheetName(s, book.sheets);

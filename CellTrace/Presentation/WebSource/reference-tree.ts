@@ -2,6 +2,8 @@
 
 const rangePageSize = 25;
 const traceDepthLimit = 32;
+/** Opening every level stops once this many rows are shown, so a workbook whose cells share many paths does not freeze. */
+const traceOpenRowLimit = 2000;
 
 /**
  * A list that shows items a page at a time, with a button for the next page, starting with some pages shown. Says
@@ -118,8 +120,24 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
   const tree = el('ul');
   tree.className = 'trace-tree';
   const source = api.lookup(root.sheet, root.addr);
+  let rows = 0;
+  let stopped = false;
   tree.append(makeCell(root, source, new Set(), 0, 'root', true));
+  if (stopped)
+    tree.append(
+      traceMessage(
+        `開く行が${traceOpenRowLimit.toLocaleString('ja-JP')}行を超えたため、そこで止めました（残りは＋で開けます）`,
+      ),
+    );
   return tree;
+
+  /** Whether a branch this deep starts open: within the depth asked for, until the tree has its row limit. */
+  function opensAt(depth: number) {
+    if (depth >= (view.openDepth ?? 0)) return false;
+    if (rows < traceOpenRowLimit) return true;
+    stopped = true;
+    return false;
+  }
 
   function makeCell(
     ref: TraceTarget,
@@ -149,7 +167,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
         key,
         branchKey,
         () => referenceList(refs, warnings, externals, branch, depth, branchKey),
-        isRoot || depth < (view.openDepth ?? 0),
+        isRoot || opensAt(depth),
       );
     } else if (cycle || (depth >= traceDepthLimit && (refs.length || warnings.length))) {
       row.append(el('span', cycle ? '循環参照' : 'ここから先はセルを開いて表示'));
@@ -208,7 +226,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
         cellName(ref.sheet, ref.addr),
         branchKey,
         () => rangeList(ref, path, depth, branchKey),
-        depth < (view.openDepth ?? 0),
+        opensAt(depth),
       );
     const summary = el('span', rangeSummary(ref));
     summary.className = 'trace-value';
@@ -284,6 +302,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
       row = el('div');
     row.className = 'trace-row';
     node.append(row);
+    rows++;
     return { node, row };
   }
 
