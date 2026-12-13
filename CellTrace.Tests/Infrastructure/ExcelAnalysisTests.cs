@@ -94,6 +94,26 @@ public sealed class ExcelAnalysisTests
     }
 
     [Test]
+    public void RecordsBranchValuesAndWhenAnIfsResultIsTheCellsValue()
+    {
+        var nested = _analyzer.Analyze("=IF(A1>0,B1,IF(C1,5,\"x\"))", "Summary").Ifs!;
+        Assert.That(nested[0].Whole, Is.True);
+        Assert.That(nested[0].Parent, Is.Null);
+        Assert.That(nested[0].TrueValue?.Reference?.Addr, Is.EqualTo("B1"));
+        Assert.That(nested[0].FalseValue, Is.Null, "an IF is not one value");
+        Assert.That(nested[1].Whole, Is.False);
+        Assert.That(nested[1].Parent, Is.EqualTo(0));
+        Assert.That(nested[1].InTrueBranch, Is.False);
+        Assert.That(nested[1].TrueValue?.Literal, Is.EqualTo("5"));
+        Assert.That(nested[1].FalseValue?.Literal, Is.EqualTo("\"x"));
+        Assert.That(_analyzer.Analyze("=IF(A1,B1)", "Summary").Ifs![0].FalseValue?.Literal, Is.EqualTo("FALSE"));
+        Assert.That(_analyzer.Analyze("=IF(A1,B1,C1)+1", "Summary").Ifs![0].Whole, Is.False);
+        Assert.That(_analyzer.Analyze("=IF(A1,IF(B1,1,2)+1,3)", "Summary").Ifs![1].Parent, Is.Null,
+            "an IF inside a calculation is not the branch's result");
+        Assert.That(_analyzer.Analyze("=IF(A1,B1:B3,C1)", "Summary").Ifs![0].TrueValue, Is.Null);
+    }
+
+    [Test]
     public void DescribesIfConditionsTheViewerCanTestAgainstSavedValues()
     {
         IfTest? TestOf(string formula) => _analyzer.Analyze(formula, "Summary").Ifs![0].Test;

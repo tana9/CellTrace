@@ -11,9 +11,22 @@ internal sealed record FormulaAnalysis(
 /// <param name="Outside">
 /// References the formula also makes outside this IF, so they are used whichever branch it takes.
 /// </param>
+/// <param name="Whole">The IF is the whole formula, so its result is the cell's saved value.</param>
+/// <param name="Parent">
+/// For an IF that is itself one branch of another (=IF(a,IF(b,x,y),z)), that IF's position in the list. Its result
+/// is the cell's value when the outer one took that branch.
+/// </param>
+/// <param name="InTrueBranch">For an IF with a parent: whether it is the parent's true branch.</param>
+/// <param name="TrueValue">The true branch when it is one value (a constant, a cell or a lookup call).</param>
+/// <param name="FalseValue">The false branch when it is one value; FALSE when the IF has no false branch.</param>
 internal sealed record IfAnalysis(int Start, int Length, IfPart Condition, IfPart WhenTrue, IfPart WhenFalse,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IfTest? Test = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormulaReference[]? Outside = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormulaReference[]? Outside = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Whole = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Parent = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? InTrueBranch = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LookupArgument? TrueValue = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LookupArgument? FalseValue = null);
 
 /// <summary>
 /// A condition the viewer can test against the saved values, without calculating the workbook.

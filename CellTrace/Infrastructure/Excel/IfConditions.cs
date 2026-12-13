@@ -34,7 +34,7 @@ internal static class IfConditions
     }
 
     /// <summary>A constant, one cell, or a lookup call; null for a range or anything calculated.</summary>
-    private static LookupArgument? Value(FormulaNode node, Func<FormulaNode, FormulaReference?> resolve) =>
+    internal static LookupArgument? Value(FormulaNode node, Func<FormulaNode, FormulaReference?> resolve) =>
         FormulaLookups.Argument(node, resolve) switch
         {
             { Literal: not null } literal => literal,

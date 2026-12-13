@@ -9,24 +9,30 @@ function renderIfAnalysis(sheet: string, snapshot: CellDto | undefined) {
   content.replaceChildren();
   if (!snapshot?.formula || !ifs.length) return;
   const formula = snapshot.formula;
+  const branches = ifBranchEstimates(snapshot);
   content.append(
     el(
       'p',
       '各分岐の参照を含みます。未確定の参照は一覧に含まれない場合があります。推定は保存値によるもので、実際の分岐を保証しません。',
     ),
-    ...ifs.map((item, index) => ifSection(item, index, formula, sheet)),
+    ...ifs.map((item, index) => ifSection(item, index, formula, sheet, branches[index])),
   );
 }
 /** One IF: as written, its condition with saved values, the estimated branch and each part's references. */
-function ifSection(item: DeepReadonly<WireIf>, index: number, formula: string, sheet: string): HTMLElement {
+function ifSection(
+  item: DeepReadonly<WireIf>,
+  index: number,
+  formula: string,
+  sheet: string,
+  branch: BranchEstimate,
+): HTMLElement {
   const section = el('section');
   section.className = 'if-branch';
   const original = el('code', formula.slice(item.start, item.start + item.length));
   original.className = 'if-formula';
-  const value = ifEstimateValue(item);
-  const estimate = el('p', ifEstimate(value));
+  const estimate = el('p', ifEstimate(branch.taken, branch.byResult));
   estimate.className = 'if-estimate';
-  estimate.setAttribute('data-state', value === null ? 'unknown' : 'estimated');
+  estimate.setAttribute('data-state', branch.taken === null ? 'unknown' : 'estimated');
   section.append(el('h4', `IF ${index + 1}`), original, ifConditionLine(item.condition, formula, sheet), estimate);
   for (const [label, part] of [
     ['条件', item.condition],
@@ -79,10 +85,52 @@ function ifReference(ref: DeepReadonly<WireReference>): FormulaReferenceDto[] {
   if (!ref.sheet || !ref.addr) return [];
   return [{ sheet: ref.sheet, addr: ref.addr, r1: ref.r1, r2: ref.r2, c1: ref.c1, c2: ref.c2, alias: ref.alias }];
 }
-function ifEstimate(value: boolean | null) {
-  return value == null
-    ? '分岐の推定: 判定不可（条件の保存値がないか、比較・AND・OR・NOT・ISBLANKなどで書かれていない条件）'
-    : `保存値による分岐の推定: ${value ? '真の場合' : '偽の場合'}（実際の分岐は未確認）`;
+function ifEstimate(value: boolean | null, byResult = false) {
+  if (value == null)
+    return '分岐の推定: 判定不可（条件の保存値がないか、比較・AND・OR・NOT・ISBLANKなどで書かれていない条件で、結果の保存値からも決まらない）';
+  const taken = value ? '真の場合' : '偽の場合';
+  const reason = byResult ? `（結果の保存値が${value ? '偽の場合' : '真の場合'}の値と違うため）` : '';
+  return `保存値による分岐の推定: ${taken}${reason}（実際の分岐は未確認）`;
+}
+/** The branch an IF took as far as the saved values tell, and whether that came from the result, not the condition. */
+interface BranchEstimate {
+  taken: boolean | null;
+  byResult: boolean;
+}
+/**
+ * Every IF's branch in the formula's order. The condition is tested first. When it cannot be, and the IF's result is
+ * the cell's saved value (it is the whole formula, or the branch its outer IF took), a branch whose value differs
+ * from that result was not taken, so the other one was.
+ */
+function ifBranchEstimates(item: CellDto): BranchEstimate[] {
+  const estimates: BranchEstimate[] = [];
+  for (const branch of item.analysis?.ifs ?? []) {
+    const taken = ifEstimateValue(branch);
+    const parent = branch.parent != null ? estimates[branch.parent] : undefined;
+    const resultIsCell = branch.whole || (parent?.taken != null && parent.taken === branch.inTrueBranch);
+    const byResult = taken == null && resultIsCell ? branchFromResult(item, branch) : null;
+    estimates.push({ taken: taken ?? byResult, byResult: byResult != null });
+  }
+  return estimates;
+}
+/** An IF returns what its branch gives; an empty cell there gives 0. */
+function branchValue(arg: LookupArgumentDto | undefined): LookupValue | null {
+  const value = arg ? testValue(arg) : null;
+  return value === 'blank' ? { kind: 'number', number: 0 } : value;
+}
+function sameValue(a: LookupValue, b: LookupValue): boolean {
+  if (a.kind !== b.kind) return false;
+  return a.kind === 'text' ? a.text === (b as typeof a).text : compareLookupValues(a, b) === 0;
+}
+function branchFromResult(item: CellDto, branch: DeepReadonly<WireIf>): boolean | null {
+  const result = item.valueState === 'cached' ? savedLookupValue(item) : null;
+  if (!result) return null;
+  const whenTrue = branchValue(branch.trueValue),
+    whenFalse = branchValue(branch.falseValue);
+  const trueDiffers = whenTrue != null && !sameValue(whenTrue, result);
+  const falseDiffers = whenFalse != null && !sameValue(whenFalse, result);
+  if (trueDiffers === falseDiffers) return null;
+  return falseDiffers;
 }
 /** The branch the saved values point to, from the condition tested against them; null when it cannot be told. */
 function ifEstimateValue(item: DeepReadonly<WireIf>): boolean | null {
@@ -184,12 +232,13 @@ function ifBranchMarks(item: CellDto | undefined): ((ref: FormulaReferenceDto) =
   const ifs = item?.analysis?.ifs;
   if (!ifs?.length) return null;
   const keys = (refs: readonly DeepReadonly<WireReference>[] | undefined) => new Set((refs ?? []).map(ifRefKey));
-  const parts = ifs.map(i => ({
+  const branches = ifBranchEstimates(item!);
+  const parts = ifs.map((i, index) => ({
     condition: keys(i.condition.refs),
     whenTrue: keys(i.whenTrue.refs),
     whenFalse: keys(i.whenFalse.refs),
     outside: keys(i.outside),
-    taken: ifEstimateValue(i),
+    taken: branches[index].taken,
   }));
   return ref => {
     const key = ifRefKey(ref);

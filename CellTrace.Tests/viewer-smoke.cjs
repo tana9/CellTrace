@@ -2125,3 +2125,38 @@ console.log('PASS: an IF condition is tested against saved values: comparisons, 
  elements.sources.click();
 }
 console.log('PASS: the tree names the part of an IF each source is in and dims branches the saved values say went unused');
+{
+ // When the condition cannot be tested, the saved result tells the branch: a branch whose value differs was not taken.
+ const r=addr=>({sheet:'R',addr,r1:+addr.slice(1),r2:+addr.slice(1),c1:addr.charCodeAt(0)-64,c2:addr.charCodeAt(0)-64});
+ const part=(...addrs)=>({start:0,length:0,refs:addrs.map(r),operands:[]});
+ const num=(address,value)=>({address,value:String(value),valueType:'Number',valueState:'input'});
+ const iff=(extra)=>({start:0,length:0,condition:part('A1','A2'),whenTrue:part(),whenFalse:part(),...extra});
+ const formula=(address,value,valueType,ifs,refs)=>({address,formula:'=IF(...)',value,valueType,valueState:'cached',analysis:{refs:refs.map(r),warnings:[],ifs}});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Result.xlsx',sheets:[{name:'R',mergedRanges:[],cells:[
+  num('A1',1),num('A2',2),num('A3',5),num('A6',0),
+  // =IF(A1+A2>0,A3,0) saved 5
+  formula('B1','5','Number',[iff({whole:true,whenTrue:part('A3'),trueValue:{reference:r('A3')},falseValue:{literal:'0'}})],['A1','A2','A3']),
+  // =IF(A1+A2>0,A3,5) saved 5: both branches give 5
+  formula('B2','5','Number',[iff({whole:true,whenTrue:part('A3'),trueValue:{reference:r('A3')},falseValue:{literal:'5'}})],['A1','A2','A3']),
+  // =IF(A1+A2>0,1,IF(A6+0>0,A3,"x")) saved "x"
+  formula('B3','x','Text',[
+   iff({whole:true,trueValue:{literal:'1'},whenFalse:part('A6','A3')}),
+   iff({parent:0,inTrueBranch:false,condition:part('A6'),whenTrue:part('A3'),trueValue:{reference:r('A3')},falseValue:{literal:'"x'}})],['A1','A2','A6','A3']),
+  // =IF(A1+A2>0,A3,0)+1 saved 6: the IF's result is not the cell's
+  formula('B4','6','Number',[iff({whenTrue:part('A3'),trueValue:{reference:r('A3')},falseValue:{literal:'0'}})],['A1','A2','A3']),
+  {address:'B5',formula:'=IF(...)',valueState:'missing',analysis:{refs:[],warnings:[],ifs:[iff({whole:true,trueValue:{literal:'1'},falseValue:{literal:'0'}})]}}
+ ]}]})})`);
+ const estimates=address=>[...run(`ifBranchEstimates(cell('R','${address}'))`)].map(e=>e.taken===null?null:(e.taken?'真':'偽')+(e.byResult?'(結果)':''));
+ a.deepEqual(estimates('B1'),['真(結果)'],'0 differs from the saved 5, so the true branch was taken');
+ a.deepEqual(estimates('B2'),[null],'both branches give 5');
+ a.deepEqual(estimates('B3'),['偽(結果)','偽(結果)'],'1 differs from "x"; then inside, 5 differs from "x"');
+ a.deepEqual(estimates('B4'),[null],'an IF inside a calculation is not the cell\'s value');
+ a.deepEqual(estimates('B5'),[null],'no saved result');
+ run("go(state('R','B1'),{record:false})");
+ a.ok(elements['if-analysis-content'].all().some(n=>n.textContent?.includes('保存値による分岐の推定: 真の場合（結果の保存値が偽の場合の値と違うため）')));
+ const marks=run("ifBranchMarks(cell('R','B3'))");
+ a.equal(marks(r('A3')).unused,true,'A3 is only in the inner true branch, which was not taken');
+ a.equal(marks(r('A6'))?.unused??false,false,'the inner condition was still read');
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: the saved result tells an IF\'s branch when its condition cannot be tested, through nested IFs');

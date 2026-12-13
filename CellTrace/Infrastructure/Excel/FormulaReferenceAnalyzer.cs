@@ -60,7 +60,7 @@ internal sealed class FormulaReferenceAnalyzer
             if (node.Children is { } children)
             {
                 var childrenAcceptText = ChildrenAcceptText(node);
-                var conditional = StartIf(source, node, part, found);
+                var conditional = StartIf(source, node, ReferenceEquals(node, root), part, found);
                 for (var i = children.Count - 1; i >= 0; i--)
                     stack.Push((children[i], canSubstitute, childrenAcceptText, conditional?.Parts[i] ?? part));
             }
@@ -69,13 +69,13 @@ internal sealed class FormulaReferenceAnalyzer
     }
 
     /// <summary>An IF with a condition and one or two branches starts its own parts, inside the part it is in.</summary>
-    private static IfBuilder? StartIf(Source source, FormulaNode node, IfPartBuilder? part, Findings found)
+    private static IfBuilder? StartIf(Source source, FormulaNode node, bool whole, IfPartBuilder? part, Findings found)
     {
         if (node.Kind != FormulaNodeKind.Function
             || !string.Equals(ExcelFunctions.ShortName(node.Text!), "IF", StringComparison.OrdinalIgnoreCase)
             || node.Children is not { Count: 2 or 3 })
             return null;
-        var conditional = new IfBuilder(source.Offset, node, part);
+        var conditional = new IfBuilder(source.Offset, node, part, found.Ifs.Count, whole);
         found.Ifs.Add(conditional);
         return conditional;
     }
@@ -249,9 +249,13 @@ internal sealed class FormulaReferenceAnalyzer
         public bool Conditional { get; set; }
     }
 
-    private sealed class IfPartBuilder(int offset, FormulaNode? node, IfPartBuilder? parent)
+    /// <summary>One argument of an IF (0 the condition, 1 true, 2 false) and what it refers to.</summary>
+    private sealed class IfPartBuilder(int offset, FormulaNode? node, IfPartBuilder? parent, int ifIndex, int index)
     {
         public IfPartBuilder? Parent { get; } = parent;
+        public FormulaNode? Node => node;
+        public int IfIndex => ifIndex;
+        public int Index => index;
         public List<FormulaReference> References { get; } = [];
         public List<FormulaOperand> Operands { get; } = [];
 
@@ -275,12 +279,21 @@ internal sealed class FormulaReferenceAnalyzer
         private readonly FormulaNode _node;
         public IfPartBuilder[] Parts { get; }
 
-        public IfBuilder(int offset, FormulaNode node, IfPartBuilder? parent)
+        private readonly bool _whole;
+        private readonly IfPartBuilder? _within;
+
+        /// <param name="parent">The IF part this IF is inside, if any.</param>
+        /// <param name="index">This IF's position in the formula's list of IFs.</param>
+        /// <param name="whole">This IF is the whole formula.</param>
+        public IfBuilder(int offset, FormulaNode node, IfPartBuilder? parent, int index, bool whole)
         {
             _offset = offset;
             _node = node;
+            _whole = whole;
+            // Directly one branch of another IF, not inside a calculation there.
+            _within = parent is { Index: 1 or 2 } && ReferenceEquals(parent.Node, node) ? parent : null;
             Parts = Enumerable.Range(0, 3)
-                .Select(i => new IfPartBuilder(offset, i < node.Children!.Count ? node.Children[i] : null, parent))
+                .Select(i => new IfPartBuilder(offset, i < node.Children!.Count ? node.Children[i] : null, parent, index, i))
                 .ToArray();
         }
 
@@ -293,8 +306,12 @@ internal sealed class FormulaReferenceAnalyzer
             FormulaReference[] outside = [.. all.CountBy(reference => reference)
                 .Where(pair => pair.Value > inside.GetValueOrDefault(pair.Key))
                 .Select(pair => pair.Key)];
+            var children = _node.Children!;
             return new(_offset + _node.Span.Start, _node.Span.Length, Parts[0].Build(), Parts[1].Build(),
-                Parts[2].Build(), IfConditions.Describe(_node.Children![0], resolve), outside.Length == 0 ? null : outside);
+                Parts[2].Build(), IfConditions.Describe(children[0], resolve), outside.Length == 0 ? null : outside,
+                _whole, _within?.IfIndex, _within is null ? null : _within.Index == 1,
+                IfConditions.Value(children[1], resolve),
+                children.Count == 3 ? IfConditions.Value(children[2], resolve) : new LookupArgument(Literal: "FALSE"));
         }
     }
 }
