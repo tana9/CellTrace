@@ -4,6 +4,10 @@
 const cellSearchPage = 80;
 const cellSearchListLimit = 2000;
 let activeCellSearch = null;
+/** True while the box goes through the matches: the list stays open and the box keeps the query. */
+let cellSearchBrowsing = false;
+/** Shows the next page of the list; false once every listed match is shown. */
+let showMoreSearchResults = null;
 const foldSearchText = (text) => text.normalize('NFKC').toLowerCase();
 function searchWorkbookCells(query, orderedSheets, preferredSheet, showValue, options = {}) {
     const needle = foldSearchText(query).trim();
@@ -84,6 +88,7 @@ function valueMatches(cell, found, showValue) {
 }
 /** Shows a search's results; from is the cell it started after, which searching again with 完全一致 keeps. */
 function startCellSearch(query, result, from) {
+    settleSearchBrowse();
     activeCellSearch = { query, result, index: -1, from };
     renderCellSearch(query, result);
     searchNavigation.render();
@@ -127,12 +132,20 @@ function renderCellSearch(query, result) {
         $('search-results').replaceChildren(...rows, ...(rest > 0 ? [moreRow] : []));
     }
     showPage();
+    showMoreSearchResults = () => {
+        if (rows.length >= matches.length)
+            return false;
+        showPage();
+        return true;
+    };
     $('cell-search').hidden = false;
+    markCurrentSearchRow();
 }
 function searchResultRow(match, index) {
     const row = el('li');
     const selectButton = button('', () => selectCellSearchMatch(index));
     selectButton.className = 'search-result';
+    selectButton.dataset.index = String(index);
     const snippet = el('span', match.text);
     snippet.title = match.text;
     selectButton.append(el('strong', cellName(match.sheet, match.addr)));
@@ -153,7 +166,68 @@ function selectCellSearchMatch(index) {
         return false;
     search.index = index;
     searchNavigation.render();
-    go(state(match.sheet, match.addr), { focusGrid: true });
+    // After going through the list from the box, the place before it is the history's step back.
+    const settled = settleSearchBrowse();
+    go(state(match.sheet, match.addr), { focusGrid: true, record: !settled });
+    return true;
+}
+/**
+ * Goes to a match from the box (↑↓, Enter): the sheet shows it while the list stays open and the focus and the query
+ * stay in the box. These moves are not history; the place before them is, once the search is left.
+ */
+function browseCellSearchMatch(index) {
+    const search = activeCellSearch;
+    const match = search?.result.matches[index];
+    if (!search || !match)
+        return false;
+    search.home ??= snapshot();
+    search.index = index;
+    cellSearchBrowsing = true;
+    try {
+        go(state(match.sheet, match.addr), { record: false });
+    }
+    finally {
+        cellSearchBrowsing = false;
+    }
+    markCurrentSearchRow();
+    searchNavigation.render();
+    return true;
+}
+/** Puts the place before going through the list into the back history; true when it did. */
+function settleSearchBrowse() {
+    const home = activeCellSearch?.home;
+    if (!home)
+        return false;
+    activeCellSearch.home = undefined;
+    if (cellId(home.current.sheet, home.current.addr) === cellId(here().sheet, here().addr))
+        return false;
+    pushHistory(nav.back, home);
+    return true;
+}
+/** Marks the list's row of the current match, showing more of the list when it is further down. */
+function markCurrentSearchRow() {
+    const index = activeCellSearch?.index ?? -1;
+    const rows = () => [...$('search-results').children].map(row => row.children[0]);
+    if (index >= 0)
+        while (!rows().some(b => b?.dataset?.index === String(index)) && showMoreSearchResults?.()) {
+            // Shows the next page.
+        }
+    for (const b of rows()) {
+        if (b?.dataset?.index === undefined)
+            continue;
+        const current = b.dataset.index === String(index);
+        b.setAttribute('aria-current', String(current));
+        if (current)
+            b.scrollIntoView?.({ block: 'nearest' });
+    }
+}
+/** Ctrl+F with a search kept: the box gets its query back and the list opens again. */
+function reopenCellSearch() {
+    const search = activeCellSearch;
+    if (!search)
+        return false;
+    $('address').value = search.query;
+    renderCellSearch(search.query, search.result);
     return true;
 }
 function clearCellSearch() {

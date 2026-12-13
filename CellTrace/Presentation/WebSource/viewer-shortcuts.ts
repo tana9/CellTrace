@@ -8,6 +8,12 @@ function focusSearchField(goTo: boolean) {
     render();
   }
   const field = (formulaListIsOpen() ? $('formula-list-search') : $('address')) as HTMLInputElement;
+  // Ctrl+F comes back to the last search, as Excel's Find box keeps its text; Ctrl+G to the address.
+  if (!goTo && !formulaListIsOpen()) reopenCellSearch();
+  else if (goTo && nav.current) {
+    closeCellSearch();
+    field.value = cellName(nav.current.sheet, nav.current.addr);
+  }
   field.focus();
   field.select();
 }

@@ -39,7 +39,7 @@ function go(
   if (changed) resetCellDetail();
   nav.current = next;
   nav.emphasis = range;
-  closeCellSearch();
+  if (!cellSearchBrowsing) closeCellSearch();
   render({ focusGrid, announceJump: focusGrid && (addHistory || (record && fromFormulaList)), revealGrid: reveal });
 }
 // Keeps the place being left in the back history, or only its trace scroll when the move is not recorded.

@@ -37,10 +37,11 @@ function runCellSearch(query: string, from: CellKey) {
   startCellSearch(query, searchWorkbookCells(query, book.sheets.values(), from.sheet, display, { exact, from }), from);
 }
 // Turning 完全一致 on or off searches again, from where the search started.
-$('search-exact').addEventListener('change', () => {
+$('search-exact').addEventListener('change', searchAgainWithExact);
+function searchAgainWithExact() {
   const search = activeCellSearch;
   if (search && nav.current) runCellSearch(search.query, search.from ?? nav.current);
-});
+}
 $('close-search').addEventListener('click', dismissSheetSearch);
 $('cell-match-clear').addEventListener('click', dismissSheetSearch);
 $('address').addEventListener('input', () => {
@@ -52,11 +53,56 @@ $('address').addEventListener('input', () => {
  * cell's address again, and the search stays for F3 and Shift+F4. Escape while converting Japanese input is the IME's.
  */
 $('address').addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || e.isComposing) return;
+  if (e.isComposing) return;
+  if (handleSearchBoxKey(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+    return;
+  }
+  if (e.key !== 'Escape') return;
   e.preventDefault();
   e.stopPropagation();
+  settleSearchBrowse();
   closeCellSearch();
   $('address').removeAttribute('aria-invalid');
   if (nav.current) $('address').value = cellName(nav.current.sheet, nav.current.addr);
   selectedGridButton()?.focus({ preventScroll: true });
 });
+
+/**
+ * The search from the keyboard, the focus staying in the box:
+ * - ↓ and ↑ go through the list's matches, the sheet showing each;
+ * - Enter with the query unchanged goes to the next match, Shift+Enter to the previous one;
+ * - Ctrl+Enter goes to the current match on the sheet, the focus with it;
+ * - Alt+W turns 完全一致 on or off.
+ * Returns whether the key was the search's.
+ */
+function handleSearchBoxKey(e: KeyboardEvent): boolean {
+  if (e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'w') {
+    const exact = $('search-exact') as HTMLInputElement;
+    exact.checked = !exact.checked;
+    searchAgainWithExact();
+    return true;
+  }
+  const search = activeCellSearch;
+  if (!search || e.altKey) return false;
+  const sameQuery = $('address').value.trim() === search.query;
+  const last = search.result.matches.length - 1;
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.ctrlKey && !$('cell-search').hidden) {
+    const next = e.key === 'ArrowDown' ? search.index + 1 : search.index - 1;
+    if (next >= 0 && next <= last) browseCellSearchMatch(next);
+    return true;
+  }
+  if (e.key !== 'Enter' || !sameQuery) return false;
+  if (e.ctrlKey) {
+    selectCellSearchMatch(Math.max(0, search.index));
+    return true;
+  }
+  const next = e.shiftKey ? search.index - 1 : search.index + 1;
+  if (!$('cell-search').hidden || search.index >= 0) {
+    if ($('cell-search').hidden) renderCellSearch(search.query, search.result);
+    if (next >= 0 && next <= last) browseCellSearchMatch(next);
+    return true;
+  }
+  return false;
+}

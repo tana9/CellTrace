@@ -14,7 +14,8 @@ function renderSelection(sheet: string, addr: string, c: CellDto | undefined, re
 function renderCellSummary(sheet: string, addr: string, c: CellDto | undefined) {
   $('sheet-title').textContent = sheet;
   $('summary').setAttribute('data-state', c?.valueState ?? 'blank');
-  $('address').value = cellName(sheet, addr);
+  // Going through search matches from the box keeps the query in it.
+  if (!cellSearchBrowsing) $('address').value = cellName(sheet, addr);
   $('address').removeAttribute('aria-invalid');
   $('selected').textContent = cellName(sheet, addr);
   $('value').textContent = display(c);

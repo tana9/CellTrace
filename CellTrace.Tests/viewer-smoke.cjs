@@ -2303,3 +2303,57 @@ console.log('PASS: 完全一致 finds whole values and formulas; Shift+F4 and Ct
  a.equal(elements.address.attrs['aria-invalid'],undefined);
 }
 console.log('PASS: Escape in the address box closes the list and goes back to the selected cell, keeping the search');
+// The search from the keyboard: ↑↓ go through the list from the box, Enter to the next match, Ctrl+Enter to the
+// sheet, Ctrl+F back to the last search, Alt+W for 完全一致.
+{
+ run(`loadWorkbook({fileName:'Keys.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[
+  {address:'A1',value:'start',valueType:'Text',valueState:'input'},
+  {address:'A2',value:'abc',valueType:'Text',valueState:'input'},
+  {address:'A3',value:'abc',valueType:'Text',valueState:'input'},
+  {address:'A4',value:'abcd',valueType:'Text',valueState:'input'}]}]})`);
+ run("go(state('S','A1'),{focusGrid:true})");
+ const box=elements.address;
+ const press=(key,mods={})=>{let handled=false;box.keydown({key,isComposing:false,shiftKey:false,ctrlKey:false,altKey:false,...mods,preventDefault(){handled=true},stopPropagation(){}});return handled;};
+ const current=()=>elements['search-results'].children.map(r=>r.children[0]).filter(b=>b.attrs['aria-current']==='true').map(b=>b.dataset.index).join();
+ elements['search-exact'].checked=false;
+ box.value='abc';
+ a.equal(press('Enter'),false,'a new query is searched by the form');
+ elements.jump.submit({preventDefault(){}});
+ a.equal(elements['search-results'].children.length,3);
+ const backBefore=run('nav.back.length');
+ a.equal(press('ArrowDown'),true);
+ a.equal(elements.selected.textContent,'S!A2','↓ shows the first match on the sheet');
+ a.equal(box.value,'abc','the box keeps the query');
+ a.equal(elements['cell-search'].hidden,false,'and the list stays open');
+ a.equal(current(),'0');
+ press('ArrowDown');a.equal(elements.selected.textContent,'S!A3');a.equal(current(),'1');
+ press('ArrowUp');a.equal(elements.selected.textContent,'S!A2');
+ press('ArrowUp');a.equal(elements.selected.textContent,'S!A2','↑ stops at the first match');
+ a.equal(press('Enter'),true,'Enter with the same query goes to the next match');
+ a.equal(elements.selected.textContent,'S!A3');
+ press('Enter');a.equal(elements.selected.textContent,'S!A4');
+ press('Enter');a.equal(elements.selected.textContent,'S!A4','no wrap at the end');
+ press('Enter',{shiftKey:true});a.equal(elements.selected.textContent,'S!A3','Shift+Enter goes back');
+ a.equal(run('nav.back.length'),backBefore,'going through the list adds no history');
+ a.equal(press('Enter',{ctrlKey:true}),true);
+ a.equal(elements.selected.textContent,'S!A3');
+ a.equal(elements['cell-search'].hidden,true,'Ctrl+Enter leaves the list');
+ a.ok(run('selectedGridButton()').focused,'for the sheet');
+ a.equal(run('nav.back.length'),backBefore+1,'and the place before the search is one step back');
+ a.equal(run('nav.back.at(-1).current.addr'),'A1');
+ documentEvents.keydown({key:'f',ctrlKey:true,shiftKey:false,preventDefault(){}});
+ a.equal(box.value,'abc','Ctrl+F brings the last search back');
+ a.equal(elements['cell-search'].hidden,false);
+ a.equal(current(),'1','with its current match marked');
+ documentEvents.keydown({key:'g',ctrlKey:true,shiftKey:false,preventDefault(){}});
+ a.equal(box.value,'S!A3','Ctrl+G is for an address');
+ run('closeCellSearch()');
+ a.equal(press('w',{altKey:true}),true);
+ a.equal(elements['search-exact'].checked,true,'Alt+W turns 完全一致 on');
+ a.equal(elements['search-results'].children.length,2,'and searches again');
+ press('w',{altKey:true});
+ a.equal(elements['search-exact'].checked,false);
+ elements['cell-match-clear'].click();
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: the search runs from the keyboard: arrows and Enter through the matches, Ctrl+Enter, Ctrl+F, Alt+W');
