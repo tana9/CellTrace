@@ -1437,13 +1437,14 @@ a.equal(more.className,'search-more');
 a.match(more.children[0].textContent,/残り1,920件/);
 more.children[0].click();
 a.equal(resultRows().length,161);
-a.equal(resultRows()[80].children[0].children[0].textContent,'list!A81');
+a.equal(resultRows()[0].children[0].children[0].textContent,'list!A2','the search starts after the selected cell, A1, as in Excel');
+a.equal(resultRows()[80].children[0].children[0].textContent,'list!A82');
 for(let i=0;i<30&&resultRows().at(-1).className==='search-more';i++)resultRows().at(-1).children[0].click();
 a.equal(resultRows().length,2000,'the button goes away once the list reaches its display limit');
 resultRows()[1999].children[0].click();
-a.equal(elements.selected.textContent,'list!A2000');
-documentEvents.keydown({key:'F3',preventDefault(){}});
 a.equal(elements.selected.textContent,'list!A2001');
+documentEvents.keydown({key:'F3',preventDefault(){}});
+a.equal(elements.selected.textContent,'list!A2002');
 a.match(elements['formula-match-position'].textContent,/2,001 \/ 2,100/);
 elements['cell-match-clear'].click();
 a.ok(elements['formula-match-nav'].hidden);
@@ -1478,9 +1479,10 @@ console.log('PASS: the sheet search list is paged and F3 reaches matches beyond 
  elements['cell-match-clear'].click();
  a.equal(f3(false),false);
  elements.address.value='needle';elements.jump.submit({preventDefault(){}});
+ a.deepEqual(resultRows().map(r=>r.children[0].children[0].textContent),['Two!D4','One!B2','Two!C3'],'from Two!C3 the search goes on after it, round the workbook, and reaches C3 last');
  resultRows()[1].children[0].click();
  a.ok(f3(true),'continue from the row clicked in the list');
- a.equal(elements.selected.textContent,'Two!C3','the current sheet is searched first');
+ a.equal(elements.selected.textContent,'Two!D4');
  elements['workbook-view-formulas'].click();
  a.equal(run('activeCellSearch'),null,'switching to the formula list leaves a separate search context');
  run('loadWorkbook(workbook)');
@@ -2199,3 +2201,44 @@ console.log('PASS: Enter and Tab move, Ctrl+[ and Ctrl+] follow references, F6 l
  a.ok(!elements.grid.all().some(n=>n.attrs?.['data-frozen']));
 }
 console.log('PASS: frozen panes stay drawn and in view ahead of the window, with Excel\'s line');
+// Excel's 完全一致 and Shift+F4: 100 finds the cells whose whole value is 100, not 1,000 or 2,100.
+{
+ run(`loadWorkbook({fileName:'Exact.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[
+  {address:'A1',value:'100',formattedValue:'100',valueType:'Number',valueState:'input'},
+  {address:'A2',value:'1000',formattedValue:'1,000',valueType:'Number',valueState:'input'},
+  {address:'A3',value:'2100',formattedValue:'2,100',valueType:'Number',valueState:'input'},
+  {address:'A4',formula:'=A1',value:'100',formattedValue:'100',valueType:'Number',valueState:'cached'},
+  {address:'A5',formula:'=SUM(A1:A3)',value:'3200',formattedValue:'3,200',valueType:'Number',valueState:'cached'},
+  {address:'A6',value:'1,000',valueType:'Text',valueState:'input'}]}]})`);
+ const listed=()=>elements['search-results'].children.map(r=>r.children[0].children[0].textContent);
+ const search=q=>{elements.address.value=q;elements.jump.submit({preventDefault(){}});};
+ const exact=elements['search-exact'];
+ exact.checked=false;
+ run("go(state('S','A1'))");
+ search('100');
+ a.deepEqual(listed(),['S!A2','S!A3','S!A4','S!A1'],'partly matching values are found, starting after A1');
+ exact.checked=true;exact.change();
+ a.deepEqual(listed(),['S!A4','S!A1'],'完全一致 searches again for whole values');
+ a.match(elements['search-summary'].textContent,/「100」（完全一致） 2件/);
+ search('1,000');
+ a.deepEqual(listed(),['S!A2','S!A6'],'the shown value counts as a whole value');
+ search('sum(a1:a3)');
+ a.deepEqual(listed(),['S!A5'],'a whole formula matches without its = sign');
+ search('SUM');
+ a.match(elements['search-summary'].textContent,/と完全に一致するセルはありません/);
+ exact.checked=false;exact.change();
+ a.deepEqual(listed(),['S!A5']);
+ const key=(k,mods={})=>{let handled=false;documentEvents.keydown({key:k,shiftKey:false,ctrlKey:false,...mods,preventDefault(){handled=true}});return handled;};
+ run("go(state('S','A1'))");
+ search('100');
+ a.equal(key('F4',{shiftKey:true}),true,'Shift+F4 is Excel\'s next match');
+ a.equal(elements.selected.textContent,'S!A2');
+ key('F4',{shiftKey:true});a.equal(elements.selected.textContent,'S!A3');
+ a.equal(key('F4',{shiftKey:true,ctrlKey:true}),true);
+ a.equal(elements.selected.textContent,'S!A2','Ctrl+Shift+F4 goes back');
+ a.equal(key('F4'),false,'F4 alone is left alone');
+ exact.checked=false;
+ run('loadWorkbook(workbook)');
+ a.equal(key('F4',{shiftKey:true}),false,'without a search Shift+F4 does nothing');
+}
+console.log('PASS: 完全一致 finds whole values and formulas; Shift+F4 and Ctrl+Shift+F4 step through matches');

@@ -39,3 +39,4 @@
 .history-section p{margin:3px 7px;font-size:11px;color:var(--sub);font-weight:650}
 .history-section button{text-align:start;border-color:transparent;overflow-wrap:anywhere}
 .history-section button:focus-visible{outline-offset:-2px}
+.search-exact{display:flex;align-items:center;gap:4px;margin-inline-start:auto;white-space:nowrap}

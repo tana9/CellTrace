@@ -31,8 +31,18 @@ $('jump').addEventListener('submit', e => {
     $('address').removeAttribute('aria-invalid');
     if (jumpToAddress(query, nav.current))
         return;
-    const result = searchWorkbookCells(query, book.sheets.values(), nav.current.sheet, display);
-    startCellSearch(query, result);
+    runCellSearch(query, nav.current);
+});
+/** Searches from the given cell, as Excel does, and whole values only when 完全一致 is on. */
+function runCellSearch(query, from) {
+    const exact = $('search-exact').checked;
+    startCellSearch(query, searchWorkbookCells(query, book.sheets.values(), from.sheet, display, { exact, from }), from);
+}
+// Turning 完全一致 on or off searches again, from where the search started.
+$('search-exact').addEventListener('change', () => {
+    const search = activeCellSearch;
+    if (search && nav.current)
+        runCellSearch(search.query, search.from ?? nav.current);
 });
 $('close-search').addEventListener('click', dismissSheetSearch);
 $('cell-match-clear').addEventListener('click', dismissSheetSearch);

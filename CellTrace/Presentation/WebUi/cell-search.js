@@ -5,17 +5,18 @@ const cellSearchPage = 80;
 const cellSearchListLimit = 2000;
 let activeCellSearch = null;
 const foldSearchText = (text) => text.normalize('NFKC').toLowerCase();
-function searchWorkbookCells(query, orderedSheets, preferredSheet, showValue) {
+function searchWorkbookCells(query, orderedSheets, preferredSheet, showValue, options = {}) {
     const needle = foldSearchText(query).trim();
     if (!needle)
         return { matches: [], count: 0, formulaCount: 0 };
+    const found = options.exact ? exactText(needle) : (text) => text.includes(needle);
     const matches = [];
     let formulaCount = 0;
     for (const sheet of preferredSheetFirst(orderedSheets, preferredSheet))
-        for (const cell of sheet.cells) {
-            const inValue = valueMatches(cell, needle, showValue);
+        for (const cell of sheetCellsInOrder(sheet)) {
+            const inValue = valueMatches(cell, found, showValue);
             // Formulas match their text, so "VLOOKUP" or a sheet or defined name finds the cells that use it.
-            const inFormula = !inValue && !!cell.formula && foldSearchText(cell.formula).includes(needle);
+            const inFormula = !inValue && !!cell.formula && found(foldSearchText(cell.formula));
             if (!inValue && !inFormula)
                 continue;
             if (inFormula)
@@ -27,7 +28,42 @@ function searchWorkbookCells(query, orderedSheets, preferredSheet, showValue) {
                 inFormula,
             });
         }
-    return { matches, count: matches.length, formulaCount };
+    const start = options.from ? firstAfter(matches, options.from) : 0;
+    return { matches: [...matches.slice(start), ...matches.slice(0, start)], count: matches.length, formulaCount };
+}
+/** A whole text that is the query; a formula is also the query without its = sign. */
+function exactText(needle) {
+    return (text) => text.trim() === needle || (text.startsWith('=') && text.slice(1).trim() === needle);
+}
+/** A sheet's cells row by row, left to right in each, as Excel searches by rows. */
+const cellsInOrder = new WeakMap();
+function sheetCellsInOrder(sheet) {
+    let cells = cellsInOrder.get(sheet);
+    if (!cells) {
+        const key = (cell) => {
+            const p = pt(cell.address);
+            return p ? (p.r - 1) * 16384 + p.c : Number.MAX_SAFE_INTEGER;
+        };
+        cells = [...sheet.cells].sort((a, b) => key(a) - key(b));
+        cellsInOrder.set(sheet, cells);
+    }
+    return cells;
+}
+/**
+ * Where the search starts: the first match after the cell on its sheet, by rows. Matches on the cell's sheet come
+ * first, so after the last of them the search goes on to the next sheets and comes round to the earlier ones.
+ */
+function firstAfter(matches, from) {
+    const at = pt(from.addr);
+    if (!at)
+        return 0;
+    const index = matches.findIndex(match => {
+        if (match.sheet !== from.sheet)
+            return true;
+        const p = pt(match.addr);
+        return !!p && (p.r > at.r || (p.r === at.r && p.c > at.c));
+    });
+    return index < 0 ? 0 : index;
 }
 /** The sheets in workbook order, but starting with the current one. */
 function preferredSheetFirst(sheets, preferred) {
@@ -37,27 +73,38 @@ function preferredSheetFirst(sheets, preferred) {
         order.unshift(...order.splice(first, 1));
     return order;
 }
-function valueMatches(cell, needle, showValue) {
+function valueMatches(cell, found, showValue) {
     if (cell.value == null || cell.valueState === 'missingCache')
         return false;
     const shown = showValue(cell);
-    if (foldSearchText(shown).includes(needle))
+    if (found(foldSearchText(shown)))
         return true;
     // Numbers and dates also match their saved value ("11240" as well as the shown "11,240").
-    return cell.valueType !== 'Text' && cell.value !== shown && foldSearchText(cell.value).includes(needle);
+    return cell.valueType !== 'Text' && cell.value !== shown && found(foldSearchText(cell.value));
 }
-function startCellSearch(query, result) {
-    activeCellSearch = { query, result, index: -1 };
+/** Shows a search's results; from is the cell it started after, which searching again with 完全一致 keeps. */
+function startCellSearch(query, result, from) {
+    activeCellSearch = { query, result, index: -1, from };
     renderCellSearch(query, result);
     searchNavigation.render();
 }
 function cellSearchSummary(query, { count, formulaCount }, listed) {
     if (!count)
-        return '「' + query + '」に一致するセルはありません。';
+        return '「' + query + '」' + (exactSearch() ? 'と完全に一致する' : 'に一致する') + 'セルはありません。';
     const kept = count > listed ? '先頭' + listed.toLocaleString('ja-JP') + '件まで表示' : '';
     const inFormula = formulaCount ? 'うち数式 ' + formulaCount.toLocaleString('ja-JP') + '件' : '';
     const details = [inFormula, kept].filter(Boolean).join('、');
-    return '「' + query + '」 ' + count.toLocaleString('ja-JP') + '件' + (details ? '（' + details + '）' : '');
+    return ('「' +
+        query +
+        '」' +
+        (exactSearch() ? '（完全一致）' : '') +
+        ' ' +
+        count.toLocaleString('ja-JP') +
+        '件' +
+        (details ? '（' + details + '）' : ''));
+}
+function exactSearch() {
+    return $('search-exact').checked;
 }
 function renderCellSearch(query, result) {
     const matches = result.matches.slice(0, cellSearchListLimit);
