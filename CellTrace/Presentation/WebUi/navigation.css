@@ -27,7 +27,7 @@
   .bar{padding-inline:8px}
   .history-controls{gap:3px}
   #address{flex:1 1 58px;min-width:58px}
-  #origin{padding-inline:6px}
+  #origin{padding-inline:6px;max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 @media(min-width:370px) and (max-width:520px){
   #jump{display:grid;grid-template-columns:auto auto minmax(44px,1fr) auto;gap:4px}

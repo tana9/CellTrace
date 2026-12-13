@@ -39,10 +39,19 @@ function valueStateLabel(c) {
         return '保存値を取得できません';
     return '入力値';
 }
-/** The origin button and the sources / dependents tabs with their counts. */
+/**
+ * The origin button, named with the cell it goes back to: the cell opened first or last moved to from the address box.
+ * And the sources / dependents tabs with their counts.
+ */
 function renderReferenceModes(sheet, addr, refs) {
     const origin = nav.origin ?? here();
-    $('origin').disabled = cellId(sheet, addr) === cellId(origin.sheet, origin.addr);
+    const originName = cellName(origin.sheet, origin.addr);
+    const originButton = $('origin');
+    originButton.disabled = cellId(sheet, addr) === cellId(origin.sheet, origin.addr);
+    originButton.textContent = '起点 ' + originName + ' へ';
+    originButton.title = originButton.disabled
+        ? '今いるセルが起点です（ブックを開いたセルか、番地欄で移動したセル）'
+        : '起点のセル ' + originName + ' へ戻ります（ブックを開いたセルか、番地欄で移動したセル）';
     $('sources').setAttribute('aria-pressed', String(nav.mode === 'src'));
     $('impact').setAttribute('aria-pressed', String(nav.mode === 'impact'));
     setTabCount('sources', '参照元', refs.length);

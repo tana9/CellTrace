@@ -214,7 +214,11 @@ a.equal(mergedSelection.textContent,'売上明細（すべて架空）');
 a.equal(elements.value.textContent,mergedSelection.textContent);
 a.equal(mergedSelection.focused,true);
 a.equal(elements.origin.disabled,true);
+a.equal(elements.origin.textContent,'起点 売上明細!A1 へ','the button names the cell moved to from the address box');
 key('ArrowRight');a.equal(elements.selected.textContent,'売上明細!G1');
+a.equal(elements.origin.disabled,false);
+a.equal(elements.origin.textContent,'起点 売上明細!A1 へ','moving on keeps the origin');
+a.match(elements.origin.title,/売上明細!A1 へ戻ります/);
 const mergedReferenceWorkbook=JSON.parse(JSON.stringify(ctx.workbook));
 mergedReferenceWorkbook.sheets.find(s=>s.name==='売上明細').cells.push({
  address:'H99', formula:'=C1', value:'0', valueType:'Number', valueState:'cached',
