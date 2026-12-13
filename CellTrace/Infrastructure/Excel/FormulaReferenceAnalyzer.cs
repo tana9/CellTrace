@@ -38,7 +38,7 @@ internal sealed class FormulaReferenceAnalyzer
 
         var source = new Source(formula, offset, sheet, formulaAddress);
         var lookups = FormulaLookups.Collect(root, node => ResolveAlone(source, node));
-        return ToAnalysis(source, root, Walk(source, root)) with { Lookups = lookups };
+        return ToAnalysis(source, root, Walk(source, root), node => ResolveAlone(source, node)) with { Lookups = lookups };
     }
 
     /// <summary>Visits every node in formula order and collects what each one refers to.</summary>
@@ -81,7 +81,8 @@ internal sealed class FormulaReferenceAnalyzer
     }
 
     /// <summary>The analysis the viewer receives: distinct references, warnings and operands.</summary>
-    private static FormulaAnalysis ToAnalysis(Source source, FormulaNode root, Findings found)
+    private static FormulaAnalysis ToAnalysis(Source source, FormulaNode root, Findings found,
+        Func<FormulaNode, FormulaReference?> resolve)
     {
         var references = found.References;
         var warnings = found.Warnings;
@@ -90,7 +91,7 @@ internal sealed class FormulaReferenceAnalyzer
         if (found.Conditional)
             warnings.Add(ConditionalAdvisory);
         return new([.. references.Distinct()], [.. warnings], found.Operands.Count == 0 ? null : [.. found.Operands],
-            isStaticSum, unresolved, found.Ifs.Count == 0 ? null : [.. found.Ifs.Select(i => i.Build())],
+            isStaticSum, unresolved, found.Ifs.Count == 0 ? null : [.. found.Ifs.Select(i => i.Build(resolve))],
             Externals: found.Externals.Count == 0 ? null : [.. found.Externals.Distinct()]);
     }
 
@@ -283,16 +284,8 @@ internal sealed class FormulaReferenceAnalyzer
                 .ToArray();
         }
 
-        public IfAnalysis Build()
-        {
-            var condition = _node.Children![0];
-            bool? literal = condition.Kind == FormulaNodeKind.Literal && bool.TryParse(condition.Text, out var value)
-                ? value : null;
-            var reference = condition.Kind == FormulaNodeKind.Reference
-                && Parts[0].References is [var cell]
-                && cell.R1 == cell.R2 && cell.C1 == cell.C2 ? cell : null;
-            return new(_offset + _node.Span.Start, _node.Span.Length,
-                Parts[0].Build(), Parts[1].Build(), Parts[2].Build(), literal, reference);
-        }
+        public IfAnalysis Build(Func<FormulaNode, FormulaReference?> resolve) =>
+            new(_offset + _node.Span.Start, _node.Span.Length, Parts[0].Build(), Parts[1].Build(), Parts[2].Build(),
+                IfConditions.Describe(_node.Children![0], resolve));
     }
 }

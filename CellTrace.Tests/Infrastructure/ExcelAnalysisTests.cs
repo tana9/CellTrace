@@ -83,19 +83,32 @@ public sealed class ExcelAnalysisTests
         Assert.That(inner.Condition.Refs.Select(r => r.Addr), Is.EqualTo(["C1"]));
         Assert.That(inner.WhenTrue.Refs.Select(r => r.Addr), Is.EqualTo(["D1"]));
         Assert.That(inner.WhenFalse.Refs.Select(r => r.Addr), Is.EqualTo(["B1"]));
-        Assert.That(outer.BooleanCell, Is.Null);
-        Assert.That(inner.BooleanCell?.Addr, Is.EqualTo("C1"));
+        Assert.That(outer.Test?.Op, Is.EqualTo(">"));
+        Assert.That(outer.Test!.Values!.Select(v => v.Reference?.Addr ?? v.Literal), Is.EqualTo(["A1", "0"]));
+        Assert.That(inner.Test?.Op, Is.EqualTo("VALUE"));
+        Assert.That(inner.Test!.Values![0].Reference?.Addr, Is.EqualTo("C1"));
         Assert.That(result.Refs.Select(r => r.Addr), Is.EqualTo(["A1", "B1", "C1", "D1"]));
     }
 
     [Test]
-    public void RecordsOnlySimpleBooleanIfConditionsAsCandidates()
+    public void DescribesIfConditionsTheViewerCanTestAgainstSavedValues()
     {
-        Assert.That(_analyzer.Analyze("=IF(TRUE,A1,B1)", "Summary").Ifs![0].BooleanLiteral, Is.True);
-        Assert.That(_analyzer.Analyze("=IF(FALSE,A1)", "Summary").Ifs![0].BooleanLiteral, Is.False);
-        var comparison = _analyzer.Analyze("=IF(A1=1,A2,A3)", "Summary").Ifs![0];
-        Assert.That(comparison.BooleanLiteral, Is.Null);
-        Assert.That(comparison.BooleanCell, Is.Null);
+        IfTest? TestOf(string formula) => _analyzer.Analyze(formula, "Summary").Ifs![0].Test;
+        string Shape(IfTest test) => test.Op + "(" + string.Join(",",
+            (test.Values ?? []).Select(v => v.Reference?.Addr ?? v.Literal ?? v.Call?.Function)
+                .Concat((test.Tests ?? []).Select(Shape))) + ")";
+
+        Assert.That(Shape(TestOf("=IF(TRUE,A1,B1)")!), Is.EqualTo("VALUE(TRUE)"));
+        Assert.That(Shape(TestOf("=IF(A1=1,A2,A3)")!), Is.EqualTo("=(A1,1)"));
+        Assert.That(Shape(TestOf("=IF(A1<>\"済\",A2)")!), Is.EqualTo("<>(A1,\"済)"));
+        Assert.That(Shape(TestOf("=IF(A1>=-5,A2)")!), Is.EqualTo(">=(A1,-5)"));
+        Assert.That(Shape(TestOf("=IF(AND(A1>0,OR(B1,NOT(ISBLANK(C1)))),1,2)")!),
+            Is.EqualTo("AND(>(A1,0),OR(VALUE(B1),NOT(ISBLANK(C1))))"));
+        Assert.That(Shape(TestOf("=IF(VLOOKUP(A1,D1:E9,2,FALSE)>10,1,2)")!), Is.EqualTo(">(VLOOKUP,10)"));
+        Assert.That(TestOf("=IF(A1+B1>0,1,2)"), Is.Null, "arithmetic is not tested");
+        Assert.That(TestOf("=IF(SUM(A1:A3)>0,1,2)"), Is.Null, "nor a function other than the ones listed");
+        Assert.That(TestOf("=IF(AND(A1>0,A2+1>0),1,2)"), Is.Null, "a test is described only when every part of it is");
+        Assert.That(TestOf("=IF(A1:A3,1,2)"), Is.Null, "a range is not one value");
         var dynamic = _analyzer.Analyze("=IF(A1,INDIRECT(\"B1\"),C1)", "Summary").Ifs![0];
         Assert.That(dynamic.WhenTrue.Operands.Any(o => o.Indirect is not null), Is.True);
     }

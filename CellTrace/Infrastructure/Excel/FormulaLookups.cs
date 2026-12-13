@@ -50,7 +50,8 @@ internal static class FormulaLookups
         return new(name.ToUpperInvariant(), [.. args.Select(arg => Argument(arg, resolve))], whole);
     }
 
-    private static LookupArgument Argument(FormulaNode node, Func<FormulaNode, FormulaReference?> resolve) => node switch
+    /// <summary>One argument as the viewer reads it: a constant, a cell or range, a lookup call, or none of them.</summary>
+    internal static LookupArgument Argument(FormulaNode node, Func<FormulaNode, FormulaReference?> resolve) => node switch
     {
         { Kind: FormulaNodeKind.Literal, Text: { } text } => new(Literal: text),
         { Kind: FormulaNodeKind.Expression, Text: "-", Children: [{ Kind: FormulaNodeKind.Literal, Text: { } number }] }

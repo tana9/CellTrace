@@ -82,20 +82,91 @@ function ifReference(ref) {
 }
 function ifEstimate(value) {
     return value == null
-        ? '分岐の推定: 判定不可（真偽値の定数または単一セルのみ対応）'
+        ? '分岐の推定: 判定不可（条件の保存値がないか、比較・AND・OR・NOT・ISBLANKなどで書かれていない条件）'
         : `保存値による分岐の推定: ${value ? '真の場合' : '偽の場合'}（実際の分岐は未確認）`;
 }
-/** The branch the saved values point to: a TRUE/FALSE constant, or a single cell's saved TRUE/FALSE. */
+/** The branch the saved values point to, from the condition tested against them; null when it cannot be told. */
 function ifEstimateValue(item) {
-    let value = item.booleanLiteral;
-    if (value == null && item.booleanCell?.sheet && item.booleanCell.addr) {
-        const saved = cell(item.booleanCell.sheet, item.booleanCell.addr);
-        if (saved && (saved.valueState === 'input' || saved.valueState === 'cached') && saved.valueType === 'Boolean') {
-            if (/^true$/i.test(saved.value ?? ''))
-                value = true;
-            else if (/^false$/i.test(saved.value ?? ''))
-                value = false;
+    return item.test ? conditionResult(item.test) : null;
+}
+function isBlankCell(item) {
+    return !item?.formula && (item?.value == null || item.value === '');
+}
+function testValue(arg) {
+    const r = arg.reference;
+    if (!r?.sheet)
+        return argumentValue(arg);
+    const item = cell(r.sheet, a1(r.r1, r.c1));
+    if (isBlankCell(item))
+        return 'blank';
+    return item.valueState === 'input' || item.valueState === 'cached' ? savedLookupValue(item) : null;
+}
+/** What an empty cell counts as next to the other value: 0, empty text or FALSE. */
+function blankAs(other) {
+    if (other.kind === 'number')
+        return { kind: 'number', number: 0 };
+    return other.kind === 'text' ? { kind: 'text', text: '' } : { kind: 'boolean', boolean: false };
+}
+const excelKindOrder = { number: 0, text: 1, boolean: 2 };
+/** Excel's order: numbers before text before TRUE/FALSE; text ignores case; an empty cell is 0, "" or FALSE. */
+function excelCompare(a, b) {
+    if (a === 'blank' && b === 'blank')
+        return 0;
+    const x = a === 'blank' ? blankAs(b) : a;
+    const y = b === 'blank' ? blankAs(x) : b;
+    if (x.kind !== y.kind)
+        return excelKindOrder[x.kind] < excelKindOrder[y.kind] ? -1 : 1;
+    return compareLookupValues(x, y) ?? 0;
+}
+function conditionResult(test) {
+    const values = test.values ?? [];
+    switch (test.op) {
+        case 'AND':
+        case 'OR': {
+            // OR is TRUE as soon as one test is, AND is FALSE as soon as one is; otherwise every test must be known.
+            const decisive = test.op === 'OR';
+            const results = (test.tests ?? []).map(conditionResult);
+            if (results.includes(decisive))
+                return decisive;
+            return results.includes(null) ? null : !decisive;
+        }
+        case 'NOT': {
+            const result = test.tests?.[0] ? conditionResult(test.tests[0]) : null;
+            return result == null ? null : !result;
+        }
+        case 'ISBLANK':
+            if (values[0]?.literal != null)
+                return false;
+            return values[0]?.reference?.sheet
+                ? isBlankCell(cell(values[0].reference.sheet, a1(values[0].reference.r1, values[0].reference.c1)))
+                : null;
+        case 'ISNUMBER':
+        case 'ISTEXT': {
+            const value = values[0] ? testValue(values[0]) : null;
+            if (value == null)
+                return null;
+            return value !== 'blank' && value.kind === (test.op === 'ISNUMBER' ? 'number' : 'text');
+        }
+        case 'VALUE': {
+            const value = values[0] ? testValue(values[0]) : null;
+            if (value == null || value === 'blank')
+                return value == null ? null : false;
+            if (value.kind === 'boolean')
+                return value.boolean;
+            return value.kind === 'number' ? value.number !== 0 : null;
         }
     }
-    return value ?? null;
+    const [left, right] = values.map(testValue);
+    if (left == null || right == null)
+        return null;
+    const order = excelCompare(left, right);
+    const results = {
+        '=': order === 0,
+        '<>': order !== 0,
+        '<': order < 0,
+        '>': order > 0,
+        '<=': order <= 0,
+        '>=': order >= 0,
+    };
+    return results[test.op] ?? null;
 }

@@ -1574,7 +1574,7 @@ console.log('PASS: formula preview shows text and TRUE/FALSE where they are comp
  a.equal(elements['if-analysis'].hidden,false);
  a.equal(elements['formula-warning'].hidden,true,'ordinary conditional advisories are not unresolved references');
  a.ok(nodes().some(n=>n.textContent?.includes('条件（保存値を代入）')));
- a.ok(nodes().some(n=>n.textContent?.includes('判定不可')),'comparisons are not guessed');
+ a.ok(nodes().some(n=>n.textContent?.includes('保存値による分岐の推定: 真の場合')),'B3>0 is tested with the saved B3');
  a.ok(nodes().some(n=>n.textContent==='条件: '));
  a.ok(nodes().some(n=>n.textContent==='真の場合: '));
  a.ok(nodes().some(n=>n.textContent==='偽の場合: '));
@@ -1584,8 +1584,8 @@ console.log('PASS: formula preview shows text and TRUE/FALSE where they are comp
  a.ok(nodes().some(n=>n.textContent?.includes('保存値による分岐の推定: 真の場合')));
  const ifItem=run("book.sheets.get(norm('集計')).map.get('B19').analysis.ifs[0]");
  const estimateOf=item=>run('ifEstimate')(run('ifEstimateValue')(item));
- a.match(estimateOf({...ifItem,booleanLiteral:false}),/偽の場合/);
- a.match(estimateOf({...ifItem,booleanCell:{...ifItem.booleanCell,addr:'B6'}}),/判定不可/,'missing formula cache is not treated as false');
+ a.match(estimateOf({...ifItem,test:{op:'VALUE',values:[{literal:'FALSE'}]}}),/偽の場合/);
+ a.match(estimateOf({...ifItem,test:{op:'VALUE',values:[{reference:{...ifItem.test.values[0].reference,addr:'B6',r1:6,r2:6}}]}}),/判定不可/,'missing formula cache is not treated as false');
  run("go(state('集計','B24'))");
  a.equal(elements['if-analysis-content'].children.filter(n=>n.tagName==='section').length,2,'the sample shows each nested IF');
  a.ok(nodes().some(n=>n.className==='if-branch'));
@@ -2055,3 +2055,46 @@ console.log('PASS: the tree opens every level or closes to the first with one bu
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: opening every level stops at the row limit when cells share many paths');
+{
+ // An IF's condition tested against the saved values: comparisons in Excel's order, AND/OR/NOT, ISBLANK and so on.
+ const n=(address,value)=>({address,value:String(value),valueType:'Number',valueState:'input'});
+ run(`loadWorkbook(${JSON.stringify({fileName:'Conditions.xlsx',sheets:[{name:'C',mergedRanges:[],cells:[
+  n('A1',120000),{address:'A2',value:'済',valueType:'Text',valueState:'input'},{address:'A3',value:'True',valueType:'Boolean',valueState:'input'},
+  {address:'A4',formula:'=1/0',value:'#DIV/0!',valueType:'Error',valueState:'cached'},{address:'A5',formula:'=B1',valueState:'missing'},
+  n('A6',0)]}]})})`);
+ const ref=addr=>({reference:{sheet:'C',addr,r1:+addr.slice(1),r2:+addr.slice(1),c1:addr.charCodeAt(0)-64,c2:addr.charCodeAt(0)-64}});
+ const lit=text=>({literal:text});
+ const test=t=>run('conditionResult')(t);
+ const cmp=(op,a,b)=>({op,values:[a,b]});
+ a.equal(test(cmp('>',ref('A1'),lit('100000'))),true);
+ a.equal(test(cmp('<=',ref('A1'),lit('100000'))),false);
+ a.equal(test(cmp('=',ref('A2'),lit('"済'))),true);
+ a.equal(test(cmp('=',ref('A2'),lit('"ZUMI'))),false);
+ a.equal(test(cmp('=',lit('"abc'),lit('"ABC'))),true,'text ignores case');
+ a.equal(test(cmp('<',ref('A1'),ref('A2'))),true,'a number sorts before text');
+ a.equal(test(cmp('>',ref('A3'),ref('A2'))),true,'TRUE sorts after text');
+ a.equal(test(cmp('=',ref('B9'),lit('0'))),true,'an empty cell is 0 next to a number');
+ a.equal(test(cmp('=',ref('B9'),lit('"'))),true,'and "" next to text');
+ a.equal(test(cmp('<>',ref('B9'),lit('"'))),false);
+ a.equal(test(cmp('>',ref('A4'),lit('0'))),null,'an error value is not guessed');
+ a.equal(test(cmp('>',ref('A5'),lit('0'))),null,'nor a formula without a saved result');
+ a.equal(test({op:'VALUE',values:[ref('A6')]}),false,'0 is FALSE');
+ a.equal(test({op:'VALUE',values:[ref('A1')]}),true);
+ a.equal(test({op:'VALUE',values:[ref('B9')]}),false,'an empty cell is FALSE');
+ a.equal(test({op:'VALUE',values:[ref('A2')]}),null,'text is not TRUE/FALSE');
+ a.equal(test({op:'ISBLANK',values:[ref('B9')]}),true);
+ a.equal(test({op:'ISBLANK',values:[ref('A5')]}),false,'a formula is never blank, even without a saved result');
+ a.equal(test({op:'ISNUMBER',values:[ref('A1')]}),true);
+ a.equal(test({op:'ISTEXT',values:[ref('A1')]}),false);
+ a.equal(test({op:'ISTEXT',values:[ref('A2')]}),true);
+ const unknown=cmp('>',ref('A5'),lit('0'));
+ a.equal(test({op:'AND',tests:[cmp('>',ref('A1'),lit('0')),cmp('=',ref('A2'),lit('"済'))]}),true);
+ a.equal(test({op:'AND',tests:[unknown,cmp('<',ref('A1'),lit('0'))]}),false,'one FALSE decides AND');
+ a.equal(test({op:'AND',tests:[unknown,cmp('>',ref('A1'),lit('0'))]}),null);
+ a.equal(test({op:'OR',tests:[unknown,cmp('>',ref('A1'),lit('0'))]}),true,'one TRUE decides OR');
+ a.equal(test({op:'OR',tests:[unknown,cmp('<',ref('A1'),lit('0'))]}),null);
+ a.equal(test({op:'NOT',tests:[{op:'ISBLANK',values:[ref('B9')]}]}),false);
+ a.equal(test({op:'NOT',tests:[unknown]}),null);
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: an IF condition is tested against saved values: comparisons, blanks, AND/OR/NOT and type tests');

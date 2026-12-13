@@ -4,7 +4,7 @@
  */
 
 import type { IfPart } from './if-part';
-import type { FormulaReference } from './formula-reference';
+import type { IfTest } from './if-test';
 
 export interface IfAnalysis {
   start: number;
@@ -12,6 +12,5 @@ export interface IfAnalysis {
   condition: IfPart;
   whenTrue: IfPart;
   whenFalse: IfPart;
-  booleanLiteral?: boolean;
-  booleanCell?: FormulaReference;
+  test?: IfTest;
 }

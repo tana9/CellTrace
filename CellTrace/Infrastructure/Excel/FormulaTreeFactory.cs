@@ -6,7 +6,7 @@ internal enum FormulaNodeKind
 {
     // A Literal's Text is a number or TRUE/FALSE as written, or a text value after a leading double quote.
     Expression, Literal, Reference, Name, StructuredColumn, Function, Unsupported,
-    /// <summary>A comparison (= &lt;&gt; &lt; &gt; &lt;= &gt;=) or a text join (&amp;): its operands can be shown as text.</summary>
+    /// <summary>A comparison (= &lt;&gt; &lt; &gt; &lt;= &gt;=) or a text join (&amp;), the operator in Text: its operands can be shown as text.</summary>
     ComparisonOrJoin,
     /// <summary>A cell or range in another workbook: Text is the link's number in [1]Sheet!A1, Sheet the sheet.</summary>
     ExternalReference,
@@ -88,8 +88,19 @@ internal sealed class FormulaTreeFactory : IAstFactory<FormulaNode, FormulaNode,
                     or BinaryOperation.LessOrEqualThan or BinaryOperation.GreaterOrEqualThan
                     ? FormulaNodeKind.ComparisonOrJoin
                     : FormulaNodeKind.Expression,
-                // "&" marks a text join, so INDIRECT can rebuild an address joined from pieces.
-                op == BinaryOperation.Concat ? "&" : null,
+                // "&" marks a text join, so INDIRECT can rebuild an address joined from pieces; a comparison keeps its
+                // operator, so an IF's condition can be tested against the saved values.
+                op switch
+                {
+                    BinaryOperation.Concat => "&",
+                    BinaryOperation.Equal => "=",
+                    BinaryOperation.NotEqual => "<>",
+                    BinaryOperation.LessThan => "<",
+                    BinaryOperation.GreaterThan => ">",
+                    BinaryOperation.LessOrEqualThan => "<=",
+                    BinaryOperation.GreaterOrEqualThan => ">=",
+                    _ => null
+                },
                 Children: [left, right], Span: s);
     public FormulaNode Unary(int c, SymbolRange s, UnaryOperation op, FormulaNode node) => op switch
     {

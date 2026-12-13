@@ -7,8 +7,22 @@ internal sealed record FormulaAnalysis(
     string[]? UnresolvedReferences = null, IfAnalysis[]? Ifs = null, LookupCall[]? Lookups = null,
     ExternalCellReference[]? Externals = null);
 
+/// <param name="Test">The condition in a form the viewer can test against saved values, when it is one.</param>
 internal sealed record IfAnalysis(int Start, int Length, IfPart Condition, IfPart WhenTrue, IfPart WhenFalse,
-    bool? BooleanLiteral = null, FormulaReference? BooleanCell = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IfTest? Test = null);
+
+/// <summary>
+/// A condition the viewer can test against the saved values, without calculating the workbook.
+/// </summary>
+/// <param name="Op">
+/// = &lt;&gt; &lt; &gt; &lt;= &gt;= compare the two values; AND, OR and NOT combine the tests; ISBLANK, ISNUMBER and ISTEXT
+/// test the one value; VALUE uses the one value as TRUE/FALSE, as Excel does (0 and an empty cell are FALSE).
+/// </param>
+/// <param name="Values">The values compared or tested: constants, single cells or lookup calls.</param>
+/// <param name="Tests">The tests AND, OR and NOT combine.</param>
+internal sealed record IfTest(string Op,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LookupArgument[]? Values = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IfTest[]? Tests = null);
 
 internal sealed record IfPart(int Start, int Length, FormulaReference[] Refs, FormulaOperand[] Operands);
 
