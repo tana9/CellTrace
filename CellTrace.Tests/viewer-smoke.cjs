@@ -2280,3 +2280,26 @@ console.log('PASS: frozen panes stay drawn and in view ahead of the window, with
  a.equal(key('F4',{shiftKey:true}),false,'without a search Shift+F4 does nothing');
 }
 console.log('PASS: 完全一致 finds whole values and formulas; Shift+F4 and Ctrl+Shift+F4 step through matches');
+// Escape in the address box goes back to the sheet, as Excel's Find box and Name Box do; the search stays for F3.
+{
+ run('loadWorkbook(workbook)');
+ run("go(state('集計','B3'),{focusGrid:true})");
+ const esc=(extra={})=>{let stopped=false;elements.address.keydown({key:'Escape',isComposing:false,...extra,preventDefault(){},stopPropagation(){stopped=true}});return stopped;};
+ elements.address.value='売上';elements.jump.submit({preventDefault(){}});
+ a.equal(elements['cell-search'].hidden,false);
+ a.equal(esc({isComposing:true}),false,'Escape while converting Japanese input is left to the IME');
+ a.equal(elements['cell-search'].hidden,false);
+ a.equal(esc(),true);
+ a.equal(elements['cell-search'].hidden,true,'the list closes');
+ a.equal(elements.address.value,'集計!B3','the box shows the selected cell again');
+ a.ok(run('selectedGridButton()').focused,'the focus is back on the selected cell');
+ a.notEqual(run('activeCellSearch'),null,'the search stays');
+ documentEvents.keydown({key:'F3',shiftKey:false,ctrlKey:false,preventDefault(){}});
+ a.notEqual(elements.selected.textContent,'集計!B3','so F3 goes on to a match');
+ elements['cell-match-clear'].click();
+ elements.address.value='zz';elements.address.setAttribute('aria-invalid','true');
+ esc();
+ a.equal(elements.address.value,elements.selected.textContent,'without a search, Escape drops what was typed');
+ a.equal(elements.address.attrs['aria-invalid'],undefined);
+}
+console.log('PASS: Escape in the address box closes the list and goes back to the selected cell, keeping the search');

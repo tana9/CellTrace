@@ -47,9 +47,16 @@ $('address').addEventListener('input', () => {
   clearCellSearch();
   $('address').removeAttribute('aria-invalid');
 });
+/**
+ * Escape goes back to the sheet's selected cell, as Excel's Find box and Name Box do: the list closes, the box shows the
+ * cell's address again, and the search stays for F3 and Shift+F4. Escape while converting Japanese input is the IME's.
+ */
 $('address').addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('cell-search').hidden) {
-    e.preventDefault();
-    clearCellSearch();
-  }
+  if (e.key !== 'Escape' || e.isComposing) return;
+  e.preventDefault();
+  e.stopPropagation();
+  closeCellSearch();
+  $('address').removeAttribute('aria-invalid');
+  if (nav.current) $('address').value = cellName(nav.current.sheet, nav.current.addr);
+  selectedGridButton()?.focus({ preventScroll: true });
 });
