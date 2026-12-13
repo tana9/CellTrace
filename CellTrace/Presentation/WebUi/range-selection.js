@@ -157,21 +157,77 @@ $('grid').addEventListener('pointermove', e => {
     const start = cellDrag.start;
     if (!start)
         return;
-    if ((e.buttons & 1) === 0) {
-        cellDrag.start = null;
-        return;
-    }
+    if ((e.buttons & 1) === 0)
+        return endCellDrag();
     const over = cellUnderPointer(e.target);
-    const reached = rangeSelection.end ?? start;
-    if (!over || (over.sheet === reached.sheet && over.addr === reached.addr))
+    if (over)
+        dragTo(over);
+});
+for (const type of ['pointerup', 'pointercancel'])
+    $('grid').addEventListener(type, endCellDrag);
+/** Extends a drag's selection to a cell, selecting the cell pressed first, as a click would. */
+function dragTo(over) {
+    const start = cellDrag.start;
+    const reached = dragReached();
+    if (!start || !reached)
+        return;
+    if (over.sheet === reached.sheet && over.addr === reached.addr)
         return;
     if (!cellDrag.moved) {
         cellDrag.moved = true;
-        // The press selects its cell first, as a click would.
         if (start.sheet !== here().sheet || start.addr !== here().addr)
             go(start, { focusGrid: true, record: false });
     }
     extendSelection(over);
+}
+/** The cell a drag has reached: where it was pressed until it moves. An earlier selection's end does not count. */
+function dragReached() {
+    return cellDrag.moved && rangeSelection.end ? rangeSelection.end : cellDrag.start;
+}
+function endCellDrag() {
+    cellDrag.start = null;
+    stopDragScroll();
+}
+/**
+ * While a drag is held past the edge of the sheet (or over its headings), the selection grows that way a step at a
+ * time, scrolling the sheet as Excel does; the further past the edge, the bigger each step.
+ */
+const dragScroll = { timer: 0, dr: 0, dc: 0 };
+function dragEdgeStep(x, y) {
+    const area = $('sheet-scroll').getBoundingClientRect();
+    const corner = $('grid').tHead?.rows?.[0]?.cells?.[0]?.getBoundingClientRect();
+    const top = corner?.bottom ?? area.top, left = corner?.right ?? area.left;
+    const steps = (gap) => (gap > 0 ? 1 + Math.floor(gap / 40) : 0);
+    return { dr: steps(y - area.bottom) - steps(top - y), dc: steps(x - area.right) - steps(left - x) };
+}
+function stepDrag() {
+    const start = cellDrag.start;
+    const reached = dragReached();
+    const at = reached && pt(reached.addr);
+    if (!start || !reached || !at)
+        return stopDragScroll();
+    const r = Math.min(1048576, Math.max(1, at.r + dragScroll.dr)), c = Math.min(16384, Math.max(1, at.c + dragScroll.dc));
+    dragTo(state(reached.sheet, a1(r, c)));
+}
+function stopDragScroll() {
+    if (dragScroll.timer)
+        clearInterval(dragScroll.timer);
+    dragScroll.timer = 0;
+}
+document.addEventListener('pointermove', e => {
+    if (!cellDrag.start)
+        return;
+    if ((e.buttons & 1) === 0)
+        return endCellDrag();
+    const { dr, dc } = dragEdgeStep(e.clientX, e.clientY);
+    dragScroll.dr = dr;
+    dragScroll.dc = dc;
+    if (!dr && !dc)
+        stopDragScroll();
+    else if (!dragScroll.timer) {
+        stepDrag();
+        dragScroll.timer = setInterval(stepDrag, 60);
+    }
 });
-for (const type of ['pointerup', 'pointercancel'])
-    $('grid').addEventListener(type, () => (cellDrag.start = null));
+// A release outside the sheet ends the drag too.
+document.addEventListener('pointerup', endCellDrag);

@@ -2169,6 +2169,24 @@ console.log('PASS: the sources tree shows each IF with its condition, branch tak
  elements.grid.pointermove({buttons:0,target:cellButton('集計!B6')});
  a.match(elements['range-summary'].textContent,/^選択 B3:C5/,'moving without the button pressed does not drag');
  elements.grid.pointerup({});
+ // Held past the sheet's bottom edge, the drag grows a row at a time, faster further away, as in Excel.
+ at('集計!B3');
+ elements['sheet-scroll'].getBoundingClientRect=()=>({left:0,top:0,right:600,bottom:400});
+ const ticks=[];ctx.setInterval=fn=>{ticks.push(fn);return 7};let cleared=0;ctx.clearInterval=()=>cleared++;
+ elements.grid.pointerdown({button:0,isPrimary:true,target:cellButton('集計!B3')});
+ documentEvents.pointermove({buttons:1,clientX:100,clientY:410});
+ a.match(elements['range-summary'].textContent,/^選択 B3:B4/,'leaving the bottom edge steps one row at once');
+ a.equal(ticks.length,1,'and keeps stepping while held there');
+ ticks[0]();a.match(elements['range-summary'].textContent,/^選択 B3:B5/);
+ documentEvents.pointermove({buttons:1,clientX:100,clientY:490});
+ ticks[0]();a.match(elements['range-summary'].textContent,/^選択 B3:B8/,'further away, bigger steps');
+ documentEvents.pointermove({buttons:1,clientX:650,clientY:200});
+ ticks[0]();a.match(elements['range-summary'].textContent,/^選択 B3:D8/,'past the right edge it grows sideways');
+ documentEvents.pointermove({buttons:1,clientX:300,clientY:200});
+ a.equal(cleared,1,'back inside the sheet it stops');
+ documentEvents.pointerup({});
+ a.equal(run('cellDrag.start'),null,'a release outside the sheet ends the drag');
+ delete elements['sheet-scroll'].getBoundingClientRect;delete ctx.setInterval;delete ctx.clearInterval;
 }
 console.log('PASS: Enter and Tab move, Ctrl+[ and Ctrl+] follow references, F6 leaves the sheet, dragging selects a range');
 // Excel's frozen panes: 売上明細 keeps rows 1-3 and column A in view. Once the window moves past them they are
