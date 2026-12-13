@@ -277,6 +277,23 @@ function cellSearchNavigation(): SearchNavigationState | null {
     query: search.query,
     index: search.index,
     total: search.result.count,
-    move: step => selectCellSearchMatch(search.index + step),
+    wraps: true,
+    move: step => stepCellSearch(step, selectCellSearchMatch),
   };
+}
+
+/**
+ * Goes to the match after or before the current one. Past the last it comes round to the first, as Excel's Find Next
+ * does, and says so once there; before the first it comes round to the last.
+ */
+function stepCellSearch(step: -1 | 1, goTo: (index: number) => boolean): boolean {
+  const search = activeCellSearch;
+  const total = search?.result.matches.length ?? 0;
+  if (!search || !total) return false;
+  const from = search.index;
+  const next = from < 0 ? (step > 0 ? 0 : total - 1) : (from + step + total) % total;
+  if (!goTo(next)) return false;
+  if (from >= 0 && total > 1 && (step > 0 ? next < from : next > from))
+    reportStatus(step > 0 ? '最後の一致の次は、最初の一致に戻りました' : '最初の一致の前は、最後の一致に戻りました');
+  return true;
 }

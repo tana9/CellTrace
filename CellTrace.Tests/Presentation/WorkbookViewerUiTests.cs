@@ -31,14 +31,16 @@ public sealed class WorkbookViewerUiTests
                         .map(result => result.textContent);
                 })()
                 """);
-            Assert.That(results, Has.Length.GreaterThanOrEqualTo(2), "Search must find two real formula cells.");
+            Assert.That(results, Has.Length.GreaterThanOrEqualTo(3), "Search must find three real formula cells.");
 
-            await PressF3Async(browser);
+            // As Excel's Find Next, the search goes to its first match at once; F3 then goes on from there.
             Assert.That(await SelectedCellAsync(browser), Is.EqualTo(results[0]));
             await PressF3Async(browser);
             Assert.That(await SelectedCellAsync(browser), Is.EqualTo(results[1]));
+            await PressF3Async(browser);
+            Assert.That(await SelectedCellAsync(browser), Is.EqualTo(results[2]));
             await PressF3Async(browser, shift: true);
-            Assert.That(await SelectedCellAsync(browser), Is.EqualTo(results[0]));
+            Assert.That(await SelectedCellAsync(browser), Is.EqualTo(results[1]));
         });
     }
 

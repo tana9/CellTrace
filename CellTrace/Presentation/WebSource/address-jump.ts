@@ -30,6 +30,8 @@ $('jump').addEventListener('submit', e => {
   $('address').removeAttribute('aria-invalid');
   if (jumpToAddress(query, nav.current)) return;
   runCellSearch(query, nav.current);
+  // As Excel's Find Next: the first match is shown at once, with the list open and the focus kept.
+  if (activeCellSearch?.result.count) browseCellSearchMatch(0);
 });
 /** Searches from the given cell, as Excel does, and whole values only when 完全一致 is on. */
 function runCellSearch(query: string, from: CellKey) {
@@ -72,7 +74,7 @@ $('address').addEventListener('keydown', e => {
 /**
  * The search from the keyboard, the focus staying in the box:
  * - ↓ and ↑ go through the list's matches, the sheet showing each;
- * - Enter with the query unchanged goes to the next match, Shift+Enter to the previous one;
+ * - Enter with the query unchanged goes to the next match, Shift+Enter to the previous one, coming round at the ends;
  * - Ctrl+Enter goes to the current match on the sheet, the focus with it;
  * - Alt+W turns 完全一致 on or off.
  * Returns whether the key was the search's.
@@ -98,11 +100,7 @@ function handleSearchBoxKey(e: KeyboardEvent): boolean {
     selectCellSearchMatch(Math.max(0, search.index));
     return true;
   }
-  const next = e.shiftKey ? search.index - 1 : search.index + 1;
-  if (!$('cell-search').hidden || search.index >= 0) {
-    if ($('cell-search').hidden) renderCellSearch(search.query, search.result);
-    if (next >= 0 && next <= last) browseCellSearchMatch(next);
-    return true;
-  }
-  return false;
+  if ($('cell-search').hidden) renderCellSearch(search.query, search.result);
+  stepCellSearch(e.shiftKey ? -1 : 1, browseCellSearchMatch);
+  return true;
 }

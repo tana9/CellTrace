@@ -6,6 +6,8 @@ interface SearchNavigationState {
   readonly query: string;
   readonly index: number;
   readonly total: number;
+  /** Steps past either end come round to the other, as the sheet search does; the formula list's stop. */
+  readonly wraps?: boolean;
   move(step: -1 | 1): boolean;
 }
 
@@ -37,8 +39,9 @@ class SearchNavigation {
     this.position.textContent = total
       ? (index < 0 ? '–' : this.format.format(index + 1)) + ' / ' + this.format.format(total) + '件'
       : '0件';
-    this.previous.disabled = index <= 0;
-    this.next.disabled = index >= total - 1;
+    const onlyHere = total === 0 || (total === 1 && index === 0);
+    this.previous.disabled = state.wraps ? onlyHere : index <= 0;
+    this.next.disabled = state.wraps ? onlyHere : index >= total - 1;
   }
 
   move(step: -1 | 1): boolean {
