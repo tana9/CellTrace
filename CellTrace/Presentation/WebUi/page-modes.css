@@ -21,4 +21,4 @@ html:not(.celltrace-report) #formula-list-panel{flex:none;display:flex;flex-dire
 html:not(.celltrace-report) #workspace:not(.formula-docked) #formula-list-panel{flex:1}
 html:not(.celltrace-report) #workspace:not(.formula-docked) #formula-list-scroll{flex:1;min-height:0;max-height:none}
 }
-@media(forced-colors:active){.column-resizer:focus-visible{outline-color:Highlight;background:Highlight}.formula-warning,#if-analysis .if-branch,#if-analysis .if-estimate{border-color:CanvasText;color:CanvasText}}
+@media(forced-colors:active){.column-resizer:focus-visible{outline-color:Highlight;background:Highlight}.formula-warning{border-color:CanvasText;color:CanvasText}}

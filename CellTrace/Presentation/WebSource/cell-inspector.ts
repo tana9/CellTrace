@@ -27,7 +27,6 @@ function renderCellSummary(sheet: string, addr: string, c: CellDto | undefined) 
   renderCopyButtons(c);
   $('formula-preview-panel').hidden = !c?.formula;
   renderFormulaLinks(sheet, c);
-  renderIfAnalysis(sheet, c);
   renderAnnotations(c?.annotations);
   $('vstatus').textContent = valueStateLabel(c);
 }

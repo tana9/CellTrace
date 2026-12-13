@@ -80,7 +80,7 @@ public sealed class WorkbookViewerUiTests
             Assert.That(await EvaluateAsync<bool>(browser, """
                 (() => {
                     go(state('集計', 'B24'));
-                    document.querySelector('#if-analysis').open = true;
+                    document.querySelector('#sources').click();
                     const panel = document.querySelector('#detail-panel');
                     const filler = document.createElement('div');
                     filler.style.height = '1500px';
@@ -89,13 +89,13 @@ public sealed class WorkbookViewerUiTests
                     const selection = document.querySelector('.inspector-selection');
                     const rect = selection.getBoundingClientRect();
                     const top = panel.getBoundingClientRect().top;
-                    return document.querySelectorAll('.if-branch').length === 2
-                        && document.querySelectorAll('.if-estimate[data-state="estimated"]').length === 2
+                    return document.querySelectorAll('#trace-tree .trace-if').length === 2
+                        && document.querySelectorAll('#trace-tree [data-branch="unused"]').length === 2
                         && getComputedStyle(panel).overflowY === 'auto'
                         && panel.scrollTop > 0 && rect.top >= top && rect.top <= top + 5
                         && getComputedStyle(document.querySelector('#jump-to-detail')).display === 'none';
                 })()
-                """), Is.True, "The selected cell remains visible while scrolling IF details.");
+                """), Is.True, "The selected cell remains visible while scrolling past the IF rows of the tree.");
 
             await browser.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",
                 """{"width":800,"height":700,"deviceScaleFactor":1,"mobile":false}""");

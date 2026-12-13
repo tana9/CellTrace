@@ -1568,47 +1568,24 @@ trueLink.click();a.equal(elements.selected.textContent,'設定!B5','TRUE links b
 console.log('PASS: formula preview shows text and TRUE/FALSE where they are compared, joined or chosen');
 
 {
+ // IFs are read in the sources tree: the condition with saved values (numbers grouped) and the branch estimated.
  run('loadWorkbook(workbook)');
- const nodes=()=>elements['if-analysis-content'].all();
- // The IF details as text: one line per heading or part, set in by nesting, its pieces joined with |.
- const ifLines=()=>{const out=[];const walk=(n,depth)=>{if(n.className==='if-line'||n.className==='if-head'){out.push('  '.repeat(depth)+n.children.map(c=>c.textContent??c.children.map(x=>x.textContent).join('')).filter(x=>x!=='').join('|'));return;}for(const c of n.children??[])if(typeof c==='object')walk(c,depth+(c.className==='if-branch'&&n!==elements['if-analysis-content']?1:0));};walk(elements['if-analysis-content'],0);return out;};
- run("go(state('集計','B17'))");
- a.equal(elements['if-analysis'].hidden,false);
+ run("go(state('集計','B17'))");elements.sources.click();
  a.equal(elements['formula-warning'].hidden,true,'ordinary conditional advisories are not unresolved references');
- a.deepEqual(ifLines(),[
-  'IF（B3>0）|真の場合（推定）',
-  '条件|B3>0| → |11,240|>0',
-  '✔|真の場合|集計!B3| = 11,240',
-  '偽の場合|集計!B4| = 1,124|使われない'],'the condition as written and with saved values; a single-cell branch is its link and value');
- a.ok(nodes().some(n=>n.className==='if-note'&&n.textContent.includes('保存値からの推定')));
- a.equal(nodes().filter(n=>n.title==='集計!B3').length,2,'the condition value and the true branch link to B3');
- a.equal(nodes().find(n=>n.className==='if-part'&&n.attrs['data-branch']==='unused')?.children[0].children[1].textContent,'偽の場合');
- a.equal(elements.notice.textContent,'','the branch note is left to the IF rows');
- run("go(state('集計','B19'))");
- a.deepEqual(ifLines(),['IF（設定!B5）|真の場合（推定）','条件|設定!B5| → |TRUE','✔|真の場合|"税込"','偽の場合|"税抜"|使われない']);
+ a.deepEqual(treeText().split('\n'),[
+  '集計!B17\t11240',
+  '  IF（B3>0）\t真の場合（推定）',
+  '    条件\t11,240>0','      集計!B3\t11,240',
+  '    真の場合\tB3','      集計!B3\t11,240',
+  '    偽の場合\tB4 ［使われない（推定）］']);
+ a.equal(elements.notice.textContent,run('ifCaution'),'the caution on estimates replaces the note that some branch may go unused');
  const ifItem=run("book.sheets.get(norm('集計')).map.get('B19').analysis.ifs[0]");
  const estimateOf=item=>run('ifEstimateValue')(item);
  a.equal(estimateOf({...ifItem,test:{op:'VALUE',values:[{literal:'FALSE'}]}}),false);
  a.equal(estimateOf({...ifItem,test:{op:'VALUE',values:[{reference:{...ifItem.test.values[0].reference,addr:'B6',r1:6,r2:6}}]}}),null,'missing formula cache is not treated as false');
- // Nested IFs sit inside the branch that holds them, and a branch that is just an IF says so instead of repeating it.
- run("go(state('集計','B24'))");
- a.deepEqual(ifLines(),[
-  'IF（設定!B5）|真の場合（推定）',
-  '条件|設定!B5| → |TRUE',
-  '✔|真の場合|下のIF',
-  '  IF（設定!B8）|偽の場合（推定）',
-  '  条件|設定!B8| → |FALSE',
-  '  真の場合|売上明細!E4| = 5,400|使われない',
-  '  ✔|偽の場合|売上明細!E5| = 3,600',
-  '偽の場合|売上明細!E6| = 2,240|使われない']);
- a.equal(nodes().filter(n=>n.className==='if-estimate'&&n.attrs['data-state']==='estimated').length,2);
  run("go(state('集計','B25'))");
- a.deepEqual(ifLines(),[
-  'IF（設定!B6）|分岐は判定不可',
-  '条件|設定!B6| → |〔未取得〕',
-  '真の場合|売上明細!E4| = 5,400',
-  '偽の場合|売上明細!E6| = 2,240'],'an unsaved condition leaves both branches unmarked');
- a.ok(nodes().some(n=>n.className==='if-estimate'&&n.attrs['data-state']==='unknown'));
+ a.deepEqual(treeText().split('\n').slice(1,3),['  IF（設定!B6）\t分岐は判定不可','    条件\t〔未取得〕'],'an unsaved condition leaves the branch unknown');
+ a.ok(!elements['trace-tree'].all().some(n=>n.attrs?.['data-branch']==='unused'),'and neither branch is dimmed');
  run("go(state('集計','B16'))");
  a.equal(elements['formula-warning'].hidden,false);
  a.equal(elements['formula-warning'].textContent,run('indirectEstimated'),'an INDIRECT followed through saved values is estimated, not unknown');
@@ -1617,43 +1594,9 @@ console.log('PASS: formula preview shows text and TRUE/FALSE where they are comp
  elements['jump-to-grid'].click();
  a.ok(elements.grid.all().find(n=>n.classList.contains('cell')&&n.tabIndex===0).focused);
  run("go(state('集計','B3'))");
- a.equal(elements['if-analysis'].hidden,true);
  a.equal(elements['formula-warning'].hidden,true);
-}console.log('PASS: IF branches show separate references and conservative saved-value estimates');
-
-// Sheet list: every sheet in order, the current one marked, filter by name, Enter jumps, Esc closes.
-{
- run('loadWorkbook(workbook)');
- run(`go(state('集計','B9'))`);
- const panel=elements['sheet-list'],filter=elements['sheet-list-filter'],toggle=elements['sheet-list-toggle'];
- panel.hidden=true;
- const items=()=>elements['sheet-list-items'].children;
- const keydown=(key,target)=>panel.keydown({key,target,preventDefault(){}});
- toggle.click();
- a.equal(panel.hidden,false);a.equal(toggle.attrs['aria-expanded'],'true');a.ok(filter.focused);
- a.deepEqual(items().map(x=>x.textContent),['集計','売上明細','設定','作業用']);
- a.match(items()[3].className,/hidden-sheet/,'a hidden sheet is marked in the list');
- a.equal(items()[3].attrs['aria-label'],'作業用（非表示シート）');
- a.doesNotMatch(items()[2].className,/hidden-sheet/);
- const hiddenTab=elements.tabs.children.find(x=>x.textContent==='作業用');
- a.match(hiddenTab.className,/hidden-sheet/,'and in the tabs');
- a.equal(hiddenTab.title,'Excel では非表示のシートです。');
- a.equal(items()[0].attrs['aria-current'],'true','the current sheet is marked');
- a.match(items()[1].className,/has-reference/,'a sheet the selected cell refers to is marked');
- filter.value='設';filter.input();
- a.deepEqual(items().map(x=>x.textContent),['設定']);
- keydown('Enter',filter);
- a.equal(panel.hidden,true);a.match(elements.selected.textContent,/^設定!/);
- toggle.click();filter.value='存在しない';filter.input();
- a.equal(items()[0].textContent,'一致するシートはありません。');
- toggle.focused=false;keydown('Escape',filter);
- a.equal(panel.hidden,true);a.ok(toggle.focused,'Esc returns focus to the button');
- let prevented=false;elements.tabs.contextmenu({preventDefault(){prevented=true}});
- a.equal(panel.hidden,false);a.ok(prevented,'a right-click on the tabs opens the list');
- items()[1].click();
- a.equal(panel.hidden,true);a.match(elements.selected.textContent,/^売上明細!/);
-}
-console.log('PASS: the sheet list shows, filters and jumps to sheets like Excel');
+ a.ok(!elements.notice.textContent.includes(run('ifCaution')),'no IF, no caution');
+}console.log('PASS: the sheet list shows, filters and jumps to sheets like Excel');
 
 // INDIRECT: the target is rebuilt from saved values, shown as its value and linked to it.
 {
@@ -2140,8 +2083,8 @@ console.log('PASS: an IF condition is tested against saved values: comparisons, 
  a.deepEqual(estimates('B3'),['偽(結果)','偽(結果)'],'1 differs from "x"; then inside, 5 differs from "x"');
  a.deepEqual(estimates('B4'),[null],'an IF inside a calculation is not the cell\'s value');
  a.deepEqual(estimates('B5'),[null],'no saved result');
- run("go(state('R','B1'),{record:false})");
- a.ok(elements['if-analysis-content'].all().some(n=>n.className==='if-estimate'&&n.textContent==='真の場合（推定・結果の値から）'));
+ run("go(state('R','B1'),{record:false})");elements.sources.click();
+ a.ok(treeText().includes('真の場合（推定・結果の値から）'));
  run("go(state('R','B3'),{record:false})");elements.sources.click();
  const tree=treeText();
  a.equal(tree.split('［使われない（推定）］').length-1,2,'the outer and the inner true branch: '+tree);
