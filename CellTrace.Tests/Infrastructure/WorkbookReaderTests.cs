@@ -858,6 +858,49 @@ public sealed class WorkbookReaderTests
     }
 
     [Test]
+    public void ReadsFrozenPanesButNotASplitThatScrolls()
+    {
+        var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            using (var w = new XLWorkbook())
+            {
+                var frozen = w.AddWorksheet("固定");
+                frozen.Cell("A1").Value = 1;
+                frozen.SheetView.Freeze(2, 1);
+                var rows = w.AddWorksheet("行だけ");
+                rows.Cell("A1").Value = 1;
+                rows.SheetView.FreezeRows(3);
+                var split = w.AddWorksheet("分割");
+                split.Cell("A1").Value = 1;
+                split.SheetView.SplitRow = 4;
+                split.SheetView.SplitColumn = 2;
+                w.AddWorksheet("なし").Cell("A1").Value = 1;
+                w.SaveAs(filename);
+            }
+            // ClosedXML saves every split frozen; a split the user can drag in Excel has the state split.
+            using (var document = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(filename, true))
+            {
+                var workbook = document.WorkbookPart!;
+                var sheet = workbook.Workbook!.Descendants<DocumentFormat.OpenXml.Spreadsheet.Sheet>().Single(s => s.Name == "分割");
+                var part = (DocumentFormat.OpenXml.Packaging.WorksheetPart)workbook.GetPartById(sheet.Id!);
+                part.Worksheet!.Descendants<DocumentFormat.OpenXml.Spreadsheet.Pane>().Single().State =
+                    DocumentFormat.OpenXml.Spreadsheet.PaneStateValues.Split;
+            }
+
+            var sheets = new ClosedXmlWorkbookReader().Read(filename).Sheets;
+            Assert.That(sheets.Select(s => (s.Name, s.FrozenRows, s.FrozenColumns)).ToArray(), Is.EqualTo(new[]
+            {
+                ("固定", 2, 1), ("行だけ", 3, 0), ("分割", 0, 0), ("なし", 0, 0),
+            }));
+        }
+        finally
+        {
+            File.Delete(filename);
+        }
+    }
+
+    [Test]
     public void ReadsRowHeightsAndHiddenRowsAsRuns()
     {
         var filename = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.xlsx");

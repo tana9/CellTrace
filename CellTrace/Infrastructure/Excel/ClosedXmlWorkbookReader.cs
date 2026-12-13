@@ -88,7 +88,8 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
             DefaultColumnWidth: layout.Columns.DefaultWidth,
             DefaultColumnWidthIsOpenXml: layout.Columns.DefaultWidthIsOpenXml, ColumnWidths: layout.Columns.Widths,
             CellStyles: styles.Styles, DefaultRowHeight: layout.Rows.DefaultHeight, RowHeights: layout.Rows.Heights,
-            RowStyles: rowStyles, ColumnStyles: columnStyles, BlankCellsOmitted: blankCellsOmitted);
+            RowStyles: rowStyles, ColumnStyles: columnStyles, BlankCellsOmitted: blankCellsOmitted,
+            FrozenRows: layout.Frozen.Rows, FrozenColumns: layout.Frozen.Columns);
     }
 
     /// <summary>The looks of whole rows or columns, in runs; none when no row or column has one.</summary>

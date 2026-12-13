@@ -24,6 +24,8 @@ internal static class SalesSample
         work.Cell("B3").Value = 12000;
         foreach (var (col, label) in new[] { (1, "日付"), (2, "商品"), (3, "数量"), (4, "単価（円）"), (5, "小計（円）") })
             sales.Cell(3, col).Value = label;
+        // The title and the column headings stay in view, as Excel's Freeze Panes keeps them.
+        sales.SheetView.Freeze(3, 1);
         var items = new[] { ("ノート", 12, 450), ("ペン", 20, 180), ("ファイル", 7, 320), ("付箋", 5, 120) };
         for (int i = 0; i < items.Length; i++)
         {

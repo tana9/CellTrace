@@ -72,3 +72,8 @@
 .cell.in-range{background:#e4eff9;box-shadow:inset 0 0 0 1px #9fc2e2}
 .range-summary{padding:5px 8px;font-size:12px;color:#24433a;background:#f3f8f5;border-top:1px solid #dce8e1;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(forced-colors:active){.cell.in-range{outline:1px solid Highlight;outline-offset:-2px}}
+/* Excel's frozen panes: those rows and columns stay in view while the sheet scrolls, with Excel's line after them. */
+.grid td[data-frozen],.grid th[data-frozen],.grid thead th[data-frozen]{position:sticky}.grid td[data-frozen]{z-index:1;background:var(--white)}.grid td[data-frozen=both]{z-index:2}.grid th[data-frozen]{z-index:3}.grid thead th[data-frozen]{z-index:4}
+.grid [data-frozen-edge]::after{content:'';position:absolute;inset:0;pointer-events:none}.grid [data-frozen-edge~=bottom]::after{border-bottom:2px solid #8aa99c}.grid [data-frozen-edge~=right]::after{border-right:2px solid #8aa99c}
+/* The corner above the row numbers stays at the left like them; the column headings' own rule would let it scroll. */
+.grid thead th[scope=col]:first-child{position:sticky}

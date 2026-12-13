@@ -27,4 +27,6 @@ export interface SheetSnapshot {
   rowStyles?: StyleRunSnapshot[];
   columnStyles?: StyleRunSnapshot[];
   blankCellsOmitted: boolean;
+  frozenRows: number;
+  frozenColumns: number;
 }

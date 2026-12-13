@@ -2165,3 +2165,37 @@ console.log('PASS: the sources tree shows each IF with its condition, branch tak
  elements.grid.pointerup({});
 }
 console.log('PASS: Enter and Tab move, Ctrl+[ and Ctrl+] follow references, F6 leaves the sheet, dragging selects a range');
+// Excel's frozen panes: 売上明細 keeps rows 1-3 and column A in view. Once the window moves past them they are
+// drawn ahead of it, and they stay at the top and left while the sheet scrolls, with Excel's line after them.
+{
+ const at=address=>{elements.address.value=address;elements.jump.submit({preventDefault(){}});};
+ const body=()=>elements.grid.children[2];
+ const rowNumbers=()=>body().children.map(tr=>tr.children[0].textContent);
+ run('loadWorkbook(workbook)');
+ a.equal(run("book.sheets.get(norm('売上明細')).frozenRows+','+book.sheets.get(norm('売上明細')).frozenColumns"),'3,1');
+ at('売上明細!C60');
+ a.equal(elements.selected.textContent,'売上明細!C60');
+ a.deepEqual(rowNumbers().slice(0,4),['1','2','3','55'],'the frozen rows come first, then the window');
+ const head=row=>body().children.find(tr=>tr.children[0].textContent===String(row)).children[0];
+ a.equal(head(1).attrs['data-frozen'],'row');
+ a.equal(head(1).style.top,'28px','the first frozen row sits below the column headings');
+ a.equal(head(55).attrs['data-frozen'],undefined,'rows after the frozen ones scroll');
+ const title=body().children[0].children[1];
+ a.equal(title.attrs['data-frozen'],'both','the title in column A stays at the top and left');
+ a.equal(title.colSpan,5,'the merged title keeps its width');
+ const heading=body().children[2].children[2];
+ a.equal(heading.attrs['data-frozen'],'row');
+ a.equal(heading.attrs['data-frozen-edge'],'bottom','the last frozen row draws the line');
+ const cellA=body().children[3].children[1];
+ a.equal(cellA.attrs['data-frozen'],'column');
+ a.equal(cellA.attrs['data-frozen-edge'],'right');
+ at('売上明細!Z60');
+ const columns=elements.grid.children[1].children[0].children.map(th=>th.textContent);
+ a.equal(columns[1],'A','column A is drawn ahead of the window');
+ a.notEqual(columns[2],'B','and the window starts further right');
+ a.ok(elements.grid.children[1].children[0].children[1].attrs['data-frozen']==='column');
+ at('集計!B60');
+ a.deepEqual(rowNumbers().slice(0,1),['55'],'a sheet without frozen panes draws only its window');
+ a.ok(!elements.grid.all().some(n=>n.attrs?.['data-frozen']));
+}
+console.log('PASS: frozen panes stay drawn and in view ahead of the window, with Excel\'s line');

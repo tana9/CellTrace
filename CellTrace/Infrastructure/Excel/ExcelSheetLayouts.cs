@@ -11,7 +11,22 @@ internal static class ExcelSheetLayouts
 {
     public static SheetLayout Read(Worksheet worksheet, CancellationToken cancellationToken) =>
         new(ReadColumnLayout(worksheet, cancellationToken), ReadRowLayout(worksheet, cancellationToken),
-            ReadLineFormats(worksheet, cancellationToken));
+            ReadLineFormats(worksheet, cancellationToken), ReadFrozenPanes(worksheet));
+
+    /// <summary>
+    /// The rows and columns Excel keeps in view (Freeze Panes), from the first sheet view. A split that is not frozen
+    /// can be dragged in Excel and is left out.
+    /// </summary>
+    private static FrozenPanes ReadFrozenPanes(Worksheet worksheet)
+    {
+        var pane = worksheet.SheetViews?.GetFirstChild<SheetView>()?.Pane;
+        var state = pane?.State?.Value;
+        if (pane is null || (state != PaneStateValues.Frozen && state != PaneStateValues.FrozenSplit))
+            return FrozenPanes.None;
+        static int Count(double? split, int last) => split is > 0 ? (int)Math.Min(Math.Floor(split.Value), last) : 0;
+        // xSplit counts the frozen columns and ySplit the frozen rows.
+        return new(Count(pane.VerticalSplit?.Value, 1_048_576), Count(pane.HorizontalSplit?.Value, 16_384));
+    }
 
     private static SheetColumnLayout ReadColumnLayout(Worksheet worksheet, CancellationToken cancellationToken)
     {
@@ -134,9 +149,15 @@ internal static class ExcelSheetLayouts
     }
 }
 
-internal sealed record SheetLayout(SheetColumnLayout Columns, SheetRowLayout Rows, SheetLineFormats Formats)
+internal sealed record SheetLayout(SheetColumnLayout Columns, SheetRowLayout Rows, SheetLineFormats Formats, FrozenPanes Frozen)
 {
-    public static readonly SheetLayout Default = new(new(8.43, false, []), new(15, []), new([], []));
+    public static readonly SheetLayout Default = new(new(8.43, false, []), new(15, []), new([], []), FrozenPanes.None);
+}
+
+/// <summary>The rows at the top and the columns at the left that Excel keeps in view.</summary>
+internal sealed record FrozenPanes(int Rows, int Columns)
+{
+    public static readonly FrozenPanes None = new(0, 0);
 }
 
 internal sealed record SheetLineFormats(LineFormat[] Rows, LineFormat[] Columns);

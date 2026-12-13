@@ -34,8 +34,10 @@ function keepCellVisible(scroller: HTMLElement, grid: HTMLTableElement, button: 
 function revealInSheet(scroller: HTMLElement, grid: HTMLTableElement, button: HTMLButtonElement) {
   const area = scroller.getBoundingClientRect();
   const target = button.getBoundingClientRect();
-  const left = area.left + rowHeadingWidth;
-  const top = area.top + (grid.tHead?.offsetHeight ?? 0);
+  // The frozen rows and columns stay over the sheet's top and left, so the cell must clear them too.
+  const frozen = frozenInset(button);
+  const left = area.left + rowHeadingWidth + frozen.left;
+  const top = area.top + (grid.tHead?.offsetHeight ?? 0) + frozen.top;
   const right = area.left + scroller.clientWidth;
   const bottom = area.top + scroller.clientHeight;
   if (target.left < left || target.width > right - left) scroller.scrollLeft += target.left - left;

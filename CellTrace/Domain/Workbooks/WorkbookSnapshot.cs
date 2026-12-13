@@ -13,12 +13,15 @@ internal sealed record WorkbookSnapshot(
 /// <param name="BlankCellsOmitted">
 /// The sheet has more empty cells with a fill or borders than one sheet sends: some of them are shown plain.
 /// </param>
+/// <param name="FrozenRows">The rows at the top that Excel keeps in view while the sheet scrolls (Freeze Panes).</param>
+/// <param name="FrozenColumns">The columns at the left that Excel keeps in view while the sheet scrolls.</param>
 internal sealed record SheetSnapshot(
     string Name, CellSnapshot[] Cells, string[] MergedRanges, FormulaReviewFinding[]? ReviewFindings = null, bool IsHidden = false,
     TableSnapshot[]? Tables = null, double DefaultColumnWidth = 8.43, bool DefaultColumnWidthIsOpenXml = false,
     ColumnWidthSnapshot[]? ColumnWidths = null, CellStyleSnapshot[]? CellStyles = null,
     double DefaultRowHeight = 15, RowHeightSnapshot[]? RowHeights = null,
-    StyleRunSnapshot[]? RowStyles = null, StyleRunSnapshot[]? ColumnStyles = null, bool BlankCellsOmitted = false);
+    StyleRunSnapshot[]? RowStyles = null, StyleRunSnapshot[]? ColumnStyles = null, bool BlankCellsOmitted = false,
+    int FrozenRows = 0, int FrozenColumns = 0);
 
 internal sealed record ColumnWidthSnapshot(int FirstColumn, int LastColumn, double Width, bool IsHidden = false);
 
