@@ -1,6 +1,6 @@
 'use strict';
-// An IF formula's parts in the cell details: its condition with saved values, the branch the saved values point to,
-// and the references each branch reads.
+// An IF formula in the cell details, nested as written: each IF with the branch the saved values point to, its
+// condition as written and with the saved values put in, and each branch with the cells written in it.
 
 function renderIfAnalysis(sheet: string, snapshot: CellDto | undefined) {
   const ifs = snapshot?.analysis?.ifs ?? [];
@@ -8,75 +8,122 @@ function renderIfAnalysis(sheet: string, snapshot: CellDto | undefined) {
   const content = $('if-analysis-content');
   content.replaceChildren();
   if (!snapshot?.formula || !ifs.length) return;
-  const formula = snapshot.formula;
+  const note = el('p', '分岐は保存値からの推定で、Excelが実際に選んだ分岐は確かめていません。');
+  note.className = 'if-note';
+  const shape = ifShape(ifs);
   const branches = ifBranchEstimates(snapshot);
-  content.append(
-    el(
-      'p',
-      '各分岐の参照を含みます。未確定の参照は一覧に含まれない場合があります。推定は保存値によるもので、実際の分岐を保証しません。',
-    ),
-    ...ifs.map((item, index) => ifSection(item, index, formula, sheet, branches[index])),
-  );
+  const context: IfContext = { ifs, shape, branches, formula: snapshot.formula, sheet };
+  content.append(note, ...shape.roots.map(index => ifSection(context, index)));
 }
-/** One IF: as written, its condition with saved values, the estimated branch and each part's references. */
-function ifSection(
-  item: DeepReadonly<WireIf>,
-  index: number,
-  formula: string,
-  sheet: string,
-  branch: BranchEstimate,
-): HTMLElement {
+interface IfContext {
+  ifs: readonly DeepReadonly<WireIf>[];
+  shape: IfShape;
+  branches: BranchEstimate[];
+  formula: string;
+  sheet: string;
+}
+function formulaSlice(formula: string, part: { start: number; length: number }): string {
+  return formula.slice(part.start, part.start + part.length);
+}
+/** One IF: a heading with its condition and branch, then the condition and both branches, nested IFs under theirs. */
+function ifSection(context: IfContext, index: number): HTMLElement {
+  const item = context.ifs[index];
+  const branch = context.branches[index];
   const section = el('section');
   section.className = 'if-branch';
-  const original = el('code', formula.slice(item.start, item.start + item.length));
-  original.className = 'if-formula';
-  const estimate = el('p', ifEstimate(branch.taken, branch.byResult));
+  const head = el('div');
+  head.className = 'if-head';
+  const estimate = el('span', ifBranchText(branch));
   estimate.className = 'if-estimate';
   estimate.setAttribute('data-state', branch.taken === null ? 'unknown' : 'estimated');
-  section.append(el('h4', `IF ${index + 1}`), original, ifConditionLine(item.condition, formula, sheet), estimate);
-  for (const [label, part] of [
-    ['条件', item.condition],
-    ['真の場合', item.whenTrue],
-    ['偽の場合', item.whenFalse],
-  ] as const)
-    section.append(ifReferenceLine(label, part, sheet));
+  head.append(el('h4', 'IF（' + formulaSlice(context.formula, item.condition) + '）'), estimate);
+  const parts = el('ul');
+  parts.className = 'if-parts';
+  parts.append(...[item.condition, item.whenTrue, item.whenFalse].map((part, p) => ifPartRow(context, index, p, part)));
+  section.append(head, parts);
   return section;
 }
-/** The condition with the saved values put in, linking each value to its cell. */
-function ifConditionLine(condition: DeepReadonly<WireIfPart>, formula: string, sheet: string): HTMLElement {
-  const line = el('p');
-  line.className = 'if-condition';
-  line.append(el('span', '条件（保存値を代入）: '));
-  if (!condition.length) {
-    line.append(el('span', '表示できません'));
-    return line;
+/**
+ * The condition: as written, then with the saved values put in, each value linking to its cell. A branch: ✔ when
+ * the saved values say it was taken, dimmed when not, then its formula and the cells written in it with their
+ * values. IFs written in the part follow inside it.
+ */
+function ifPartRow(context: IfContext, index: number, p: number, part: DeepReadonly<WireIfPart>): HTMLElement {
+  const { formula, sheet } = context;
+  const taken = context.branches[index].taken;
+  const row = el('li');
+  row.className = 'if-part';
+  const used = p > 0 && taken != null && taken === (p === 1);
+  if (p > 0 && taken != null && !used) row.setAttribute('data-branch', 'unused');
+  const mark = el('span', used ? '✔' : '');
+  mark.className = 'if-mark';
+  mark.setAttribute('aria-hidden', 'true');
+  const label = el('strong', ifPartNames[p]);
+  const line = el('div');
+  line.className = 'if-line';
+  line.append(mark, label);
+  const inner = context.shape.inside[index][p];
+  const written = formulaSlice(formula, part);
+  if (p === 0) {
+    const code = el('code', written || '表示できません');
+    code.className = 'if-formula';
+    line.append(code);
+    if (written) {
+      line.append(el('span', ' → '));
+      for (const piece of ifConditionParts(part, formula, sheet)) line.append(formulaPart(piece, sheet, true));
+    }
+  } else {
+    // A branch that is just a nested IF shows it below, and one that is just a cell shows the cell's link, not the
+    // same thing twice.
+    const onlyIf = inner.length === 1 && formulaSlice(formula, context.ifs[inner[0]]) === written.trim();
+    const onlyCell = (p === 1 ? context.ifs[index].trueValue : context.ifs[index].falseValue)?.reference != null;
+    if (!onlyCell) {
+      const code = el('code', onlyIf ? '下のIF' : written || (p === 2 ? 'FALSE（省略）' : ''));
+      code.className = 'if-formula';
+      line.append(code);
+    }
+    for (const [i, ref] of ifPartReferences(context, index, p).entries()) {
+      if (i || !onlyCell) line.append(el('span', ' '));
+      line.append(ifReferenceLink(ref, sheet));
+      const value = ifReferenceValue(ref);
+      if (value != null) line.append(el('span', ' = ' + value));
+    }
+    if (p > 0 && taken != null && !used) {
+      const unused = el('span', '使われない');
+      unused.className = 'if-unused';
+      line.append(unused);
+    }
   }
-  line.append(...ifConditionParts(condition, formula, sheet).map(p => formulaPart(p, sheet, true)));
-  return line;
+  row.append(line, ...inner.map(i => ifSection(context, i)));
+  return row;
 }
-/** The condition's text in pieces, with the saved values put in where the analysis marked them. */
+/** The cells written in one branch itself, INDIRECT's saved targets included; those of IFs inside it are theirs. */
+function ifPartReferences(context: IfContext, index: number, p: number): FormulaReferenceDto[] {
+  const part = [context.ifs[index].condition, context.ifs[index].whenTrue, context.ifs[index].whenFalse][p];
+  const inner = context.shape.inside[index][p].map(i => context.ifs[i]);
+  const own = part.operands.filter(
+    o => !inner.some(i => i.start <= o.start && o.start + o.length <= i.start + i.length),
+  );
+  const refs = ifOwnReferences(part);
+  return [...refs, ...indirectReferences({ refs, warnings: [], operands: own }, cell, formulaContext(context.sheet))];
+}
+/** A single cell's saved value as the sheet shows it; nothing for a range or a constant. */
+function ifReferenceValue(ref: FormulaReferenceDto): string | null {
+  if (ref.literal != null || ref.r1 !== ref.r2 || ref.c1 !== ref.c2) return null;
+  return display(cell(ref.sheet, a1(ref.r1, ref.c1)));
+}
+/** The condition's text in pieces, with the saved values put in where the analysis marked them; numbers grouped. */
 function ifConditionParts(condition: DeepReadonly<WireIfPart>, formula: string, sheet: string): FormulaValuePart[] {
   const end = condition.start + condition.length;
   if (!condition.length) return [];
   const operands = condition.operands
     .filter(o => o.start >= condition.start && o.start + o.length <= end)
     .map(o => ({ ...o, start: o.start - condition.start }));
-  return formulaValueParts(formula.slice(condition.start, end), operands, cell, formulaContext(sheet));
-}
-/** The references one part of the IF reads, INDIRECT's saved targets included. */
-function ifReferenceLine(label: string, part: DeepReadonly<WireIfPart>, sheet: string): HTMLElement {
-  const refs = part.refs.flatMap(ifReference);
-  const indirect = indirectReferences({ refs, warnings: [], operands: part.operands }, cell, formulaContext(sheet));
-  const all = [...refs, ...indirect];
-  const line = el('p');
-  line.className = 'if-reference';
-  line.append(el('strong', `${label}: `));
-  if (!all.length) line.append(el('span', '検出した参照なし'));
-  for (const [i, ref] of all.entries()) {
-    if (i) line.append(el('span', '、'));
-    line.append(ifReferenceLink(ref, sheet));
-  }
-  return line;
+  return formulaValueParts(formula.slice(condition.start, end), operands, cell, formulaContext(sheet)).map(part =>
+    part.address && /^-?\d+(\.\d+)?$/.test(part.text)
+      ? { ...part, text: Number(part.text).toLocaleString('ja-JP', { maximumFractionDigits: 10 }) }
+      : part,
+  );
 }
 function ifReferenceLink(ref: FormulaReferenceDto, sheet: string): HTMLElement {
   if (ref.literal != null) return el('span', `${ref.alias}（定数: ${ref.literal}）`);
@@ -88,13 +135,6 @@ function ifReference(ref: DeepReadonly<WireReference>): FormulaReferenceDto[] {
   if (ref.literal != null && ref.alias != null) return [{ alias: ref.alias, literal: ref.literal }];
   if (!ref.sheet || !ref.addr) return [];
   return [{ sheet: ref.sheet, addr: ref.addr, r1: ref.r1, r2: ref.r2, c1: ref.c1, c2: ref.c2, alias: ref.alias }];
-}
-function ifEstimate(value: boolean | null, byResult = false) {
-  if (value == null)
-    return '分岐の推定: 判定不可（条件の保存値がないか、比較・AND・OR・NOT・ISBLANKなどで書かれていない条件で、結果の保存値からも決まらない）';
-  const taken = value ? '真の場合' : '偽の場合';
-  const reason = byResult ? `（結果の保存値が${value ? '偽の場合' : '真の場合'}の値と違うため）` : '';
-  return `保存値による分岐の推定: ${taken}${reason}（実際の分岐は未確認）`;
 }
 /** The branch an IF took as far as the saved values tell, and whether that came from the result, not the condition. */
 interface BranchEstimate {

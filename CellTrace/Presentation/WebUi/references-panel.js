@@ -54,8 +54,11 @@ function setTabCount(tab, label, count) {
 function renderReferences(sheet, p, a) {
     renderTraceInputs(state(sheet, p.addr));
     renderTraceTree(sheet, p);
-    $('notice').textContent = nav.mode === 'impact' ? impactNotice() : a.warnings.join(' ／ ');
-} /** The dependents' limits: formulas whose references are unknown, and INDIRECT targets taken from saved values. */
+    // The tree's IF rows already show which branch went unused, so the note saying some might is left out.
+    $('notice').textContent =
+        nav.mode === 'impact' ? impactNotice() : a.warnings.filter(warning => warning !== ifAdvisory).join(' ／ ');
+}
+/** The dependents' limits: formulas whose references are unknown, and INDIRECT targets taken from saved values. */
 const traceGapCounts = new WeakMap();
 function workbookTraceGaps() {
     let counts = traceGapCounts.get(book.index);
