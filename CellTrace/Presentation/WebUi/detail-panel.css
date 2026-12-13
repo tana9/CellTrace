@@ -39,7 +39,7 @@
 .trace-row[data-branch=unused]{opacity:.6}
 .pin-current{margin-top:.45rem}
 .cell-actions{display:flex;align-items:center;gap:6px;justify-content:end}
-.copy-actions{display:inline-flex;align-items:center;gap:3px}.copy-label{margin-inline:4px 1px;color:var(--muted);font-size:12px;white-space:nowrap}
+.copy-menu{white-space:nowrap}
 .pinned-panel{margin:.65rem 0;padding:.55rem .65rem;border:1px solid var(--line);border-radius:8px}
 .pinned-panel h3{font-size:.85rem;margin:0 0 .35rem}
 .pinned-panel ul{list-style:none;padding:0;margin:0;max-height:10rem;overflow:auto}

@@ -55,15 +55,8 @@ async function copySelectedCell(kind) {
 }
 function installCellCopy(current, report) {
     cellCopySource = { current, report };
-    for (const kind of Object.keys(copyLabels))
-        document.getElementById('copy-' + kind)?.addEventListener('click', () => void copySelectedCell(kind));
 }
 /** Ctrl+C on the sheet copies the shown value, as in Excel. */
 function isCopyShortcut(e) {
     return (e.key === 'c' || e.key === 'C') && e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
-}
-function renderCopyButtons(c) {
-    const formula = document.getElementById('copy-formula');
-    if (formula)
-        formula.disabled = !c?.formula;
 }

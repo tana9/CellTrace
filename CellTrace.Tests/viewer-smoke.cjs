@@ -882,16 +882,32 @@ console.log('PASS: reloading the same file keeps the selected sheet and cell');
 
 // Copying the selected cell: Excel-ready address, shown value, formula; Ctrl+C on the sheet copies the value.
 run("go(state('集計','B3'))");
-elements['copy-address'].click();a.equal(clip.at(-1),'集計!B3');
-elements['copy-value'].click();a.equal(clip.at(-1),'11,240');
-a.equal(elements['copy-formula'].disabled,false);
-elements['copy-formula'].click();a.match(clip.at(-1),/^=/);
+// The detail panel's コピー button opens a menu of the copy lines, the address shown on its line.
+const copyLine=label=>{
+ elements['copy-menu'].click();
+ a.equal(elements['copy-menu'].attrs['aria-expanded'],'true');
+ const line=elements['cell-menu'].children.find(x=>x.textContent.startsWith(label));
+ return line;
+};
+a.deepEqual(elements['cell-menu'].children.length,0);
+let line=copyLine('番地をコピー');
+a.equal(elements['cell-menu'].children.length,3,'only the copy lines');
+a.equal(line.children.at(-1).textContent,'集計!B3','the line shows the address it copies');
+line.click();a.equal(clip.at(-1),'集計!B3');
+a.equal(elements['cell-menu'].hidden,true);a.equal(elements['copy-menu'].attrs['aria-expanded'],'false');
+a.ok(elements['copy-menu'].focused,'the focus goes back to the button');
+copyLine('値をコピー');
+elements['copy-menu'].mousedown({});documentEvents.mousedown({target:elements['copy-menu']});elements['copy-menu'].click();
+a.equal(elements['cell-menu'].hidden,true,'pressing the button again closes the menu');
+copyLine('値をコピー').click();a.equal(clip.at(-1),'11,240');
+line=copyLine('数式をコピー');a.ok(!line.disabled);line.click();a.match(clip.at(-1),/^=/);
 const copiedBefore=clip.length;
 elements.grid.keydown({key:'c',ctrlKey:true,altKey:false,metaKey:false,shiftKey:false,preventDefault(){},target:new E()});
 a.equal(clip.length,copiedBefore+1);a.equal(clip.at(-1),'11,240');
 run("go(state('集計','Z99'))");
-a.equal(elements['copy-formula'].disabled,true);
-elements['copy-value'].click();a.equal(clip.at(-1),'','a blank cell copies as empty text, not as its label');
+a.equal(copyLine('数式をコピー').disabled,true);
+run('hideCellMenu(false)');
+copyLine('値をコピー').click();a.equal(clip.at(-1),'','a blank cell copies as empty text, not as its label');
 a.equal(run("excelReference('Sheet 1','B3')"),"'Sheet 1'!B3");
 a.equal(run(`excelReference("O'Brien",'A1')`),"'O''Brien'!A1");
 a.equal(run("excelReference('AB12','A1')"),"'AB12'!A1");

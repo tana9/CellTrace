@@ -24,7 +24,6 @@ function renderCellSummary(sheet, addr, c) {
     $('formula-warning').textContent = unresolved.length
         ? (hasUnknownReferences(unresolved) ? '追えない参照: ' : '') + unresolved.join(' ／ ')
         : '';
-    renderCopyButtons(c);
     $('formula-preview-panel').hidden = !c?.formula;
     renderFormulaLinks(sheet, c);
     renderAnnotations(c?.annotations);

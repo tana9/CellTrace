@@ -1,5 +1,6 @@
 'use strict';
-// The sheet cell's right-click menu: shortcuts to what the detail panel, the copy buttons and the formula list do.
+// The sheet cell's right-click menu: shortcuts to what the detail panel and the formula list do. The detail panel's
+// コピー button opens the same menu with its copy lines only.
 
 interface CellMenuItem {
   label: string;
@@ -9,6 +10,22 @@ interface CellMenuItem {
 }
 
 const cellMenu = $('cell-menu');
+/** The button the menu was opened from, which gets the focus back; null when opened on a cell. */
+let cellMenuOpener: HTMLElement | null = null;
+
+/** The copy lines: the address shown, so what is copied is plain before choosing. */
+function copyMenuItems(target: CellKey): CellMenuItem[] {
+  const item = cell(target.sheet, target.addr);
+  return [
+    { label: '値をコピー', hint: 'Ctrl+C', run: () => void copySelectedCell('value') },
+    {
+      label: '番地をコピー',
+      hint: excelReference(target.sheet, target.addr),
+      run: () => void copySelectedCell('address'),
+    },
+    { label: '数式をコピー', disabled: !item?.formula, run: () => void copySelectedCell('formula') },
+  ];
+}
 
 /** The menu's lines for a cell, in groups; an empty group list draws nothing. */
 function cellMenuGroups(target: CellKey): CellMenuItem[][] {
@@ -28,11 +45,7 @@ function cellMenuGroups(target: CellKey): CellMenuItem[][] {
       run: () => go(target, { range: rect(range), focusGrid: true, record: false }),
     });
   return [
-    [
-      { label: '値をコピー', hint: 'Ctrl+C', run: () => void copySelectedCell('value') },
-      { label: '番地をコピー', run: () => void copySelectedCell('address') },
-      { label: '数式をコピー', disabled: !item?.formula, run: () => void copySelectedCell('formula') },
-    ],
+    copyMenuItems(target),
     [{ label: pinned ? 'ピン留めを解除' : 'ピン留め', run: () => togglePinnedCell(target) }],
     [
       { label: '参照元を表示', run: () => setReferenceMode('src') },
@@ -49,9 +62,17 @@ function cellMenuItems(): HTMLButtonElement[] {
 }
 
 /** Opens the menu for the selected cell at a point on screen, with its first line focused. */
-function showCellMenu(target: CellKey, x: number, y: number) {
+function showCellMenu(
+  target: CellKey,
+  x: number,
+  y: number,
+  groups: CellMenuItem[][] = cellMenuGroups(target),
+  opener: HTMLElement | null = null,
+) {
+  cellMenuOpener = opener;
+  opener?.setAttribute('aria-expanded', 'true');
   const lines: HTMLElement[] = [];
-  for (const group of cellMenuGroups(target)) {
+  for (const group of groups) {
     if (lines.length) {
       const rule = el('div');
       rule.className = 'cell-menu-separator';
@@ -82,7 +103,8 @@ function showCellMenu(target: CellKey, x: number, y: number) {
     height = cellMenu.offsetHeight || 0,
     right = globalThis.innerWidth ?? 0,
     bottom = globalThis.innerHeight ?? 0;
-  cellMenu.style.left = Math.max(4, x + width > right - 4 ? x - width : x) + 'px';
+  // Opened from a button, it lines up with the button's right edge, which x then gives.
+  cellMenu.style.left = Math.max(4, opener || x + width > right - 4 ? x - width : x) + 'px';
   cellMenu.style.top = Math.max(4, y + height > bottom - 4 ? y - height : y) + 'px';
   cellMenuItems()
     .find(item => !item.disabled)
@@ -94,7 +116,10 @@ function hideCellMenu(returnFocus: boolean) {
   if (cellMenu.hidden) return;
   cellMenu.hidden = true;
   cellMenu.replaceChildren();
-  if (returnFocus) selectedGridButton()?.focus({ preventScroll: true });
+  const opener = cellMenuOpener;
+  cellMenuOpener = null;
+  opener?.setAttribute('aria-expanded', 'false');
+  if (returnFocus) (opener ?? selectedGridButton())?.focus({ preventScroll: true });
 }
 
 function selectedGridButton(): HTMLButtonElement | null {
@@ -150,3 +175,17 @@ document.addEventListener('mousedown', e => {
 });
 globalThis.addEventListener?.('resize', () => hideCellMenu(false));
 document.addEventListener('scroll', () => hideCellMenu(false), true);
+
+// The detail panel's コピー button: the copy lines, under the button. A press while the menu is open from it closes it.
+const copyMenuButton = $('copy-menu');
+let copyMenuWasOpen = false;
+copyMenuButton.addEventListener('mousedown', () => {
+  copyMenuWasOpen = !cellMenu.hidden && cellMenuOpener === copyMenuButton;
+});
+copyMenuButton.addEventListener('click', () => {
+  const wasOpen = copyMenuWasOpen;
+  copyMenuWasOpen = false;
+  if (wasOpen || !nav.current) return;
+  const box = copyMenuButton.getBoundingClientRect?.();
+  showCellMenu(nav.current, box?.right ?? 0, box?.bottom ?? 0, [copyMenuItems(nav.current)], copyMenuButton);
+});
