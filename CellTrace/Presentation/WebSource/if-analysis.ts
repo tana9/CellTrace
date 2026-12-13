@@ -47,17 +47,21 @@ function ifConditionLine(condition: DeepReadonly<WireIfPart>, formula: string, s
   const line = el('p');
   line.className = 'if-condition';
   line.append(el('span', '条件（保存値を代入）: '));
-  const end = condition.start + condition.length;
   if (!condition.length) {
     line.append(el('span', '表示できません'));
     return line;
   }
+  line.append(...ifConditionParts(condition, formula, sheet).map(p => formulaPart(p, sheet, true)));
+  return line;
+}
+/** The condition's text in pieces, with the saved values put in where the analysis marked them. */
+function ifConditionParts(condition: DeepReadonly<WireIfPart>, formula: string, sheet: string): FormulaValuePart[] {
+  const end = condition.start + condition.length;
+  if (!condition.length) return [];
   const operands = condition.operands
     .filter(o => o.start >= condition.start && o.start + o.length <= end)
     .map(o => ({ ...o, start: o.start - condition.start }));
-  const parts = formulaValueParts(formula.slice(condition.start, end), operands, cell, formulaContext(sheet));
-  line.append(...parts.map(p => formulaPart(p, sheet, true)));
-  return line;
+  return formulaValueParts(formula.slice(condition.start, end), operands, cell, formulaContext(sheet));
 }
 /** The references one part of the IF reads, INDIRECT's saved targets included. */
 function ifReferenceLine(label: string, part: DeepReadonly<WireIfPart>, sheet: string): HTMLElement {
@@ -213,51 +217,50 @@ function conditionResult(test: IfTestDto): boolean | null {
   return results[test.op] ?? null;
 }
 
-// ---- The branches in the reference tree ------------------------------------------------------------
+// ---- IFs in the reference tree ------------------------------------------------------------------------
 
-/** How a reference sits in the cell's IF: the part it is in (for a single IF), and whether that branch went unused. */
-interface BranchMark {
-  part: string | null;
-  unused: boolean;
+/** Where each IF sits: the IFs inside no other, and for each IF those written directly in its three parts. */
+interface IfShape {
+  roots: number[];
+  inside: number[][][];
 }
+function ifShape(ifs: readonly DeepReadonly<WireIf>[]): IfShape {
+  const roots: number[] = [];
+  const inside = ifs.map(() => [[], [], []] as number[][]);
+  const within = (outer: { start: number; length: number }, item: DeepReadonly<WireIf>) =>
+    outer.length > 0 && outer.start <= item.start && item.start + item.length <= outer.start + outer.length;
+  ifs.forEach((item, i) => {
+    // The formula lists an IF after the ones around it, so the nearest earlier IF holding it is its own.
+    for (let j = i - 1; j >= 0; j--) {
+      const part = [ifs[j].condition, ifs[j].whenTrue, ifs[j].whenFalse].findIndex(p => within(p, item));
+      if (part >= 0) {
+        inside[j][part].push(i);
+        return;
+      }
+    }
+    roots.push(i);
+  });
+  return { roots, inside };
+}
+const ifPartNames = ['条件', '真の場合', '偽の場合'] as const;
+/** The analysis's note that some references are used only on some branches; the IF rows show that instead. */
+const ifAdvisory = '分岐によっては使われない参照を含みます';
+/** The references written in one part itself, not in an IF inside it. */
+function ifOwnReferences(part: DeepReadonly<WireIfPart>): FormulaReferenceDto[] {
+  return (part.ownRefs ?? part.refs).flatMap(ifReference);
+}
+/** How a reference is told apart from another: its name, sheet and address. */
 function ifRefKey(ref: DeepReadonly<WireReference> | FormulaReferenceDto): string {
   return (ref.alias ?? '') + '|' + (ref.sheet ?? '').toUpperCase() + '!' + (ref.addr ?? '');
 }
-/**
- * For a formula with IFs, a function telling for each of its references the part of the IF it is in and whether
- * the saved values say it was not used: it is only in the branch the condition did not take, of some IF, and
- * nowhere else in the formula. Null for a formula without IFs.
- */
-function ifBranchMarks(item: CellDto | undefined): ((ref: FormulaReferenceDto) => BranchMark | null) | null {
-  const ifs = item?.analysis?.ifs;
-  if (!ifs?.length) return null;
-  const keys = (refs: readonly DeepReadonly<WireReference>[] | undefined) => new Set((refs ?? []).map(ifRefKey));
-  const branches = ifBranchEstimates(item!);
-  const parts = ifs.map((i, index) => ({
-    condition: keys(i.condition.refs),
-    whenTrue: keys(i.whenTrue.refs),
-    whenFalse: keys(i.whenFalse.refs),
-    outside: keys(i.outside),
-    taken: branches[index].taken,
-  }));
-  return ref => {
-    const key = ifRefKey(ref);
-    const unused = parts.some(
-      p =>
-        p.taken != null &&
-        !p.outside.has(key) &&
-        !p.condition.has(key) &&
-        (p.taken ? p.whenFalse.has(key) && !p.whenTrue.has(key) : p.whenTrue.has(key) && !p.whenFalse.has(key)),
-    );
-    // With nested IFs "the true branch" would not say which IF, so the part is named only for a single one.
-    const only = parts.length === 1 && !parts[0].outside.has(key) ? parts[0] : null;
-    const names = only
-      ? [
-          only.condition.has(key) && '条件',
-          only.whenTrue.has(key) && '真の場合',
-          only.whenFalse.has(key) && '偽の場合',
-        ].filter(name => name)
-      : [];
-    return names.length || unused ? { part: names.length ? names.join('・') : null, unused } : null;
-  };
+/** The condition as text with the saved values put in, such as 11,240>0. */
+function ifConditionText(item: DeepReadonly<WireIf>, formula: string, sheet: string): string {
+  return ifConditionParts(item.condition, formula, sheet)
+    .map(part => part.text)
+    .join('');
+}
+/** One IF's branch in a few words: the branch, how it was told, or that it could not be. */
+function ifBranchText(branch: BranchEstimate): string {
+  if (branch.taken == null) return '分岐は判定不可';
+  return (branch.taken ? '真の場合' : '偽の場合') + (branch.byResult ? '（推定・結果の値から）' : '（推定）');
 }

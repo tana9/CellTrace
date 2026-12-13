@@ -145,8 +145,8 @@ interface TraceUi {
   open: (target: TraceTarget) => void;
   preview?: (button: HTMLButtonElement, target: TraceTarget) => void;
   unavailableLabel?: string;
-  /** For a formula's sources: the IF part each reference is in, and whether its branch went unused. */
-  branchMarks?: (cell: CellDto | undefined) => ((ref: FormulaReferenceDto) => BranchMark | null) | null;
+  /** Show a formula's IFs as rows with their condition, branches and the branch taken (the sources tree). */
+  showIfs?: boolean;
   /** What the root says when nothing branches from it; by default why a cell has no sources. */
   emptyRoot?: (cell: CellDto | undefined) => string;
 }

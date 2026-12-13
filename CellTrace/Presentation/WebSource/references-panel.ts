@@ -110,7 +110,7 @@ function renderTraceTree(sheet: string, p: CellPosition) {
         lookup: cell,
         refs: dependents ? dependentReferences : (s, a) => tracedFormula(s, a)?.refs,
         warnings: dependents ? () => [] : (s, a) => tracedFormula(s, a)?.warnings,
-        branchMarks: dependents ? undefined : ifBranchMarks,
+        showIfs: !dependents,
         emptyRoot: dependents ? () => (workbookTraceGaps().unknown ? '特定できた影響先なし' : '影響先なし') : undefined,
         display,
         sheet: name => book.sheets.get(norm(name)),

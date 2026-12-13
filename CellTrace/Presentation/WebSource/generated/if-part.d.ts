@@ -11,4 +11,5 @@ export interface IfPart {
   length: number;
   refs: FormulaReference[];
   operands: FormulaOperand[];
+  ownRefs?: FormulaReference[];
 }

@@ -18,4 +18,5 @@ export interface FormulaAnalysis {
   ifs?: IfAnalysis[];
   lookups?: LookupCall[];
   externals?: ExternalCellReference[];
+  refsOutsideIfs?: FormulaReference[];
 }

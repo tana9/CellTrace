@@ -5,7 +5,6 @@
 
 import type { IfPart } from './if-part';
 import type { IfTest } from './if-test';
-import type { FormulaReference } from './formula-reference';
 import type { LookupArgument } from './lookup-argument';
 
 export interface IfAnalysis {
@@ -15,7 +14,6 @@ export interface IfAnalysis {
   whenTrue: IfPart;
   whenFalse: IfPart;
   test?: IfTest;
-  outside?: FormulaReference[];
   whole: boolean;
   parent?: number;
   inTrueBranch?: boolean;

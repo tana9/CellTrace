@@ -5,12 +5,10 @@ namespace CellTrace.Domain.Workbooks;
 internal sealed record FormulaAnalysis(
     FormulaReference[] Refs, string[] Warnings, FormulaOperand[]? Operands = null, bool HasStaticSumRanges = false,
     string[]? UnresolvedReferences = null, IfAnalysis[]? Ifs = null, LookupCall[]? Lookups = null,
-    ExternalCellReference[]? Externals = null);
+    ExternalCellReference[]? Externals = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormulaReference[]? RefsOutsideIfs = null);
 
 /// <param name="Test">The condition in a form the viewer can test against saved values, when it is one.</param>
-/// <param name="Outside">
-/// References the formula also makes outside this IF, so they are used whichever branch it takes.
-/// </param>
 /// <param name="Whole">The IF is the whole formula, so its result is the cell's saved value.</param>
 /// <param name="Parent">
 /// For an IF that is itself one branch of another (=IF(a,IF(b,x,y),z)), that IF's position in the list. Its result
@@ -21,7 +19,6 @@ internal sealed record FormulaAnalysis(
 /// <param name="FalseValue">The false branch when it is one value; FALSE when the IF has no false branch.</param>
 internal sealed record IfAnalysis(int Start, int Length, IfPart Condition, IfPart WhenTrue, IfPart WhenFalse,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IfTest? Test = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormulaReference[]? Outside = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Whole = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Parent = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? InTrueBranch = null,
@@ -41,7 +38,12 @@ internal sealed record IfTest(string Op,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LookupArgument[]? Values = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IfTest[]? Tests = null);
 
-internal sealed record IfPart(int Start, int Length, FormulaReference[] Refs, FormulaOperand[] Operands);
+/// <param name="Refs">Every reference in the part, those of IFs inside it included.</param>
+/// <param name="OwnRefs">
+/// The references written in the part itself, not inside another IF there; absent when they are all of Refs.
+/// </param>
+internal sealed record IfPart(int Start, int Length, FormulaReference[] Refs, FormulaOperand[] Operands,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormulaReference[]? OwnRefs = null);
 
 /// <param name="AcceptsText">
 /// The operand sits where Excel compares or joins values (a comparison, &amp;, or an IF-style argument),

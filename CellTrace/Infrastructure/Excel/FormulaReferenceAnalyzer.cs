@@ -56,7 +56,10 @@ internal sealed class FormulaReferenceAnalyzer
             node = Resolve(source, node, ref canSubstitute, acceptsText, found);
             if (found.References.Count == oldCount + 1)
                 AddOperand(source, node, canSubstitute, acceptsText, found);
-            part?.Add(found, oldCount, oldOperands);
+            if (part is null)
+                found.OutsideIfs.AddRange(found.References.Skip(oldCount));
+            else
+                part.Add(found, oldCount, oldOperands);
             if (node.Children is { } children)
             {
                 var childrenAcceptText = ChildrenAcceptText(node);
@@ -91,8 +94,9 @@ internal sealed class FormulaReferenceAnalyzer
         if (found.Conditional)
             warnings.Add(ConditionalAdvisory);
         return new([.. references.Distinct()], [.. warnings], found.Operands.Count == 0 ? null : [.. found.Operands],
-            isStaticSum, unresolved, found.Ifs.Count == 0 ? null : [.. found.Ifs.Select(i => i.Build(resolve, found.References))],
-            Externals: found.Externals.Count == 0 ? null : [.. found.Externals.Distinct()]);
+            isStaticSum, unresolved, found.Ifs.Count == 0 ? null : [.. found.Ifs.Select(i => i.Build(resolve))],
+            Externals: found.Externals.Count == 0 ? null : [.. found.Externals.Distinct()],
+            RefsOutsideIfs: found.Ifs.Count == 0 ? null : [.. found.OutsideIfs.Distinct()]);
     }
 
     /// <summary>
@@ -245,6 +249,8 @@ internal sealed class FormulaReferenceAnalyzer
         public HashSet<string> Warnings { get; } = [with(StringComparer.Ordinal)];
         public List<FormulaOperand> Operands { get; } = [];
         public List<IfBuilder> Ifs { get; } = [];
+        /// <summary>References written outside every IF, once for each time.</summary>
+        public List<FormulaReference> OutsideIfs { get; } = [];
         public List<ExternalCellReference> Externals { get; } = [];
         public bool Conditional { get; set; }
     }
@@ -258,10 +264,12 @@ internal sealed class FormulaReferenceAnalyzer
         public int Index => index;
         public List<FormulaReference> References { get; } = [];
         public List<FormulaOperand> Operands { get; } = [];
+        private readonly List<FormulaReference> _own = [];
 
         /// <summary>Adds what one node found to this part and to every part it is inside.</summary>
         public void Add(Findings found, int fromReference, int fromOperand)
         {
+            _own.AddRange(found.References.Skip(fromReference));
             for (var current = this; current is not null; current = current.Parent)
             {
                 current.References.AddRange(found.References.Skip(fromReference));
@@ -269,8 +277,12 @@ internal sealed class FormulaReferenceAnalyzer
             }
         }
 
-        public IfPart Build() => new(node is null || node.Span.Length == 0 ? 0 : offset + node.Span.Start,
-            node?.Span.Length ?? 0, [.. References.Distinct()], [.. Operands]);
+        public IfPart Build()
+        {
+            FormulaReference[] all = [.. References.Distinct()], own = [.. _own.Distinct()];
+            return new(node is null || node.Span.Length == 0 ? 0 : offset + node.Span.Start, node?.Span.Length ?? 0,
+                all, [.. Operands], own.Length == all.Length ? null : own);
+        }
     }
 
     private sealed class IfBuilder
@@ -297,18 +309,11 @@ internal sealed class FormulaReferenceAnalyzer
                 .ToArray();
         }
 
-        /// <param name="all">Every reference the formula makes, once for each time it is written.</param>
-        public IfAnalysis Build(Func<FormulaNode, FormulaReference?> resolve, List<FormulaReference> all)
+        public IfAnalysis Build(Func<FormulaNode, FormulaReference?> resolve)
         {
-            // A reference written more often in the whole formula than inside this IF is also used outside it.
-            var inside = Parts.SelectMany(part => part.References).CountBy(reference => reference)
-                .ToDictionary(pair => pair.Key, pair => pair.Value);
-            FormulaReference[] outside = [.. all.CountBy(reference => reference)
-                .Where(pair => pair.Value > inside.GetValueOrDefault(pair.Key))
-                .Select(pair => pair.Key)];
             var children = _node.Children!;
             return new(_offset + _node.Span.Start, _node.Span.Length, Parts[0].Build(), Parts[1].Build(),
-                Parts[2].Build(), IfConditions.Describe(children[0], resolve), outside.Length == 0 ? null : outside,
+                Parts[2].Build(), IfConditions.Describe(children[0], resolve),
                 _whole, _within?.IfIndex, _within is null ? null : _within.Index == 1,
                 IfConditions.Value(children[1], resolve),
                 children.Count == 3 ? IfConditions.Value(children[2], resolve) : new LookupArgument(Literal: "FALSE"));

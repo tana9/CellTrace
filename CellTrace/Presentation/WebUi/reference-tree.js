@@ -134,7 +134,7 @@ function createReferenceTree(root, api, view) {
         stopped = true;
         return false;
     }
-    function makeCell(ref, item, path, depth, branchKey, isRoot = false, mark = null) {
+    function makeCell(ref, item, path, depth, branchKey, isRoot = false) {
         const { node, row } = traceNode();
         const key = cellId(ref.sheet, ref.addr);
         node.className = 'trace-node';
@@ -149,8 +149,10 @@ function createReferenceTree(root, api, view) {
         if (!cycle && depth < traceDepthLimit && (refs.length || warnings.length || externals.length)) {
             const branch = new Set(path);
             branch.add(key);
-            const marks = api.branchMarks?.(item) ?? null;
-            setBranch(node, row, key, branchKey, () => referenceList(refs, warnings, externals, branch, depth, branchKey, marks), isRoot || (!mark?.unused && opensAt(depth)));
+            const ifs = api.showIfs && item?.formula ? item.analysis?.ifs : undefined;
+            setBranch(node, row, key, branchKey, ifs?.length
+                ? () => ifReferenceList(ref.sheet, item, refs, warnings, externals, branch, depth, branchKey)
+                : () => referenceList(refs, warnings, externals, branch, depth, branchKey), isRoot || opensAt(depth));
         }
         else if (cycle || (depth >= traceDepthLimit && (refs.length || warnings.length))) {
             row.append(el('span', cycle ? '循環参照' : 'ここから先はセルを開いて表示'));
@@ -160,18 +162,11 @@ function createReferenceTree(root, api, view) {
             node.append(traceMessage(api.emptyRoot?.(item) ?? (item?.formula ? '参照を含まない数式' : '入力値のため参照元なし'), 'div'));
         }
         row.append(label, value);
-        markBranch(row, mark);
         return node;
     }
     /** A cell's children: each reference, other workbooks' cells, then the warnings. */
-    function referenceList(refs, warnings, externals, path, depth, branchKey, marks) {
-        // Many references (a cell used by thousands of formulas) show a page at a time, as a range's cells do.
-        const makeRow = ([i, child]) => makeReference(child, path, depth + 1, branchKey + '/r' + i, marks?.(child) ?? null);
-        const children = refs.length > rangePageSize
-            ? pagedList(refs.entries(), view.pages.get(branchKey) ?? 1, makeRow, () => view.pages.set(branchKey, (view.pages.get(branchKey) ?? 1) + 1))
-            : el('ul');
-        if (refs.length <= rangePageSize)
-            refs.forEach((child, i) => children.append(makeRow([i, child])));
+    function referenceList(refs, warnings, externals, path, depth, branchKey) {
+        const children = referenceRows(refs, path, depth, branchKey);
         for (const external of externals)
             children.append(textRow(externalLabel(external), externalValue(external)));
         for (const warning of warnings)
@@ -180,25 +175,122 @@ function createReferenceTree(root, api, view) {
             children.append(traceMessage('特定できた参照元なし'));
         return children;
     }
-    function makeReference(ref, path, depth, branchKey, mark) {
+    /** The references as rows one step deeper; many (a cell used by thousands of formulas) a page at a time. */
+    function referenceRows(refs, path, depth, branchKey) {
+        const makeRow = ([i, child]) => makeReference(child, path, depth + 1, branchKey + '/r' + i);
+        const children = refs.length > rangePageSize
+            ? pagedList(refs.entries(), view.pages.get(branchKey) ?? 1, makeRow, () => view.pages.set(branchKey, (view.pages.get(branchKey) ?? 1) + 1))
+            : el('ul');
+        if (refs.length <= rangePageSize)
+            refs.forEach((child, i) => children.append(makeRow([i, child])));
+        return children;
+    }
+    /**
+     * A formula with IFs: its references outside every IF, then each IF as a row with its condition and branch, and
+     * under it the condition, the true and the false part with what each refers to and the IFs written in it. A
+     * branch the saved values say was not taken is dimmed and left closed. IF and part rows are not steps of the
+     * trace, so they do not count towards the depth.
+     */
+    function ifReferenceList(sheet, item, refs, warnings, externals, path, depth, branchKey) {
+        const analysis = item.analysis;
+        const ifs = analysis.ifs;
+        const formula = item.formula;
+        const shape = ifShape(ifs);
+        const branches = ifBranchEstimates(item);
+        // Cells found from the saved values (lookups, INDIRECT) are not placed in the IF; they stand with those outside.
+        const written = new Set(analysis.refs.map(ifRefKey));
+        const outside = [
+            ...(analysis.refsOutsideIfs ?? []).flatMap(ifReference),
+            ...refs.filter(ref => !written.has(ifRefKey(ref))),
+        ];
+        const children = referenceRows(outside, path, depth, branchKey);
+        for (const index of shape.roots)
+            children.append(makeIf(index));
+        for (const external of externals)
+            children.append(textRow(externalLabel(external), externalValue(external)));
+        for (const warning of warnings)
+            if (warning !== ifAdvisory)
+                children.append(traceMessage(warning));
+        return children;
+        function makeIf(index) {
+            const it = ifs[index];
+            const { node, row } = traceNode();
+            node.className = 'trace-if';
+            const ifKey = branchKey + '/if' + index;
+            setBranch(node, row, 'IF ' + (index + 1), ifKey, () => {
+                const parts = el('ul');
+                [it.condition, it.whenTrue, it.whenFalse].forEach((part, p) => parts.append(makePart(index, p, part)));
+                return parts;
+            }, opensFreely());
+            const condition = formula.slice(it.condition.start, it.condition.start + it.condition.length);
+            row.append(el('span', 'IF（' + shortText(condition) + '）'), valueText(ifBranchText(branches[index])));
+            return node;
+        }
+        function makePart(index, p, part) {
+            const taken = branches[index].taken;
+            const unused = p > 0 && taken != null && taken !== (p === 1);
+            const partKey = branchKey + '/if' + index + '/p' + p;
+            const own = ifOwnReferences(part);
+            const inner = shape.inside[index][p];
+            const { node, row } = traceNode();
+            if (own.length || inner.length)
+                setBranch(node, row, ifPartNames[p], partKey, () => {
+                    const list = referenceRows(own, path, depth, partKey);
+                    for (const i of inner)
+                        list.append(makeIf(i));
+                    return list;
+                }, !unused && opensFreely());
+            const text = p === 0
+                ? ifConditionText(ifs[index], formula, sheet)
+                : part.length
+                    ? formula.slice(part.start, part.start + part.length)
+                    : p === 2
+                        ? 'FALSE（省略）'
+                        : '';
+            row.append(el('span', ifPartNames[p]), valueText(shortText(text)));
+            if (unused) {
+                const badge = el('span', '使われない（推定）');
+                badge.className = 'trace-badge';
+                row.append(badge);
+                row.setAttribute('data-branch', 'unused');
+            }
+            return node;
+        }
+    }
+    /** Whether an IF or part row starts open: always, until the tree has its row limit. */
+    function opensFreely() {
+        if (rows < traceOpenRowLimit)
+            return true;
+        stopped = true;
+        return false;
+    }
+    function valueText(text) {
+        const value = el('span', text);
+        value.className = 'trace-value';
+        value.title = text;
+        return value;
+    }
+    function shortText(text) {
+        return text.length > 60 ? text.slice(0, 59) + '…' : text;
+    }
+    function makeReference(ref, path, depth, branchKey) {
         if (ref.literal != null)
             return textRow(ref.alias + '（定数）', ref.literal);
         if (api.unavailableLabel && !api.sheet(ref.sheet))
             return textRow((ref.alias ? ref.alias + ' → ' : '') + cellName(ref.sheet, ref.addr), api.unavailableLabel);
         if (ref.r1 === ref.r2 && ref.c1 === ref.c2) {
             const addr = a1(ref.r1, ref.c1);
-            return makeCell({ ...ref, addr }, api.lookup(ref.sheet, addr), path, depth, branchKey, false, mark);
+            return makeCell({ ...ref, addr }, api.lookup(ref.sheet, addr), path, depth, branchKey);
         }
-        return makeRange(ref, path, depth, branchKey, mark);
+        return makeRange(ref, path, depth, branchKey);
     }
-    function makeRange(ref, path, depth, branchKey, mark) {
+    function makeRange(ref, path, depth, branchKey) {
         const { node, row } = traceNode();
         if (depth < traceDepthLimit)
-            setBranch(node, row, cellName(ref.sheet, ref.addr), branchKey, () => rangeList(ref, path, depth, branchKey), !mark?.unused && opensAt(depth));
+            setBranch(node, row, cellName(ref.sheet, ref.addr), branchKey, () => rangeList(ref, path, depth, branchKey), opensAt(depth));
         const summary = el('span', rangeSummary(ref));
         summary.className = 'trace-value';
         row.append(cellLabel(ref, false), summary);
-        markBranch(row, mark);
         return node;
     }
     /** How many cells of the range hold something, and the total of their saved numbers. */
@@ -242,20 +334,6 @@ function createReferenceTree(root, api, view) {
                 list.hidden = !open;
         }
         setExpanded(view.branches.get(branchKey) ?? expanded);
-    }
-    /** The IF part a reference is in, and a dimmed row when the saved values say its branch was not used. */
-    function markBranch(row, mark) {
-        if (!mark)
-            return;
-        for (const text of [mark.part, mark.unused ? '使われない分岐（推定）' : null]) {
-            if (!text)
-                continue;
-            const badge = el('span', text);
-            badge.className = 'trace-badge';
-            row.append(badge);
-        }
-        if (mark.unused)
-            row.setAttribute('data-branch', 'unused');
     }
     function cellLabel(ref, isRoot) {
         const name = cellName(ref.sheet, ref.addr);
