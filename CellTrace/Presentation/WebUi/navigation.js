@@ -10,7 +10,6 @@ function snapshot() {
         mode: nav.mode,
         emphasis: nav.emphasis,
         traceView: nav.traceView,
-        impactPage: nav.impactPage,
         grid: readScroll($('sheet-scroll')),
         page: readScroll(document.scrollingElement),
     };
@@ -53,10 +52,9 @@ function recordMove(addHistory, changed) {
     if (changed || addHistory)
         nav.forward = [];
 }
-// A new cell starts with a closed trace and the first page of its impact.
+// A new cell starts with a closed tree.
 function resetCellDetail() {
     nav.traceView = newTraceView();
-    nav.impactPage = 0;
     nav.impactCache = null;
 }
 /** Starts navigation over at the given cell: no history, no expanded tree, the sources tab. */
@@ -69,13 +67,12 @@ function resetNavigation(start) {
     nav.traceView = newTraceView();
     nav.mode = 'src';
     nav.emphasis = null;
-    nav.impactPage = 0;
     nav.impactCache = null;
 }
 /** Sets the reference panel aside, as the formula list does while it shows its own cells, and starts it on sources. */
 function setCellDetailAside() {
     saveTraceScroll();
-    const aside = { mode: nav.mode, traceView: nav.traceView, impactPage: nav.impactPage, impactCache: nav.impactCache };
+    const aside = { mode: nav.mode, traceView: nav.traceView, impactCache: nav.impactCache };
     nav.mode = 'src';
     resetCellDetail();
     return aside;
@@ -83,12 +80,9 @@ function setCellDetailAside() {
 function restoreCellDetail(detail) {
     Object.assign(nav, detail);
 }
-/** Shows the reference tree, with the cells this many steps from the selected cell open at first. */
-function showReferenceTree(openDepth) {
-    saveTraceScroll();
-    nav.mode = 'trace';
-    if (openDepth !== undefined)
-        nav.traceView.openDepth = openDepth;
+/** Opens the tree with the cells this many steps from the selected cell open, or closes it to the first level. */
+function openTreeTo(openDepth) {
+    nav.traceView = newTraceView(openDepth);
     render();
 }
 function navigateHistory(from, to, steps = 1) {
@@ -111,20 +105,13 @@ function restoreSnapshot(target) {
     nav.mode = target.mode;
     nav.emphasis = target.emphasis;
     nav.traceView = target.traceView;
-    nav.impactPage = target.impactPage;
 }
+/** Turns the tree to the cell's sources or its dependents; it starts closed again, as the branches differ. */
 function setReferenceMode(next) {
     if (nav.mode === next)
         return;
-    saveTraceScroll();
     nav.mode = next;
-    render();
-}
-/** Turns the reference tree to follow the cell's dependents or its sources, starting closed again. */
-function setTraceDirection(dependents) {
-    if (Boolean(nav.traceView.dependents) === dependents)
-        return;
-    nav.traceView = newTraceView(dependents);
+    nav.traceView = newTraceView();
     render();
 }
 function openSheet(sheet, focusGrid = false) {

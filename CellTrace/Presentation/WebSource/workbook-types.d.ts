@@ -101,7 +101,8 @@ interface ColumnWidthRange {
   width: number;
   isHidden: boolean;
 }
-type ReferenceMode = 'src' | 'trace' | 'impact';
+/** Which way the reference tree follows the selected cell: to its sources, or to the formulas that use it. */
+type ReferenceMode = 'src' | 'impact';
 type TraceTarget = CellKey & Partial<Bounds> & { alias?: string | null };
 type EmphasisRange = Bounds & { addr?: string };
 interface ScrollPosition {
@@ -109,10 +110,8 @@ interface ScrollPosition {
   left: number;
 }
 interface TraceView {
-  /** The tree follows the cells that depend on the root instead of its sources. */
-  dependents?: boolean;
   branches: Map<string, boolean>;
-  /** Cells this many steps or fewer from the root start open; ranges start closed. Only the root when absent. */
+  /** Cells and ranges fewer than this many steps from the root start open. Only the root when absent. */
   openDepth?: number;
   pages: Map<string, number>;
   scroll: ScrollPosition;
@@ -123,7 +122,6 @@ interface NavigationSnapshot {
   mode: ReferenceMode;
   emphasis: EmphasisRange | null;
   traceView: TraceView;
-  impactPage: number;
   grid: ScrollPosition;
   page: ScrollPosition;
 }

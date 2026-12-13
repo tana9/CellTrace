@@ -126,8 +126,8 @@ public sealed class WorkbookViewerUiTests
                 (() => {
                     const done = [];
                     go(state('集計', 'B3'));
-                    document.querySelector('#trace').click();
-                    if (nav.mode === 'trace' && document.querySelector('#trace-tree').textContent.includes('SalesAmounts'))
+                    document.querySelector('#trace-expand').click();
+                    if (nav.mode === 'src' && document.querySelector('#trace-tree').textContent.includes('売上明細!C4'))
                         done.push('trace');
                     document.querySelector('#impact').click();
                     if (nav.mode === 'impact') done.push('impact');

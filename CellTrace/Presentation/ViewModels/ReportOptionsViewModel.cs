@@ -48,12 +48,12 @@ internal sealed partial class ReportOptionsViewModel : ObservableObject
     public ReportStartCell? SelectedCell { get; }
     public bool HasSelectedCell => SelectedCell is not null;
 
-    /// <summary>Whether the report opens on the selected cell with its reference tree shown.</summary>
+    /// <summary>Whether the report opens on the selected cell with its sources open a few levels deep.</summary>
     [ObservableProperty]
     public partial bool OpenAtSelectedCell { get; set; }
 
     public string SelectedCellLabel => SelectedCell is { } cell
-        ? $"選んでいるセル（{cell.Sheet}!{cell.Address}）の参照ツリーを開いた状態で始める"
+        ? $"選んでいるセル（{cell.Sheet}!{cell.Address}）を選び、参照元を3段目まで開いた状態で始める"
         : "";
 
     /// <summary>Whether the selected cell's sheet is among those exported, so the report can open on it.</summary>

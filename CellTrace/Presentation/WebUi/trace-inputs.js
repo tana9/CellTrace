@@ -54,7 +54,7 @@ function renderTraceInputs(root) {
     const details = $('trace-inputs');
     const body = $('trace-inputs-body');
     const item = root ? cell(root.sheet, root.addr) : undefined;
-    details.hidden = !root || !item?.formula || nav.traceView.dependents === true;
+    details.hidden = !root || !item?.formula || nav.mode === 'impact';
     if (details.hidden || !details.open || !root) {
         body.replaceChildren();
         $('trace-inputs-count').textContent = '';

@@ -9,13 +9,11 @@ function showReportTitle(name: string, welcome: HTMLElement) {
   welcome.before(banner);
 }
 
-/** How many steps of the reference tree a report chosen to open on a cell shows at first. */
-const reportOpenDepth = 3;
 /** Opens the report on the cell it was saved from, with the cells it rests on shown a few steps deep. */
 function openOnCell(cell: ReportStartCell) {
   if (!book.sheets.has(norm(cell.sheet))) return;
   go(state(cell.sheet, cell.address), { setOrigin: true, record: false });
-  showReferenceTree(reportOpenDepth);
+  openTreeTo(expandedTreeDepth);
 }
 
 function startInteractiveReport() {

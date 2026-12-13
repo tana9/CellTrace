@@ -40,12 +40,11 @@ function valueStateLabel(c) {
         return '保存値を取得できません';
     return '入力値';
 }
-/** The origin button and the sources / trace / impact tabs with their counts. */
+/** The origin button and the sources / dependents tabs with their counts. */
 function renderReferenceModes(sheet, addr, refs) {
     const origin = nav.origin ?? here();
     $('origin').disabled = cellId(sheet, addr) === cellId(origin.sheet, origin.addr);
     $('sources').setAttribute('aria-pressed', String(nav.mode === 'src'));
-    $('trace').setAttribute('aria-pressed', String(nav.mode === 'trace'));
     $('impact').setAttribute('aria-pressed', String(nav.mode === 'impact'));
     setTabCount('sources', '参照元', refs.length);
     const point = pt(addr);

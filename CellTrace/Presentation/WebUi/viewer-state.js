@@ -20,12 +20,12 @@ const nav = {
     back: [],
     forward: [],
     lastAddress: new Map(),
-    impactPage: 0,
     impactCache: null,
 };
 const pinnedCells = new Map();
 const historyLimit = 60;
-const impactPageSize = 50;
+/** How many steps of the reference tree "3段まで展開" and a report opened on a cell show. */
+const expandedTreeDepth = 3;
 const sheetKey = (s) => findSheetName(s, book.sheets);
 /** The formula's sheet, and the workbook's sheet names for the sheets its text names. */
 function formulaContext(sheet) {
@@ -57,10 +57,9 @@ function gridText(c) {
 function state(sheet, addr) {
     return { sheet, addr };
 }
-function newTraceView(dependents = false) {
-    return { dependents, branches: new Map(), pages: new Map(), scroll: { top: 0, left: 0 } };
+function newTraceView(openDepth) {
+    return { branches: new Map(), openDepth, pages: new Map(), scroll: { top: 0, left: 0 } };
 }
 function saveTraceScroll() {
-    if (nav.mode === 'trace')
-        nav.traceView.scroll = readScroll($('trace-tree'));
+    nav.traceView.scroll = readScroll($('trace-tree'));
 }

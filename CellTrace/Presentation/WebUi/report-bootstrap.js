@@ -8,14 +8,12 @@ function showReportTitle(name, welcome) {
     banner.append(el('strong', name), el('span', 'CellTrace · 閲覧用HTML'));
     welcome.before(banner);
 }
-/** How many steps of the reference tree a report chosen to open on a cell shows at first. */
-const reportOpenDepth = 3;
 /** Opens the report on the cell it was saved from, with the cells it rests on shown a few steps deep. */
 function openOnCell(cell) {
     if (!book.sheets.has(norm(cell.sheet)))
         return;
     go(state(cell.sheet, cell.address), { setOrigin: true, record: false });
-    showReferenceTree(reportOpenDepth);
+    openTreeTo(expandedTreeDepth);
 }
 function startInteractiveReport() {
     const data = $('celltrace-report-data');

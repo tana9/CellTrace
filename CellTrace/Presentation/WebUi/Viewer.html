@@ -72,13 +72,9 @@
 <h3 class="section-label" id="annotations-title">セルのメモ・コメント</h3>
 <div id="annotations-list"></div>
 </section>
-<div class="segment" role="group" aria-label="参照関係"><button id="sources">参照元<span id="sources-count" class="tab-count" aria-hidden="true"></span></button><button id="trace" title="＋で参照を展開。未確定の参照や実際に使われた分岐は保証しません。">参照ツリー</button><button id="impact" title="直接の参照のみ。保存値から特定できた参照も含みます。">影響先<span id="impact-count" class="tab-count" aria-hidden="true"></span></button></div>
-<section id="trace-panel" aria-label="参照ツリー" hidden><div class="segment trace-direction" role="group" aria-label="たどる向き"><button type="button" id="trace-sources" aria-pressed="true">参照元をたどる</button><button type="button" id="trace-dependents" aria-pressed="false" title="このセルを参照している数式を、さらにその先まで何段でもたどります">影響先をたどる</button></div><button type="button" id="trace-copy" class="trace-copy" title="開いている部分を、字下げしたテキストでコピーします">ツリーをテキストでコピー</button><div id="trace-tree"></div><details id="trace-inputs" class="trace-inputs" hidden><summary>たどり着く入力セル<span id="trace-inputs-count"></span></summary><div id="trace-inputs-body"></div></details></section>
-<div id="impact-pager" class="impact-pager" role="group" aria-label="影響先のページ" hidden>
-<span id="impact-page-status" role="status" tabindex="-1"></span>
-<span id="impact-page-controls" hidden><button id="impact-prev" type="button" aria-controls="links-table">前の50件</button><button id="impact-next" type="button" aria-controls="links-table">次の50件</button></span>
-</div>
-<table id="links-table" class="links"><thead><tr><th>セル・範囲</th><th>保存値</th></tr></thead><tbody id="links"></tbody></table><div class="notice" id="notice"></div></div></aside></div>
+<div class="segment" role="group" aria-label="参照関係"><button id="sources" title="このセルが参照しているセルを、＋で何段でもたどります">参照元<span id="sources-count" class="tab-count" aria-hidden="true"></span></button><button id="impact" title="このセルを参照している数式を、＋で何段でもたどります。保存値から特定できた参照も含みます。">影響先<span id="impact-count" class="tab-count" aria-hidden="true"></span></button></div>
+<section id="trace-panel" aria-label="参照元のツリー"><div class="trace-tools" role="group" aria-label="ツリーの操作"><button type="button" id="trace-expand" title="3段目までのセルと範囲を開きます（範囲は25件ずつ）">3段まで展開</button><button type="button" id="trace-collapse" title="選択中のセルの直接の参照だけを表示します">すべて折りたたむ</button><button type="button" id="trace-copy" title="開いている部分を、字下げしたテキストでコピーします">テキストでコピー</button></div><div id="trace-tree"></div><details id="trace-inputs" class="trace-inputs" hidden><summary>たどり着く入力セル<span id="trace-inputs-count"></span></summary><div id="trace-inputs-body"></div></details></section>
+<div class="notice" id="notice"></div></div></aside></div>
 <span id="source-preview-instructions" class="source-preview-a11y">フォーカスすると参照元を表示します。Enterで移動、Escapeでプレビューを閉じます。</span>
 <span id="source-preview-announcement" class="source-preview-a11y" role="status"></span>
 <section id="source-preview" class="source-preview" aria-label="別シート参照のプレビュー" hidden>

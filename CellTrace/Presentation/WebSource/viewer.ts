@@ -67,7 +67,6 @@ installCellCopy(() => {
 }, reportStatus);
 watchGridSize();
 $('sources').addEventListener('click', () => setReferenceMode('src'));
-$('trace').addEventListener('click', () => setReferenceMode('trace'));
 $('impact').addEventListener('click', () => setReferenceMode('impact'));
 renderHighlightToggles();
 for (const kind of ['sources', 'dependents'] as const)

@@ -172,8 +172,16 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
     depth: number,
     branchKey: string,
   ) {
-    const children = el('ul');
-    refs.forEach((child, i) => children.append(makeReference(child, path, depth + 1, branchKey + '/r' + i)));
+    // Many references (a cell used by thousands of formulas) show a page at a time, as a range's cells do.
+    const makeRow = ([i, child]: [number, FormulaReferenceDto]) =>
+      makeReference(child, path, depth + 1, branchKey + '/r' + i);
+    const children =
+      refs.length > rangePageSize
+        ? pagedList(refs.entries(), view.pages.get(branchKey) ?? 1, makeRow, () =>
+            view.pages.set(branchKey, (view.pages.get(branchKey) ?? 1) + 1),
+          )
+        : el('ul');
+    if (refs.length <= rangePageSize) refs.forEach((child, i) => children.append(makeRow([i, child])));
     for (const external of externals) children.append(textRow(externalLabel(external), externalValue(external)));
     for (const warning of warnings) children.append(traceMessage(warning));
     if (!refs.length && !externals.length) children.append(traceMessage('特定できた参照元なし'));
@@ -200,7 +208,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
         cellName(ref.sheet, ref.addr),
         branchKey,
         () => rangeList(ref, path, depth, branchKey),
-        false,
+        depth < (view.openDepth ?? 0),
       );
     const summary = el('span', rangeSummary(ref));
     summary.className = 'trace-value';

@@ -16,4 +16,6 @@ time('select 明細1!C1 (sources)',"go(state('明細1','C1'))");
 time('first dependents of 明細1!C1',()=>elements.impact.click());
 time('select 明細1!J1000 (dependents)',"go(state('明細1','J1000'))");
 time('select 明細4!L2000 (dependents)',"go(state('明細4','L2000'))");
-time('reference tree of 明細1!L2000',()=>{elements.trace.click();run("go(state('明細1','L2000'))");});
+time('sources tree of 明細1!L2000, 3 levels open',()=>{elements.sources.click();run("go(state('明細1','L2000'))");elements['trace-expand'].click();});
+time('dependents tree of 明細1!C1, 3 levels open',()=>{run("go(state('明細1','C1'))");elements.impact.click();elements['trace-expand'].click();});
+console.log('rows open: '+elements['trace-tree'].all().filter(n=>n.className==='trace-row').length);

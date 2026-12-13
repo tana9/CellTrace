@@ -26,17 +26,16 @@ const nav = {
   back: [] as NavigationSnapshot[],
   forward: [] as NavigationSnapshot[],
   lastAddress: new Map<string, string>(),
-  impactPage: 0,
   impactCache: null as {
     key: CellId;
     owners: readonly IndexedFormula[];
-    results: IndexedFormula[] | null;
     highlight?: DependentCells;
   } | null,
 };
 const pinnedCells = new Map<CellId, CellKey>();
 const historyLimit = 60;
-const impactPageSize = 50;
+/** How many steps of the reference tree "3段まで展開" and a report opened on a cell show. */
+const expandedTreeDepth = 3;
 
 const sheetKey = (s: string) => findSheetName(s, book.sheets);
 /** The formula's sheet, and the workbook's sheet names for the sheets its text names. */
@@ -66,9 +65,9 @@ function gridText(c: CellDto | undefined) {
 function state(sheet: string, addr: string): CellKey {
   return { sheet, addr };
 }
-function newTraceView(dependents = false): TraceView {
-  return { dependents, branches: new Map(), pages: new Map(), scroll: { top: 0, left: 0 } };
+function newTraceView(openDepth?: number): TraceView {
+  return { branches: new Map(), openDepth, pages: new Map(), scroll: { top: 0, left: 0 } };
 }
 function saveTraceScroll() {
-  if (nav.mode === 'trace') nav.traceView.scroll = readScroll($('trace-tree'));
+  nav.traceView.scroll = readScroll($('trace-tree'));
 }

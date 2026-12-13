@@ -5,7 +5,12 @@ ctx.window=undefined;ctx.reviewRequest=null;
 const clip=[];ctx.navigator={clipboard:{writeText:t=>{clip.push(t);return Promise.resolve();}}};
 const stored=new Map();let storageWrites=0;ctx.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>{storageWrites++;stored.set(k,String(v));},removeItem:k=>{stored.delete(k);}};
 for (const asset of ['viewer-dom.js', 'cell-address.js', 'grid-layout.js', 'grid-keyboard.js', 'formula-preview.js', 'reference-tree.js', 'cell-search.js', 'panel-splitter.js', 'formula-dock-splitter.js', 'checks-review-detail.js', 'formula-results.js', 'checks-panel.js', 'source-preview.js', 'cell-copy.js', 'viewer-state.js', 'navigation.js', 'navigation-history.js', 'viewer-shortcuts.js', 'cell-styles.js', 'column-widths.js', 'row-heights.js', 'grid.js', 'grid-spill.js', 'grid-decoration.js', 'dependent-index.js', 'lookup-estimate.js', 'references-panel.js', 'trace-inputs.js', 'grid-highlight.js', 'range-selection.js', 'sheet-list.js', 'formula-inventory.js', 'formula-list-state.js', 'formula-list-layout.js', 'formula-list-filters.js', 'formula-list-table.js', 'formula-list.js', 'search-navigation.js', 'reference-path.js', 'pinned-cells.js', 'cell-menu.js', 'browser-menu.js', 'cell-inspector.js', 'if-analysis.js', 'checks-review.js', 'address-jump.js', 'workbook-load.js', 'viewer-render.js', 'viewer.js']) vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/'+asset,'utf8'),ctx,{filename:asset});
-const run=s=>vm.runInContext(s,ctx);a.equal(run('loadWorkbook(workbook)'),true);
+const run=s=>vm.runInContext(s,ctx);
+// The tree's first level (the selected cell's direct sources or dependents): each row's label, value and link.
+const levelOne=()=>{const root=elements['trace-tree'].children[0]?.children[0];const list=root?.children.find(c=>c.tagName==='ul');return (list?.children??[]).filter(li=>li.children[0]?.className==='trace-row').map(li=>{const parts=li.children[0].children.filter(p=>p.className!=='trace-toggle'&&p.className!=='trace-badge');return {label:parts[0]?.textContent,value:parts[1]?.textContent,link:parts[0]};});};
+const sourceRow=i=>levelOne().at(i)?.link;
+const treeText=()=>run("referenceTreeText($('trace-tree'))");
+a.equal(run('loadWorkbook(workbook)'),true);
 // A workbook saved in manual calculation says its saved results may be older than their inputs.
 a.equal(elements['calc-notice'].hidden,true);run('loadWorkbook({...workbook,manualCalculation:true})');a.equal(elements['calc-notice'].hidden,false);run('loadWorkbook(workbook)');a.equal(elements['calc-notice'].hidden,true);
 // The sample's layout, read from its snapshot so that expectations follow the sample when rows are added to it.
@@ -32,11 +37,11 @@ const layout=(()=>{
  const firstHiddenRow=name=>(sheetOf(name).rowHeights??[]).find(h=>h.isHidden)?.firstRow;
  return {column,address,usedEnd,ctrlStep,firstHiddenRow};
 })();
-a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(elements.links.children[0].children[0].children[0].textContent,/SalesAmounts → 売上明細!E4:E6/);
+a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');a.equal(elements.value.textContent,'11,240');a.equal(elements.tabs.children.find(x=>x.textContent==='売上明細').className,'has-reference');a.match(sourceRow(0).textContent,/SalesAmounts → 売上明細!E4:E6/);
 a.equal(elements.grid.attrs.role,'grid');a.equal(elements.grid.attrs['aria-rowcount'],'1048577');a.equal(elements.grid.attrs['aria-colcount'],'16385');
 {const selected=elements.grid.all().find(x=>x.attrs.role==='gridcell'&&x.tabIndex===0);a.equal(selected.attrs['aria-selected'],'true');a.equal(selected.attrs['aria-label'],'集計!B3: 11,240');a.equal(selected.attrs['aria-rowindex'],'4');a.equal(selected.attrs['aria-colindex'],'3');a.ok(elements.grid.all().some(x=>x.attrs['aria-selected']==='false'));}
-elements.links.children[0].children[0].children[0].click();a.equal(elements.selected.textContent,'売上明細!E4');a.equal(elements.links.children.length,2);for(const cell of ['C4','D4','E5','E6'])a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!'+cell+':')).className,/\bref\b/);a.ok(elements.grid.all().some(n=>n.colSpan===5));a.equal(elements.grid.all().find(n=>n.colSpan===5).children[0].attrs['aria-colspan'],'5');elements.back.click();a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');
-elements.impact.click();a.match(elements.links.children[0].children[0].children[0].textContent,/集計!B4/);
+sourceRow(0).click();a.equal(elements.selected.textContent,'売上明細!E4');a.equal(levelOne().length,2);for(const cell of ['C4','D4','E5','E6'])a.match(elements.grid.all().find(x=>x.title?.startsWith('売上明細!'+cell+':')).className,/\bref\b/);a.ok(elements.grid.all().some(n=>n.colSpan===5));a.equal(elements.grid.all().find(n=>n.colSpan===5).children[0].attrs['aria-colspan'],'5');elements.back.click();a.equal(elements.welcome.hidden,true);a.equal(elements['sheet-title'].textContent,'集計');a.equal(elements.summary.attrs['data-state'],'cached');a.equal(elements.grid.all().filter(n=>n.className==='active-head').length,2);a.equal(elements.selected.textContent,'集計!B3');
+elements.impact.click();a.match(sourceRow(0).textContent,/集計!B4/);
 {const at=a1=>elements.grid.all().find(x=>x.title?.startsWith('集計!'+a1+':'));elements.sources.click();
 a.match(at('B4').className,/\bdependent\b/,'dependents are marked while the sources tab is open');a.match(at('B4').title,/（影響先）/);a.doesNotMatch(at('B4').className,/\bref\b/);
 elements.address.value='集計!B4';elements.jump.submit({preventDefault(){}});a.match(at('B3').className,/\bref\b/,'sources stay marked next to dependents');
@@ -46,7 +51,7 @@ elements['legend-dependents'].click();a.doesNotMatch(at('B4').className,/\bdepen
 elements['legend-sources'].click();elements['legend-dependents'].click();a.match(at('B4').className,/\bdependent\b/);a.equal(elements['legend-dependents'].attrs['aria-pressed'],'true');
 elements.address.value='集計!B3';elements.jump.submit({preventDefault(){}});elements.impact.click();}
 console.log('PASS: the grid marks sources and dependents in their own styles, each switched from the legend');
-elements.address.value='集計!B7';elements.jump.submit({preventDefault(){}});elements.sources.click();a.equal(elements.links.children[0].children[0].children[0].textContent,'売上明細!E4');
+elements.address.value='集計!B7';elements.jump.submit({preventDefault(){}});elements.sources.click();a.equal(sourceRow(0).textContent,'売上明細!E4');
 console.log('PASS: workbook snapshot, named range and cross-sheet jumps, merge, reverse links, direct range and warnings');
 
 // Sheet names compare like C#'s OrdinalIgnoreCase: one character at a time, no ß → SS expansion.
@@ -218,7 +223,7 @@ mergedReferenceWorkbook.sheets.find(s=>s.name==='売上明細').cells.push({
 ctx.mergedReferenceWorkbook=mergedReferenceWorkbook;
 run('loadWorkbook(mergedReferenceWorkbook)');
 elements.address.value='売上明細!H99';elements.jump.submit({preventDefault(){}});
-const mergedLink=elements.links.children[0].children[0].children[0];
+const mergedLink=sourceRow(0);
 a.equal(mergedLink.textContent,'売上明細!C1');
 mergedLink.click();
 a.equal(elements.selected.textContent,'売上明細!A1');
@@ -371,10 +376,8 @@ const treeNodes=()=>elements['trace-tree'].all();
 const expandable=target=>treeNodes().find(x=>x.className==='trace-toggle'&&x.attrs['aria-label']==='参照を展開：'+target);
 const treeLink=target=>treeNodes().find(x=>x.className==='trace-link'&&x.title===target);
 elements.address.value='集計!B5';elements.jump.submit({preventDefault(){}});
-elements.trace.click();
-a.equal(elements['trace-panel'].hidden,false);
-a.equal(elements['links-table'].hidden,true);
-a.equal(elements.trace.attrs['aria-pressed'],'true');
+elements.sources.click();
+a.equal(elements.sources.attrs['aria-pressed'],'true');
 expandable('集計!B3').click();
 expandable('売上明細!E4:E6').click();
 expandable('売上明細!E4').click();
@@ -386,9 +389,6 @@ a.equal(elements.selected.textContent,'売上明細!D4');
 a.equal(elements['annotations-panel'].hidden,false);
 elements.back.click();
 a.equal(elements.selected.textContent,'集計!B5');
-elements.sources.click();
-a.equal(elements['trace-panel'].hidden,true);
-a.equal(elements['links-table'].hidden,false);
 
 run(`
  const testRef=(addr,r,c)=>({sheet:'Test',addr,r1:r,r2:r,c1:c,c2:c});
@@ -399,7 +399,7 @@ run(`
   ...Array.from({length:27},(_,i)=>({address:'C'+(i+1),value:String(i+1),valueType:'Number'}))
  ]}]})
 `);
-elements.trace.click();
+elements.sources.click();
 expandable('Test!B1').click();
 a.ok(treeNodes().some(x=>x.className==='trace-badge'&&x.textContent==='循環参照'));
 a.ok(treeNodes().some(x=>x.textContent==='動的参照は未確定'));
@@ -444,7 +444,7 @@ a.equal(elements.forward.disabled,true);
 a.equal(elements.back.disabled,false);
 elements.back.click();
 a.equal(elements.selected.textContent,'Test!A1');
-a.equal(elements.trace.attrs['aria-pressed'],'true');
+a.equal(elements.sources.attrs['aria-pressed'],'true');
 a.ok(treeLink('Test!C27')); // The second range page and branches were restored.
 a.ok(treeNodes().some(x=>x.textContent==='循環参照'));
 a.equal(traceScroll.scrollTop,87);a.equal(traceScroll.scrollLeft,12);
@@ -578,11 +578,11 @@ a.equal(run("typeof checkSumRange"),'undefined');
 a.equal(run("checkKinds.includes('sum')"),false);
 a.equal(run("loadWorkbook(workbook)"),true);
 run("go({sheet:'集計',addr:'B10'})");
-a.match(elements.links.children[0].children[0].children[0].textContent,/SalesDetails\[小計（円）\].*売上明細!E4:E7/);
+a.match(sourceRow(0).textContent,/SalesDetails\[小計（円）\].*売上明細!E4:E7/);
 console.log('PASS: parsed structured reference renders; the SUM omission check is gone');
 
 run("go({sheet:'売上明細',addr:'E7'})");
-a.deepEqual(elements.links.children.map(r=>r.children[0].children[0].textContent.split(' → ').at(-1)),['売上明細!C7','売上明細!D7']);
+a.deepEqual(levelOne().map(r=>r.label.split(' → ').at(-1)),['売上明細!C7','売上明細!D7']);
 a.equal(elements['formula-preview'].children.map(c=>c.textContent).join(''),'=5*120');
 console.log('PASS: workbook snapshot resolves [@列] from formula position');
 
@@ -633,7 +633,7 @@ a.ok(mergeElapsed<1000,'drawing 20,000 merges took '+Math.round(mergeElapsed)+' 
 console.log('PASS: thousands of merged ranges render by window, not by scanning every merge per cell');
 
 run("loadWorkbook(workbook)");
-const crossLink=elements.links.all().find(n=>'data-source-preview' in n.attrs);
+const crossLink=elements['trace-tree'].all().find(n=>'data-source-preview' in n.attrs);
 a.ok(crossLink);
 crossLink.pointerenter({pointerType:'mouse'});
 a.equal(elements['source-preview'].hidden,false);
@@ -659,12 +659,12 @@ console.log('PASS: unresolved source tab distinguishes dynamic references from o
 // Why a cell has no sources or dependents: a value, a formula without references, or references that cannot be followed.
 {
  const at=address=>{elements.address.value=address;elements.jump.submit({preventDefault(){}});};
- const links=()=>elements.links.all().map(n=>n.children.length?'':(n.textContent??'')).filter(Boolean).join('|');
+ const links=()=>elements['trace-tree'].all().filter(n=>n.className==='trace-message').map(n=>n.textContent).join('|');
  run('loadWorkbook(workbook)');
  a.equal(run(`book.sheets.get(norm('集計')).map.get('B16').analysis.unresolvedReferences[0]`),run('indirectUndetermined'),'the viewer knows the analyzer\'s INDIRECT reason');
  at('集計!A3');elements.sources.click();a.equal(links(),'入力値のため参照元なし');
  at('集計!B15');a.equal(links(),'参照を含まない数式','=1/0 refers to nothing');
- at('集計!B16');a.match(links(),/INDIRECT（保存値から） → 集計!B3/);a.equal(elements.notice.textContent,run('indirectEstimated'));
+ at('集計!B16');a.match(treeText(),/INDIRECT（保存値から） → 集計!B3/);a.equal(elements.notice.textContent,run('indirectEstimated'));
  at('集計!B3');elements.impact.click();a.equal(elements.notice.textContent,'INDIRECTは保存値から推定した参照先で数えています');
  elements.sources.click();
  const formula=(address,text,reasons,extra={})=>({address,formula:text,value:'0',valueType:'Number',valueState:'cached',analysis:{refs:[],warnings:reasons,unresolvedReferences:reasons,...extra}});
@@ -672,7 +672,7 @@ console.log('PASS: unresolved source tab distinguishes dynamic references from o
   {address:'A1',value:'1',valueType:'Number',valueState:'input'},
   formula('B1','=[1]S!A1',['外部ブックの参照は、その先をたどれません']),
   formula('B2','=INDIRECT(C1)',['INDIRECT: 動的に決まる参照は未確定'],{operands:[{start:1,length:12,linkOnly:true,indirect:[{sheet:'S',address:'C1'}]}]})]}]})})`);
- at('S!B1');a.equal(links(),'特定できた参照元なし（理由は下に表示）');
+ at('S!B1');a.equal(links(),'外部ブックの参照は、その先をたどれません|特定できた参照元なし','the reason, then that nothing was found');
  a.equal(elements['formula-warning'].textContent,'追えない参照: 外部ブックの参照は、その先をたどれません');
  at('S!B2');a.equal(elements['formula-warning'].textContent,'追えない参照: INDIRECT: 動的に決まる参照は未確定','an INDIRECT whose cell is empty stays unknown');
  at('S!A1');elements.impact.click();a.equal(links(),'特定できた影響先なし');
@@ -744,52 +744,33 @@ const impactJump=address=>{
  elements.address.value=impactSheet+'!'+address;
  elements.jump.submit({preventDefault(){}});
 };
-const impactRows=()=>elements.links.children.map(row=>row.children[0].children[0]?.textContent).filter(Boolean);
-const impactElements={
- pager:elements['impact-pager'],status:elements['impact-page-status'],
- controls:elements['impact-page-controls'],prev:elements['impact-prev'],next:elements['impact-next']
-};
+const impactRows=()=>levelOne().map(row=>row.label);
+const nextPage=()=>elements['trace-tree'].all().find(x=>x.textContent==='次の25件を表示');
 for(const loadImpact of ['loadWorkbook(impactWorkbook)','loadWorkbook(impactWorkbook,0,{includeReview:false})']){
  run(loadImpact);
- a.equal(impactElements.pager.hidden,true);
  impactJump('C1');elements.impact.click();
- a.equal(impactElements.pager.hidden,false);
- a.equal(impactElements.status.textContent,'1〜50件 / 全123件');
- a.equal(impactRows().length,50);
+ a.equal(elements['impact-count'].textContent,'123');
+ a.equal(impactRows().length,25,'a long level shows 25 at a time');
  a.equal(impactRows()[0],'Impact!B1');
- a.equal(impactRows().at(-1),'Impact!B50');
- a.equal(impactElements.prev.disabled,true);
- a.equal(impactElements.next.disabled,false);
- impactElements.next.click();
- a.equal(impactElements.status.textContent,'51〜100件 / 全123件');
- a.equal(impactRows()[0],'Impact!B51');
- impactElements.next.click();
- a.equal(impactElements.status.textContent,'101〜123件 / 全123件');
- a.equal(impactRows().length,23);
+ a.equal(impactRows().at(-1),'Impact!B25');
+ for(let page=0;page<4;page++) nextPage().click();
+ a.equal(impactRows().length,123);
  a.equal(impactRows().at(-1),'Impact!B123');
- a.equal(impactElements.next.disabled,true);
- elements.links.children.at(-1).children[0].children[0].click();
+ sourceRow(-1).click();
  a.equal(elements.selected.textContent,'Impact!B123');
- a.equal(impactElements.pager.hidden,true);
  elements.back.click();
  a.equal(elements.selected.textContent,'Impact!C1');
- a.equal(impactElements.status.textContent,'101〜123件 / 全123件');
- impactElements.prev.click();
- a.equal(impactRows()[0],'Impact!B51');
+ a.equal(elements.impact.attrs['aria-pressed'],'true');
+ a.equal(impactRows().length,123,'the pages shown come back with the cell');
  impactJump('C2');
- a.equal(impactElements.status.textContent,'1〜50件 / 全123件');
+ a.equal(impactRows().length,25,'another cell starts on its first page');
  impactJump('C3');
- a.equal(impactElements.status.textContent,'1〜1件 / 全1件');
- a.equal(impactElements.controls.hidden,true);
+ a.deepEqual(impactRows(),['Impact!B1']);
  impactJump('C4');
- a.equal(impactElements.pager.hidden,true);
- a.match(elements.links.children[0].children[0].textContent,/影響先なし/);
+ a.match(treeText(),/影響先なし/);
  elements.sources.click();
- a.equal(impactElements.pager.hidden,true);
 }
-run('loadWorkbook(workbook)');
-a.equal(impactElements.pager.hidden,true);
-console.log('PASS: impact pagination in app and exported viewer; distinct matching cells, bounded rendering, exact counts, jump/back, and reset');
+run('loadWorkbook(workbook)');console.log('PASS: a long level of dependents pages 25 at a time in app and exported viewer; pages come back with the cell');
 {
  const frames=[], timers=[];
  ctx.requestAnimationFrame=fn=>frames.push(fn);
@@ -805,16 +786,15 @@ console.log('PASS: impact pagination in app and exported viewer; distinct matchi
  frames.splice(0).forEach(f=>f());
  timers.splice(0).forEach(f=>f());
  a.equal(elements['impact-count'].textContent,'5,000');
- a.equal(run('nav.impactCache.results'),null,'the badge does not sort a result list');
  a.equal(run(`(function count(n){return n ? (n.entries?.length ?? 0)+count(n.left)+count(n.right) : 0})(book.dependents.get('Impact'))`),1);
  elements.impact.click();
- a.equal(impactRows().length,50);
- a.equal(impactRows().at(-1),'Impact!B50');
+ a.equal(impactRows().length,25);
+ a.equal(impactRows().at(-1),'Impact!B25');
  delete ctx.requestAnimationFrame;
  delete ctx.setTimeout;
  run('loadWorkbook(workbook)');
 }
-console.log('PASS: large workbook badge defers counting, stores one shared range and leaves sorting to the impact tab');
+console.log('PASS: large workbook badge defers counting, stores one shared range and the dependents tab pages its tree');
 
 vm.runInContext(fs.readFileSync('CellTrace/Presentation/WebUi/workbook-transfer.js','utf8'),ctx);
 ctx.transferHeader={
@@ -850,7 +830,7 @@ a.equal(elements.selected.textContent,'Front!B1');
 a.equal(elements.value.textContent,'42');
 a.equal(elements.tabs.children.length,3);
 a.equal(run('beginWorkbookTransfer(transferHeader,80)'),false);
-elements.links.children[0].children[0].children[0].click();
+sourceRow(0).click();
 a.equal(elements.selected.textContent,'Back!A1');
 a.equal(elements.value.textContent,'42');
 console.log('PASS: streamed workbook keeps previous view until complete; rejects stale, invalid and partial batches; preserves cross-sheet references');
@@ -866,7 +846,7 @@ a.equal(elements['pin-current'].textContent??'','');
 a.equal(elements['pinned-list'].children[0].children[1].title,'ピン留めを解除');
 a.equal(elements['pinned-panel'].hidden,false);
 a.equal(elements['pinned-list'].children[0].children[0].textContent,originalPinnedAddress);
-elements.links.children[0].children[0].children[0].click();
+sourceRow(0).click();
 const secondPinnedAddress=elements.selected.textContent;
 a.notEqual(secondPinnedAddress,originalPinnedAddress);
 a.equal(elements['pin-current'].attrs['aria-pressed'],'false');
@@ -957,7 +937,7 @@ setTimeout(()=>{
  a.equal(elements.selected.textContent,'Orders!E3');
  a.equal(run('here().sheet+":"+here().addr'),'Inputs:B2','preview must not move the actual sheet');
  a.match(elements['review-detail'].children[0].textContent,/要確認/);
- a.match(elements.links.children[0].children[0].children[0].textContent,/Inputs!B2/);
+ a.match(sourceRow(0).textContent,/Inputs!B2/);
  e('scroll').scrollTop=35;
  e('open-cell').click();
  a.equal(e('panel').hidden,true);
@@ -1139,7 +1119,7 @@ console.log('PASS: diagonal lines and fonts other than the usual one show');
  run("openOnCell({sheet:'S',address:'A1'})");
  const selectedCell=()=>run('nav.current.sheet+"!"+nav.current.addr');
  a.equal(selectedCell(),'S!A1');
- a.equal(run('nav.mode'),'trace','the reference tree shows');
+ a.equal(run('nav.mode'),'src','the sources tree shows');
  const toggles=elements['trace-tree'].all().filter(n=>n.className==='trace-toggle');
  a.deepEqual(toggles.map(t=>t.attrs['aria-expanded']),['true','true','true','false'],'three steps open, the fourth closed');
  run("openOnCell({sheet:'無い',address:'A1'})");
@@ -1180,7 +1160,7 @@ console.log('PASS: empty cells of whole rows and columns show their format, a ro
  a.equal(open('B2').prevented,true,'the cell menu replaces the browser\'s');
  a.equal(run('here().addr'),'B2','a right-click selects the cell, as in Excel');
  a.equal(menu.hidden,false);
- a.deepEqual(items().map(n=>n.textContent),['値をコピー','番地をコピー','数式をコピー','ピン留め','参照元を表示','参照ツリーを表示','影響先を表示','数式一覧でこの数式を表示','同じ形の数式（B1:B3）を強調']);
+ a.deepEqual(items().map(n=>n.textContent),['値をコピー','番地をコピー','数式をコピー','ピン留め','参照元を表示','影響先を表示','数式一覧でこの数式を表示','同じ形の数式（B1:B3）を強調']);
  a.equal(items()[0].focused,true,'the first line takes the focus');
  a.equal(menu.style.left,'300px');
  item('数式をコピー').click();
@@ -1711,7 +1691,7 @@ console.log('PASS: the sheet list shows, filters and jumps to sheets like Excel'
  a.equal(elements['formula-preview'].children.map(part=>part.textContent).join(''),trackedFormula,'the range argument stays as written');
  run("go(state('集計','B3'))");
  elements.impact.click();
- a.ok(elements.links.children.some(row=>row.children[0].children[0]?.textContent?.includes('集計!Z100')),'the resolved target contributes to impact results');
+ a.ok(levelOne().some(row=>row.label?.includes('集計!Z100')),'the resolved target contributes to impact results');
 }
 console.log('PASS: INDIRECT follows saved values in previews and formula indexes without rewriting reference-taking calls');
 
@@ -1719,14 +1699,14 @@ console.log('PASS: INDIRECT follows saved values in previews and formula indexes
 {
  run('loadWorkbook(workbook)');
  run(`go(state('集計','B3'))`);
- const impact=run(`impactResults('集計',pt('B3')).map(k=>k.addr).join(',')`);
+ const impact=run(`dependentReferences('集計','B3').map(k=>k.addr).join(',')`);
  a.equal(impact,'B4,B5,B16,B17,B22','B16 reaches B3 through INDIRECT("B3")');
  a.equal(elements['sources-count'].textContent,'1');
  a.equal(elements['impact-count'].textContent,'5');
  a.equal(elements.impact.attrs['aria-label'],'影響先（5件）');
  a.equal(elements['impact-count'].className,'tab-count');
  elements.impact.click();
- a.equal(run('nav.impactCache.results.length'),5,'the list uses the same results');
+ a.equal(levelOne().length,5,'the tree shows as many as the badge counts');
  elements.sources.click();
  run(`go(state('設定','A3'))`);
  a.equal(elements['sources-count'].textContent,'0');
@@ -1746,13 +1726,11 @@ console.log('PASS: the 参照元 and 影響先 tabs show their counts, 0 dimmed'
  const column=previewParts('B10').find(p=>p.textContent==='SalesDetails[小計（円）]');
  a.equal(column.title,'売上明細!E4:E7');
  run(`go(state('集計','B21'))`);
- a.match(elements.links.children.map(r=>r.children[0].children[0].textContent).join('|'),/INDIRECT（保存値から） → 売上明細!E5/);
+ a.match(levelOne().map(r=>r.label).join('|'),/INDIRECT（保存値から） → 売上明細!E5/);
  a.equal(elements['sources-count'].textContent,'2','設定!B7 and the INDIRECT target');
- a.ok(run(`impactResults('売上明細',pt('E5')).map(k=>k.sheet+'!'+k.addr)`).includes('集計!B21'),'E5 lists B21 among its dependents');
+ a.ok(run(`dependentReferences('売上明細','E5').map(k=>k.sheet+'!'+k.addr)`).includes('集計!B21'),'E5 lists B21 among its dependents');
  a.ok(run(`book.index.get(cellId('集計','B21')).refs.some(r=>r.alias==='INDIRECT（保存値から）')`));
- elements.trace.click();
  a.ok(elements['trace-tree'].all().some(n=>/売上明細!E5/.test(n.textContent??'')),'the tree lists the INDIRECT target');
- elements.sources.click();
 }
 console.log('PASS: names and table columns link to their ranges; INDIRECT targets reach sources, impact and the tree');
 
@@ -1782,7 +1760,7 @@ console.log('PASS: Ctrl+G and Ctrl+F focus the address and search box');
  `);
  a.ok(toggle.disabled);
  run(`
-  nav.mode='trace';
+  nav.mode='impact';
   go(state('Detail','C12'));
   nav.mode='src';
   go(state('Config','B3'));
@@ -1794,7 +1772,7 @@ console.log('PASS: Ctrl+G and Ctrl+F focus the address and search box');
  panel.children[0].children[2].click();
  a.equal(panel.hidden,true);
  a.equal(run('here().addr'),'F27');
- a.equal(run('nav.mode'),'trace','restores the selected snapshot');
+ a.equal(run('nav.mode'),'impact','restores the selected snapshot');
  a.equal(elements.back.disabled,true);
  toggle.click();
  a.deepEqual(items(),[['進む先','Detail!C12','Config!B3']]);
@@ -1873,9 +1851,8 @@ console.log('PASS: Shift selects a range whose saved and shown totals appear und
  const start=[...ctx.workbook.sheets.flatMap(s=>s.cells.map(c=>({sheet:s.name,addr:c.address,c})))].find(x=>!x.c.formula&&run(`dependentReferences(${JSON.stringify(x.sheet)},'${x.addr}')`).some(d=>run(`dependentReferences(${JSON.stringify(d.sheet)},'${run('a1')(d.r1,d.c1)}')`).length));
  a.ok(start,'an input with dependents two levels deep');
  run(`go(state(${JSON.stringify(start.sheet)},'${start.addr}'),{record:false})`);
- run("setReferenceMode('trace')");
- elements['trace-dependents'].click();
- a.equal(elements['trace-dependents'].attrs['aria-pressed'],'true');
+ elements.impact.click();
+ a.equal(elements.impact.attrs['aria-pressed'],'true');
  const links=()=>elements['trace-tree'].all().filter(n=>n.className==='trace-link').map(n=>n.title);
  const first=[...run(`dependentReferences(${JSON.stringify(start.sheet)},'${start.addr}')`).map(d=>run('cellName')(d.sheet,run('a1')(d.r1,d.c1)))];
  a.deepEqual(links(),first,'the root opens on its direct dependents');
@@ -1883,11 +1860,10 @@ console.log('PASS: Shift selects a range whose saved and shown totals appear und
  const nextName=run('cellName')(next.sheet,run('a1')(next.r1,next.c1));
  elements['trace-tree'].all().find(n=>n.className==='trace-toggle'&&n.attrs['aria-label']==='参照を展開：'+run('cellId')(next.sheet,run('a1')(next.r1,next.c1)))?.click();
  a.ok(links().length>first.length,'a dependent opens on its own dependents: '+nextName);
- elements['trace-sources'].click();
- a.equal(elements['trace-sources'].attrs['aria-pressed'],'true');
- run("setReferenceMode('src')");
+ elements.sources.click();
+ a.equal(elements.sources.attrs['aria-pressed'],'true');
 }
-console.log('PASS: the reference tree follows dependents level by level');
+console.log('PASS: the dependents tab follows dependents level by level');
 {
  // A result lists the inputs at the ends of its sources, each once, without the formulas on the way.
  run('loadWorkbook(workbook)');
@@ -1896,7 +1872,7 @@ console.log('PASS: the reference tree follows dependents level by level');
  a.ok(names.includes('売上明細!C4'),names.join());
  a.ok([...inputs.cells].every(k=>!run(`cell(${JSON.stringify(k.sheet)},'${k.addr}')`)?.formula),'only cells without formulas');
  a.equal(new Set(names).size,names.length,'each input once');
- run("go(state('売上明細','E8'),{record:false})");run("setReferenceMode('trace')");
+ run("go(state('売上明細','E8'),{record:false})");
  a.equal(elements['trace-inputs'].hidden,false);
  elements['trace-inputs'].open=true;elements['trace-inputs'].toggle();
  a.ok(elements['trace-inputs-count'].textContent.includes(String(names.length)),elements['trace-inputs-count'].textContent);
@@ -1936,7 +1912,7 @@ console.log('PASS: a result lists the input cells it finally comes from');
  a.deepEqual(estimated('C7'),[]);
  a.ok(traced('C7').warnings.some(w=>w.includes('見つかりません')));
  run("go(state('集計','C2'),{record:false})");
- a.ok(elements.links.all().some(n=>n.textContent==='VLOOKUP（保存値から） → 商品!C3'),'the estimated cell is listed among the sources');
+ a.ok(elements['trace-tree'].all().some(n=>n.textContent==='VLOOKUP（保存値から） → 商品!C3'),'the estimated cell is listed among the sources');
  a.ok(elements.notice.textContent.includes('保存値から推定'));
  run('loadWorkbook(workbook)');
 }
@@ -1944,7 +1920,7 @@ console.log('PASS: lookups show the row they used, estimated from saved values')
 {
  // A range in the reference tree shows how many cells it holds and the total of their saved numbers.
  run('loadWorkbook(workbook)');
- run("go(state('売上明細','E8'),{record:false})");run("setReferenceMode('trace')");
+ run("go(state('売上明細','E8'),{record:false})");
  const rangeRow=elements['trace-tree'].all().find(n=>n.className==='trace-value'&&n.textContent.startsWith('範囲 '));
  a.ok(rangeRow,'a range row in the tree');
  a.match(rangeRow.textContent,/^範囲 \d+件 · 合計 [\d,.]+/);
@@ -2000,7 +1976,7 @@ console.log('PASS: pinned cells show the reference path to the selected cell');
 {
  // The open part of the reference tree copies as indented text with saved values.
  run('loadWorkbook(workbook)');
- run("go(state('売上明細','E8'),{record:false})");run("setReferenceMode('trace')");
+ run("go(state('売上明細','E8'),{record:false})");
  const before=run("referenceTreeText($('trace-tree'))").split('\n');
  a.match(before[0],/^売上明細!E8\t/,'the root first, with its value');
  a.ok(before.slice(1).every(l=>l.startsWith('  ')),'its sources indented below');
@@ -2020,9 +1996,8 @@ console.log('PASS: the reference tree copies as indented text');
   {address:'A1',value:'1',valueType:'Number'},
   {address:'B1',formula:'=[1]Data!B3+A1',value:'43',valueType:'Number',analysis:{refs:[{sheet:'S',addr:'A1',r1:1,r2:1,c1:1,c2:1}],warnings:[reason],unresolvedReferences:[reason],externals:[{book:'売上.xlsx',sheet:'Data',address:'B3',value:'42'},{book:'売上.xlsx',sheet:'Data',address:'C1:C9'}]}}]}]})})`);
  run("go(state('S','B1'),{record:false})");
- const rows=elements.links.children.map(r=>r.children.map(c=>c.textContent??c.children.map(x=>x.textContent).join('')));
+ const rows=levelOne().map(r=>[r.label,r.value]);
  a.deepEqual(rows.slice(1),[['[売上.xlsx]Data!B3（外部ブック）','42'],['[売上.xlsx]Data!C1:C9（外部ブック）','範囲']],JSON.stringify(rows));
- run("setReferenceMode('trace')");
  const tree=run("referenceTreeText($('trace-tree'))");
  a.ok(tree.includes('[売上.xlsx]Data!B3（外部ブック）\t42'),tree);
  run("setReferenceMode('src')");
@@ -2042,3 +2017,19 @@ console.log('PASS: other workbooks\' cells show with their kept values');
  run("renderReviewDetail('集計',undefined,()=>{})");
 }
 console.log('PASS: a circular reference lists the other cells of its loop');
+{
+ // "3段まで展開" opens three levels of cells (ranges stay closed); "すべて折りたたむ" goes back to the first level.
+ run('loadWorkbook(workbook)');
+ run("go(state('集計','B3'),{record:false})");
+ const lines=()=>treeText().split('\n');
+ const closed=lines().length;
+ elements['trace-expand'].click();
+ a.ok(lines().length>closed,'more levels open');
+ a.equal(run('nav.traceView.openDepth'),3);
+ elements['trace-collapse'].click();
+ a.equal(lines().length,closed,'back to the direct references');
+ elements.impact.click();elements['trace-expand'].click();
+ a.equal(run('nav.mode'),'impact','the dependents tree opens the same way');
+ elements['trace-collapse'].click();elements.sources.click();
+}
+console.log('PASS: the tree opens three levels or closes to the first with one button');

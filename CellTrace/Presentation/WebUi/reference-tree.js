@@ -148,8 +148,13 @@ function createReferenceTree(root, api, view) {
     }
     /** A cell's children: each reference, other workbooks' cells, then the warnings. */
     function referenceList(refs, warnings, externals, path, depth, branchKey) {
-        const children = el('ul');
-        refs.forEach((child, i) => children.append(makeReference(child, path, depth + 1, branchKey + '/r' + i)));
+        // Many references (a cell used by thousands of formulas) show a page at a time, as a range's cells do.
+        const makeRow = ([i, child]) => makeReference(child, path, depth + 1, branchKey + '/r' + i);
+        const children = refs.length > rangePageSize
+            ? pagedList(refs.entries(), view.pages.get(branchKey) ?? 1, makeRow, () => view.pages.set(branchKey, (view.pages.get(branchKey) ?? 1) + 1))
+            : el('ul');
+        if (refs.length <= rangePageSize)
+            refs.forEach((child, i) => children.append(makeRow([i, child])));
         for (const external of externals)
             children.append(textRow(externalLabel(external), externalValue(external)));
         for (const warning of warnings)
@@ -172,7 +177,7 @@ function createReferenceTree(root, api, view) {
     function makeRange(ref, path, depth, branchKey) {
         const { node, row } = traceNode();
         if (depth < traceDepthLimit)
-            setBranch(node, row, cellName(ref.sheet, ref.addr), branchKey, () => rangeList(ref, path, depth, branchKey), false);
+            setBranch(node, row, cellName(ref.sheet, ref.addr), branchKey, () => rangeList(ref, path, depth, branchKey), depth < (view.openDepth ?? 0));
         const summary = el('span', rangeSummary(ref));
         summary.className = 'trace-value';
         row.append(cellLabel(ref, false), summary);

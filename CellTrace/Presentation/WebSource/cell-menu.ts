@@ -36,7 +36,6 @@ function cellMenuGroups(target: CellKey): CellMenuItem[][] {
     [{ label: pinned ? 'ピン留めを解除' : 'ピン留め', run: () => togglePinnedCell(target) }],
     [
       { label: '参照元を表示', run: () => setReferenceMode('src') },
-      { label: '参照ツリーを表示', run: () => setReferenceMode('trace') },
       { label: '影響先を表示', run: () => setReferenceMode('impact') },
     ],
     formulaGroup,
