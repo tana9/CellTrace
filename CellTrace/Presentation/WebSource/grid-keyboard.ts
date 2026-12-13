@@ -1,6 +1,7 @@
 'use strict';
-// The keyboard in the grid, as in Excel: arrows, Ctrl+arrows, Home, Ctrl+End and PgUp/PgDn move the selection,
-// passing over hidden rows and columns, and Ctrl+C copies the shown value.
+// The keyboard in the grid, as in Excel: arrows, Ctrl+arrows, Home, Ctrl+End, PgUp/PgDn, Enter and Tab move the
+// selection, passing over hidden rows and columns; Ctrl+[ and Ctrl+] go to a source or a dependent; Ctrl+C copies the
+// shown value; F6 moves to the cell's details.
 
 type GridStep = readonly [number, number];
 const arrowSteps = new Map<string, GridStep>([
@@ -9,6 +10,13 @@ const arrowSteps = new Map<string, GridStep>([
   ['ArrowLeft', [0, -1]],
   ['ArrowRight', [0, 1]],
 ]);
+/** Enter goes down and Tab right, as in Excel; with Shift, up and left. */
+function enterTabStep(e: KeyboardEvent): GridStep | null {
+  if (e.ctrlKey) return null;
+  if (e.key === 'Enter') return e.shiftKey ? [-1, 0] : [1, 0];
+  if (e.key === 'Tab') return e.shiftKey ? [0, -1] : [0, 1];
+  return null;
+}
 
 /** Which rows and columns are hidden on screen; moves pass over them, as in Excel. */
 interface HiddenLines {
@@ -206,12 +214,33 @@ $('grid').addEventListener('keydown', e => {
     if (clearRangeSelection()) e.preventDefault();
     return;
   }
-  if (!isGridMoveKey(e)) return;
+  if (e.ctrlKey && !e.shiftKey && (e.key === '[' || e.key === ']')) {
+    e.preventDefault();
+    goToNeighbour(e.key === ']');
+    return;
+  }
+  if (e.key === 'F6' && !e.ctrlKey) {
+    // Tab moves on the sheet as in Excel, so F6 is the way out to the details, as it moves between panes there.
+    e.preventDefault();
+    $('detail-title').focus();
+    return;
+  }
+  const enterTab = enterTabStep(e);
+  if (!enterTab && !isGridMoveKey(e)) return;
   e.preventDefault();
   const { sheet: name, addr } = here();
   const sheet = book.sheets.get(norm(name));
   const point = pt(addr);
   if (!point || !sheet) return;
+  if (enterTab) {
+    const hidden: HiddenLines = {
+      row: row => rowIsHidden(sheet, row),
+      column: column => columnIsHidden(sheet, column),
+    };
+    const next = nextGridAddress(point, enterTab, sheet.merges, hidden);
+    if (next) go(state(name, next), { focusGrid: true, record: false });
+    return;
+  }
   const address = gridKeyTarget(e, point, sheet);
   // With Shift the keys extend the selected range, as in Excel.
   if (e.shiftKey) {
@@ -241,4 +270,25 @@ function gridKeyTarget(e: KeyboardEvent, point: CellPosition, sheet: ViewerSheet
         { space: gridCapacity.rowSpace, height: row => rowHeight(sheet, row) },
         hidden,
       );
+}
+
+/**
+ * Ctrl+[ goes to the selected cell's first direct source and Ctrl+] to the first formula that refers to it, as in
+ * Excel: one on the same sheet first, a range marked whole. The move is kept in the history, so Back returns.
+ */
+function goToNeighbour(dependents: boolean) {
+  const { sheet, addr } = here();
+  const refs = (dependents ? dependentReferences(sheet, addr) : (tracedFormula(sheet, addr)?.refs ?? [])).filter(
+    (ref): ref is SheetRange => ref.literal == null && !!ref.sheet && ref.r1 >= 1 && ref.c1 >= 1,
+  );
+  const target = refs.find(ref => sameSheet(ref.sheet, sheet)) ?? refs[0];
+  if (!target) {
+    $('status-announcement').textContent = dependents ? 'このセルを参照する数式はありません' : '参照元はありません';
+    return;
+  }
+  const whole = target.r1 !== target.r2 || target.c1 !== target.c2;
+  go(state(target.sheet, a1(target.r1, target.c1)), { focusGrid: true, range: whole ? target : null });
+}
+function sameSheet(a: string, b: string) {
+  return norm(a) === norm(b);
 }

@@ -2122,3 +2122,46 @@ console.log('PASS: the saved result tells an IF\'s branch when its condition can
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: the sources tree shows each IF with its condition, branch taken and parts, nested where written');
+// Excel's Enter and Tab, Ctrl+[ and Ctrl+], F6 out of the sheet, and dragging across cells to select a range.
+{
+ const sel=()=>elements.selected.textContent;
+ const at=address=>{elements.address.value=address;elements.jump.submit({preventDefault(){}});};
+ const key=(k,mods={})=>{const target=elements.grid.all().find(x=>x.attrs.role==='gridcell'&&x.tabIndex===0);let handled=false;elements.grid.keydown({target,key:k,preventDefault(){handled=true},...mods});return handled;};
+ const cellButton=name=>elements.grid.all().find(x=>x.attrs.role==='gridcell'&&(x.title===name||x.title?.startsWith(name+':')));
+ run('loadWorkbook(workbook)');
+ at('集計!B3');
+ a.equal(key('Enter'),true);a.equal(sel(),'集計!B4','Enter goes down');
+ key('Enter',{shiftKey:true});a.equal(sel(),'集計!B3','Shift+Enter goes up');
+ a.equal(key('Tab'),true);a.equal(sel(),'集計!C3','Tab goes right instead of leaving the sheet');
+ key('Tab',{shiftKey:true});a.equal(sel(),'集計!B3');
+ a.equal(key('['),false,'[ alone is left alone');
+ a.equal(key('[',{ctrlKey:true}),true);
+ a.equal(sel(),'売上明細!E4','Ctrl+[ goes to the first source');
+ a.equal(run('[nav.emphasis.r1,nav.emphasis.r2,nav.emphasis.c1].join()'),'4,6,5','and marks its whole range');
+ elements.back.click();a.equal(sel(),'集計!B3','the move is in the history');
+ at('売上明細!E4');
+ const first=run("dependentReferences('売上明細','E4').find(r=>r.sheet==='売上明細')??dependentReferences('売上明細','E4')[0]");
+ key(']',{ctrlKey:true});
+ a.equal(sel(),first.sheet+'!'+run(`a1(${first.r1},${first.c1})`),'Ctrl+] goes to the first formula that refers to the cell, on the same sheet first');
+ at('集計!A3');
+ key('[',{ctrlKey:true});
+ a.equal(sel(),'集計!A3','a cell with no sources stays');
+ a.equal(elements['status-announcement'].textContent,'参照元はありません');
+ key('F6');a.ok(elements['detail-title'].focused,'F6 moves to the details');
+ at('集計!B3');
+ const from=cellButton('集計!B3');
+ elements.grid.pointerdown({button:0,isPrimary:true,target:from});
+ elements.grid.pointermove({buttons:1,target:cellButton('集計!C4')});
+ elements.grid.pointermove({buttons:1,target:cellButton('集計!C5')});
+ a.match(elements['range-summary'].textContent,/^選択 B3:C5/,'dragging selects the range');
+ let stopped=false;
+ elements.grid.click({target:cellButton('集計!C5'),shiftKey:false,preventDefault(){},stopPropagation(){stopped=true}});
+ elements.grid.pointerup({});
+ a.ok(stopped,'the release after a drag is not a click');
+ a.match(elements['range-summary'].textContent,/^選択 B3:C5/,'so the range stays');
+ elements.grid.pointerdown({button:0,isPrimary:true,target:cellButton('集計!B3')});
+ elements.grid.pointermove({buttons:0,target:cellButton('集計!B6')});
+ a.match(elements['range-summary'].textContent,/^選択 B3:C5/,'moving without the button pressed does not drag');
+ elements.grid.pointerup({});
+}
+console.log('PASS: Enter and Tab move, Ctrl+[ and Ctrl+] follow references, F6 leaves the sheet, dragging selects a range');

@@ -6,6 +6,11 @@
  * one it reached, so any other move drops it without each move having to.
  */
 const rangeSelection = { anchor: null, end: null };
+/**
+ * A press on a cell that may become a drag: dragging across cells selects the range from where it started, as in
+ * Excel; a press that ends where it started is an ordinary click.
+ */
+const cellDrag = { start: null, moved: false };
 /** The selected range on the selected cell's sheet; null when no more than one cell is selected. */
 function selectedRange() {
     const { anchor, end } = rangeSelection;
@@ -118,8 +123,15 @@ function renderRangeSummary(sheet) {
         parts.push(`エラー ${totals.errors}件`);
     summary.textContent = parts.join(' ・ ');
 }
-// Shift+click extends the selection to the clicked cell instead of moving to it.
+// Shift+click extends the selection to the clicked cell instead of moving to it. After a drag, the release is not a
+// click on the cell under it, which would drop the range.
 $('grid').addEventListener('click', e => {
+    if (cellDrag.moved) {
+        cellDrag.moved = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+    }
     if (!e.shiftKey || !grid)
         return;
     const target = grid.cells.find(cell => cell.button === e.target || cell.button.contains(e.target));
@@ -129,3 +141,37 @@ $('grid').addEventListener('click', e => {
     e.stopPropagation();
     extendSelection(state(grid.sheet.name, target.merge ? a1(target.merge.r1, target.merge.c1) : target.label));
 }, true);
+/** The grid cell an event happened on, as the cell it selects: a merged area's first cell. */
+function cellUnderPointer(target) {
+    if (!grid || !target)
+        return null;
+    const hit = grid.cells.find(cell => cell.button === target || cell.button.contains(target));
+    return hit ? state(grid.sheet.name, hit.merge ? a1(hit.merge.r1, hit.merge.c1) : hit.label) : null;
+}
+$('grid').addEventListener('pointerdown', e => {
+    const primary = e.button === 0 && e.isPrimary !== false && !e.shiftKey && !e.ctrlKey;
+    cellDrag.start = primary ? cellUnderPointer(e.target) : null;
+    cellDrag.moved = false;
+});
+$('grid').addEventListener('pointermove', e => {
+    const start = cellDrag.start;
+    if (!start)
+        return;
+    if ((e.buttons & 1) === 0) {
+        cellDrag.start = null;
+        return;
+    }
+    const over = cellUnderPointer(e.target);
+    const reached = rangeSelection.end ?? start;
+    if (!over || (over.sheet === reached.sheet && over.addr === reached.addr))
+        return;
+    if (!cellDrag.moved) {
+        cellDrag.moved = true;
+        // The press selects its cell first, as a click would.
+        if (start.sheet !== here().sheet || start.addr !== here().addr)
+            go(start, { focusGrid: true, record: false });
+    }
+    extendSelection(over);
+});
+for (const type of ['pointerup', 'pointercancel'])
+    $('grid').addEventListener(type, () => (cellDrag.start = null));
