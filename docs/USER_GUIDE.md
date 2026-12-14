@@ -4,9 +4,9 @@ CellTrace は Excel ブックを読み取り専用で開き、セルの数式が
 
 ## 起動
 
-.NET 11 SDK と Microsoft Edge WebView2 Runtime が必要です。
-
-    dotnet run --project CellTrace
+Windows x64 で `CellTrace.exe` を起動します。Microsoft Edge WebView2 Runtime が必要です。
+配布版には .NET ランタイムが含まれるため、.NET SDK のインストールは不要です。
+.NET SDK はソースコードからビルド・実行するときに必要です。
 
 右上の「?」または F1 で、この操作ガイドを開けます。オフラインでも利用できます。
 ヘルプの目次から項目に移動でき、「ガイド内を検索」でキーワードを含む項目を探せます。

@@ -129,9 +129,9 @@ code { font-family: Consolas, monospace; }
       <article id="guide"><h1 id="section-1">CellTrace 操作ガイド</h1>
 <p>CellTrace は Excel ブックを読み取り専用で開き、セルの数式がどのセルの値から作られているかをたどるためのアプリです。保存されている値を読むだけで、再計算はしません。元のファイルも変更しません。</p>
 <h2 id="section-2">起動</h2>
-<p>.NET 11 SDK と Microsoft Edge WebView2 Runtime が必要です。</p>
-<pre><code>dotnet run --project CellTrace
-</code></pre>
+<p>Windows x64 で <code>CellTrace.exe</code> を起動します。Microsoft Edge WebView2 Runtime が必要です。
+配布版には .NET ランタイムが含まれるため、.NET SDK のインストールは不要です。
+.NET SDK はソースコードからビルド・実行するときに必要です。</p>
 <p>右上の「?」または F1 で、この操作ガイドを開けます。オフラインでも利用できます。
 ヘルプの目次から項目に移動でき、「ガイド内を検索」でキーワードを含む項目を探せます。</p>
 <h2 id="section-3">ブックを開く</h2>
