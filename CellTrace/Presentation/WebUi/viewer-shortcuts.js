@@ -20,6 +20,15 @@ function focusSearchField(goTo) {
 }
 /** Page-wide shortcuts; returns whether the key was handled. */
 function handleViewerShortcut(e) {
+    if (e.key === 'F1' && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && !book.reportMode) {
+        const bridge = typeof window === 'undefined'
+            ? undefined
+            : window.chrome?.webview;
+        if (bridge) {
+            bridge.postMessage("celltrace:help" /* ViewerCommand.Help */);
+            return true;
+        }
+    }
     if (e.key === 'Escape' && !$('history-panel').hidden) {
         closeNavigationHistory(true);
         return true;

@@ -33,6 +33,8 @@ jobs:
         run: dotnet run --project tools/CellTrace.TypeGen -- CellTrace/Presentation/WebSource/generated --check
       - name: Check generated JavaScript
         run: npm run check:web
+      - name: Check generated help
+        run: dotnet run --project tools\CellTrace.HelpGen -- docs\USER_GUIDE.md CellTrace\Presentation\Help\UserGuide.html --check
       - name: Check C# formatting
         run: dotnet format CellTrace.slnx --verify-no-changes
       - name: Build and run C# tests

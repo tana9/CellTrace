@@ -16,6 +16,8 @@ internal sealed class ViewerMessages
     /// <summary>The page asks for the formula review of the shown workbook.</summary>
     public event Action? FormulaReviewRequested;
 
+    public event Action? HelpRequested;
+
     public void Attach(CoreWebView2 view) => view.WebMessageReceived += Receive;
 
     private void Receive(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
@@ -26,6 +28,8 @@ internal sealed class ViewerMessages
         var message = args.WebMessageAsJson;
         if (message == $"\"{ViewerCommands.FormulaReview}\"")
             FormulaReviewRequested?.Invoke();
+        else if (message == $"\"{ViewerCommands.Help}\"")
+            HelpRequested?.Invoke();
         else if (message == $"\"{ViewerCommands.InvalidDrop}\"")
             InvalidDrop?.Invoke();
         else if (message == $"\"{ViewerCommands.WorkbookDrop}\""

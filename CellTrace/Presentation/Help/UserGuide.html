@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ZiHcouHhhSRDv4Vgda6C7gzKfYzYM57S8AGzldiIpRc='">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CellTrace 操作ガイド</title>
+  <style>:root {
+  color-scheme: light;
+  font: 15px/1.7 "Segoe UI", "Yu Gothic UI", sans-serif;
+  color: #1f2328;
+  background: #fff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; overflow-wrap: anywhere; }
+.header {
+  display: flex;
+  align-items: start;
+  gap: 2rem;
+  padding: 1rem 1.5rem;
+  background: #f6f8fa;
+  border-bottom: 1px solid #d1d9e0;
+}
+.header strong { padding-top: 1.8rem; white-space: nowrap; }
+.search { flex: 1; max-width: 32rem; }
+.search label { display: block; font-size: .85rem; font-weight: 600; }
+input[type="search"] {
+  width: 100%;
+  padding: .45rem .65rem;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #8c959f;
+  border-radius: 6px;
+}
+input:focus-visible, a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+#search-status { margin: .2rem 0 0; min-height: 1.4em; font-size: .85rem; }
+.layout { display: grid; grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr); }
+.sidebar { padding: 1.25rem 1rem; border-right: 1px solid #d1d9e0; }
+.sidebar details { position: sticky; top: 1rem; }
+.sidebar summary { font-weight: 600; cursor: pointer; }
+.sidebar ol { list-style: none; margin: .5rem 0; padding: 0; max-height: 70vh; overflow-y: auto; }
+.sidebar li { margin: .2rem 0; }
+.sidebar .level-3 { padding-left: 1rem; }
+.sidebar .level-4, .sidebar .level-5, .sidebar .level-6 { padding-left: 2rem; }
+a, .result-link { color: #0969da; }
+.sidebar a { display: block; padding: .15rem .3rem; text-decoration: none; border-radius: 4px; }
+.sidebar a:hover { background: #eaeef2; text-decoration: underline; }
+main { max-width: 64rem; padding: 1.5rem 2rem 4rem; min-width: 0; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.35; margin-top: 1.8em; scroll-margin-top: 1rem; }
+h1:first-child { margin-top: 0; }
+h2 { border-bottom: 1px solid #d1d9e0; padding-bottom: .3em; }
+li { margin: .25em 0; }
+table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; }
+th, td { border: 1px solid #d1d9e0; padding: .4em .7em; text-align: left; }
+th { background: #f6f8fa; }
+pre { overflow-x: auto; padding: 1rem; background: #f6f8fa; border-radius: 6px; }
+code { font-family: Consolas, monospace; }
+#result-list { list-style: none; padding: 0; }
+#result-list li { padding: .75rem 0; border-bottom: 1px solid #d1d9e0; }
+.result-link { font: inherit; font-weight: 600; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; }
+.result-snippet { margin: .25rem 0 0; color: #57606a; }
+[hidden] { display: none !important; }
+@media (max-width: 650px) {
+  .header { display: block; }
+  .header strong { display: block; padding: 0 0 .5rem; }
+  .layout { display: block; }
+  .sidebar { border-right: 0; border-bottom: 1px solid #d1d9e0; padding: .75rem 1rem; }
+  .sidebar ol { max-height: 12rem; }
+  main { padding: 1.25rem 1rem 3rem; }
+}
+@media (forced-colors: active) {
+  .header, .sidebar, h2, th, td, #result-list li { border-color: CanvasText; }
+  a, .result-link { color: LinkText; }
+  .result-snippet { color: CanvasText; }
+}
+</style>
+</head>
+<body>
+  <header class="header">
+    <strong>CellTrace ヘルプ</strong>
+    <div class="search">
+      <label for="help-search">ガイド内を検索</label>
+      <input id="help-search" type="search" placeholder="キーワードを入力" autocomplete="off">
+      <p id="search-status" role="status" aria-live="polite"></p>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="sidebar" aria-label="目次">
+      <details open>
+        <summary>目次</summary>
+        <ol><li class="level-2"><a href="#section-2">起動</a></li>
+<li class="level-2"><a href="#section-3">ブックを開く</a></li>
+<li class="level-3"><a href="#section-4">サンプル</a></li>
+<li class="level-2"><a href="#section-5">表の見方</a></li>
+<li class="level-2"><a href="#section-6">キー操作と移動</a></li>
+<li class="level-3"><a href="#section-7">セルのメニュー</a></li>
+<li class="level-2"><a href="#section-8">参照元と影響先</a></li>
+<li class="level-3"><a href="#section-9">参照元が空のとき</a></li>
+<li class="level-3"><a href="#section-10">INDIRECT</a></li>
+<li class="level-3"><a href="#section-11">検索関数・INDEX・OFFSET</a></li>
+<li class="level-3"><a href="#section-12">外部ブックの参照</a></li>
+<li class="level-3"><a href="#section-13">IFの分岐</a></li>
+<li class="level-2"><a href="#section-14">セルの数式</a></li>
+<li class="level-3"><a href="#section-15">参照値を入れた式</a></li>
+<li class="level-3"><a href="#section-16">メモとコメント</a></li>
+<li class="level-2"><a href="#section-17">ツリーの操作</a></li>
+<li class="level-2"><a href="#section-18">ピン留め</a></li>
+<li class="level-2"><a href="#section-19">移動履歴</a></li>
+<li class="level-2"><a href="#section-20">検索とコピー</a></li>
+<li class="level-2"><a href="#section-21">画面の配置</a></li>
+<li class="level-2"><a href="#section-22">数式一覧</a></li>
+<li class="level-2"><a href="#section-23">ブックをHTMLに出力</a></li>
+<li class="level-2"><a href="#section-24">数式のチェック</a></li>
+<li class="level-3"><a href="#section-25">別シートの参照だけをプレビュー</a></li>
+<li class="level-3"><a href="#section-26">数式エラーと保存結果の未取得を確認</a></li>
+<li class="level-2"><a href="#section-27">設定と記録の保存場所</a></li>
+</ol>
+      </details>
+    </nav>
+    <main>
+      <section id="search-results" aria-label="検索結果" hidden>
+        <h1>検索結果</h1>
+        <ol id="result-list"></ol>
+      </section>
+      <article id="guide"><h1 id="section-1">CellTrace 操作ガイド</h1>
+<p>CellTrace は Excel ブックを読み取り専用で開き、セルの数式がどのセルの値から作られているかをたどるためのアプリです。保存されている値を読むだけで、再計算はしません。元のファイルも変更しません。</p>
+<h2 id="section-2">起動</h2>
+<p>.NET 11 SDK と Microsoft Edge WebView2 Runtime が必要です。</p>
+<pre><code>dotnet run --project CellTrace
+</code></pre>
+<p>右上の「?」または F1 で、この操作ガイドを開けます。オフラインでも利用できます。
+ヘルプの目次から項目に移動でき、「ガイド内を検索」でキーワードを含む項目を探せます。</p>
+<h2 id="section-3">ブックを開く</h2>
+<ul>
+<li>「Excelを開く…」（Ctrl＋O）でファイルを選びます。ボタンや表の上へのドロップでも開けます。</li>
+<li>Excel ブック（.xlsx、またはマクロ有効の .xlsm）を CellTrace.exe にドロップしても開けます。「プログラムから開く」で CellTrace を選んでも開けます。CellTrace がすでに起動しているときは、新しいウィンドウを開かず、表示中のウィンドウでそのブックに切り替えます。</li>
+<li>ブックを表示した後も、別のブックを同じウィンドウにドロップして切り替えられます。</li>
+<li>「Excelを開く…」の右の ▾ から、最近開いたブックを選べます（最大10件）。見つからなくなったファイルは一覧から外れます。</li>
+<li>.xlsm のマクロは実行せず、セルの内容だけを読み取ります。</li>
+<li>対応していないもの：
+<ul>
+<li>.xls（旧形式）と .xlsb（バイナリ形式）のブック</li>
+<li>読み取るセルが10万件を超えるブック</li>
+</ul>
+</li>
+<li>読み込み中は画面中央にファイル名と進捗を出します。
+<ul>
+<li>Excelの解析中は動くバー、表示準備に入ってからは処理済みセル数と総セル数で進み具合を示します。</li>
+<li>「キャンセル」（Esc）で中止すると、前に表示していたブックに戻ります。</li>
+<li>読み込み中に別のブックを開く指示（もう一度起動して開くなど）があると、読み込み中のブックを中止して新しいほうに切り替えます。</li>
+</ul>
+</li>
+<li>開けなかったときは、画面上部に対象ファイルと理由を出します。すでにブックを開いていた場合は、どのブックを引き続き表示しているかも案内します。</li>
+<li>表示中のブックのファイルがExcelなどで保存し直されると、表の上に「このブックのファイルが更新されました」と出ます。「再読み込み」かF5で読み直すと、選択していたシートとセルを保ったまま最新の内容に切り替わります。</li>
+<li>ウィンドウのタイトルには、表示中のファイル名とCellTraceのバージョンを出します。ファイル名の下には「読み取り専用 · 再計算なし」と出します。</li>
+</ul>
+<h3 id="section-4">サンプル</h3>
+<p>「サンプルを開く」で、同梱した架空の売上集計を表示します。外部の事業データや個人の記録は含めていません。</p>
+<ul>
+<li>集計!B3 → SalesAmounts → 売上明細!E4:E6 とたどれます。集計!B5 の保存値は 12,364 です。</li>
+<li>「参照値を入れた式」で条件の中身を確認できるセル：
+<ul>
+<li>集計!B18：文字で分岐</li>
+<li>集計!B19：TRUE/FALSEで分岐</li>
+<li>集計!B20：エラーを参照</li>
+<li>集計!B16 と B21：INDIRECT</li>
+<li>集計!B22：非表示シート「作業用」を参照</li>
+</ul>
+</li>
+</ul>
+<h2 id="section-5">表の見方</h2>
+<ul>
+<li><p>セルはシート名と番地で識別します。結合範囲と、Excelの表示形式（数値・日付・通貨・ユーザー定義書式など）で表示します。</p>
+<ul>
+<li>日本語環境向けの表示です。</li>
+<li>対応していない書式のセルは、読み取った値をそのまま表示します。</li>
+</ul>
+</li>
+<li><p>列幅・行の高さ・塗り・文字の色・太字などの書式・罫線（斜線を含む）を Excel に合わせて描きます。</p>
+<ul>
+<li>ブックの標準と違うフォントは、そのフォントで描きます（PCにないフォントは画面の標準フォントになります）。</li>
+<li>非表示の行は畳みます。</li>
+</ul>
+</li>
+<li><p>Excel で「ウィンドウ枠の固定」をした行と列は、Excel と同じく、表をスクロールしても上と左に残ります。固定の境目には線を引きます。分割（固定していない枠）は再現しません。サンプルの「売上明細」は、見出しの3行とA列を固定しています（例：番地欄に 売上明細!Z60 と入れて移動すると確認できます）。</p>
+</li>
+<li><p>条件付き書式は、保存値をもとに次の種類を描きます。</p>
+<ul>
+<li>値やセルとの比較</li>
+<li>上位/下位、平均</li>
+<li>重複</li>
+<li>文字列、エラー、日付</li>
+<li>カラースケール、データバー</li>
+</ul>
+<p>数式のルールとアイコンセットは描きません。</p>
+</li>
+<li><p>値のない塗り・罫線だけのセルは、1シート1万件まで描きます。超えたシートでは、表の下の表示範囲の横に「空のセルの書式を一部省略」と出ます。</p>
+</li>
+<li><p>文字のセルは、Excel と同じく右隣が空いていればはみ出して表示します。はみ出しは、次に値のあるセルか結合範囲の手前で止まります。</p>
+<ul>
+<li>数値・日付・TRUE/FALSE・エラーははみ出しません。</li>
+<li>はみ出した部分をクリックすると、その下のセルを選びます。</li>
+</ul>
+</li>
+<li><p>表の左下のシート見出しの並びには、いま表示している範囲（例：表示範囲 A1〜AF40）も出ます。</p>
+</li>
+<li><p>Excelで非表示にしているシートも表示します。シート見出しとシート一覧では、斜線入りの目のアイコンと薄い斜体の名前で区別します。</p>
+</li>
+<li><p>列見出しの右端をドラッグすると列幅が変わり、ダブルクリックで既定の幅に戻ります。変えた幅はブックを開いている間だけシートごとに保ち、元の Excel には保存しません。</p>
+</li>
+<li><p>画面はライトモード固定です。</p>
+</li>
+</ul>
+<h2 id="section-6">キー操作と移動</h2>
+<ul>
+<li><p>セルをクリックして選び、矢印キーで移動します。非表示の行・列は飛ばします。</p>
+</li>
+<li><p>Excelと同じキー操作：</p>
+<table>
+<thead>
+<tr>
+<th>キー</th>
+<th>移動先</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ctrl＋矢印キー</td>
+<td>値の続く範囲の端。空白のセルからは次に値のあるセル</td>
+</tr>
+<tr>
+<td>Home</td>
+<td>行の先頭（A列）</td>
+</tr>
+<tr>
+<td>Ctrl＋Home</td>
+<td>A1</td>
+</tr>
+<tr>
+<td>Ctrl＋End</td>
+<td>値のある範囲の右下</td>
+</tr>
+<tr>
+<td>Page Up／Page Down</td>
+<td>1画面分上／下</td>
+</tr>
+<tr>
+<td>Ctrl＋Page Up／Ctrl＋Page Down</td>
+<td>前／次のシート</td>
+</tr>
+<tr>
+<td>Enter／Shift＋Enter</td>
+<td>下／上のセル</td>
+</tr>
+<tr>
+<td>Tab／Shift＋Tab</td>
+<td>右／左のセル</td>
+</tr>
+<tr>
+<td>Ctrl＋[</td>
+<td>直接の参照元。同じシートのものを優先し、範囲なら範囲全体を強調表示</td>
+</tr>
+<tr>
+<td>Ctrl＋]</td>
+<td>このセルを参照している数式（直接の影響先）。同じシートのものを優先</td>
+</tr>
+</tbody>
+</table>
+<p>値の有無は保存値で判断し、書式だけのセルは空白として扱います。</p>
+<p>Ctrl＋[ と Ctrl＋] は最初の1件へ移動します（Excel のように全部を選ぶことはしません）。移動は移動履歴に残るので、「戻る」で元のセルに戻れます。参照元・影響先がなければ移動しません。</p>
+</li>
+<li><p>Tab は表の中で右へ動くので、表から詳細欄へは F6 で移ります。</p>
+</li>
+<li><p>Shift を押しながら矢印キーなどで動かすか、Shift を押しながらセルをクリックするか、セルからセルへドラッグすると、範囲を選べます。ドラッグしたまま表の端（見出しを含む）より外へ出ると、Excel と同じく表がスクロールしながら範囲が広がり、端から離れるほど速く進みます。</p>
+<ul>
+<li>表の下に、範囲のデータの個数・数値の個数・合計・平均を保存値から出します（Excel のステータスバーと同じ）。</li>
+<li>表示形式どおりの値で足した合計が保存値の合計と違うときは、その合計と差も出します。見た目では合計が1円合わない、といった端数の違いを見分けられます。</li>
+<li>保存結果を取得できない数式は合計に含めず、件数を出します。</li>
+<li>別のセルへ移動するか Esc を押すと、範囲の選択は解除されます。</li>
+</ul>
+</li>
+<li><p>離れたセルへは、番地欄から移動します。Ctrl＋G か Ctrl＋F で番地・検索欄にカーソルが移ります。結合範囲の中を指定すると、左上のセルを選びます。</p>
+</li>
+<li><p>シート見出しの左の一覧のアイコン（またはシート見出しの右クリック）で、すべてのシートの一覧を開けます。Excelの「シートの選択」と同じ使い方です。</p>
+<ul>
+<li>シート名の一部を入力すると絞り込めます。</li>
+<li>Enter で先頭のシートへ、↑↓で一覧の中を移動、Esc で閉じます。</li>
+<li>選択中のセルが参照しているシートには印が付きます。</li>
+</ul>
+</li>
+</ul>
+<h3 id="section-7">セルのメニュー</h3>
+<p>セルを右クリックすると、そのセルを選んでメニューを開きます（キーボードではアプリケーションキーか Shift＋F10）。メニューでできる操作：</p>
+<ul>
+<li>値・番地・数式のコピー</li>
+<li>ピン留め</li>
+<li>参照元・影響先の表示</li>
+<li>数式一覧でその数式の行を開く。絞り込みでそのセルが隠れていれば、絞り込みを外して表示中のシートの一覧に戻します。</li>
+<li>同じ形の数式が並んでいるとき、その範囲（例：E4:E8）の強調表示</li>
+</ul>
+<p>アプリでは、入力欄と選んだ文字の上以外で、ブラウザの右クリックメニュー（戻る・更新など）は出ません。</p>
+<h2 id="section-8">参照元と影響先</h2>
+<ul>
+<li>選んだ数式セルは緑、その直接の参照元は青で示します。別シートに参照元があると、そのシートの見出しに青い印が付きます。</li>
+<li>右の「参照元」と「影響先」は、どちらもツリーで出します。最初はそのセルの直接の参照元（参照している数式）が並び、＋で何段でもたどれます（操作は「ツリーの操作」を参照）。</li>
+<li>「影響先」では、そのセルを参照している数式を、さらにその先までたどれます（入力を変えたら最終的にどの結果が変わるか）。</li>
+<li>「参照元」と「影響先」のタブには、切り替えなくても件数が出ます（0件は薄く表示）。</li>
+<li>解析できる参照：通常のセル・範囲、行全体・列全体、同じブックの別シート、複数シートをまとめた3D参照（=SUM(1月:3月!B5) は間のシートを含む各シートの B5 として出します）、固定の名前付き範囲・定数、テーブルの構造化参照（対応する範囲をたどります）。</li>
+<li>確定できない部分（動的な参照、外部ブックの先など）は、確定できないことを明示します。</li>
+</ul>
+<h3 id="section-9">参照元が空のとき</h3>
+<p>参照元がないときは、その理由を出します。</p>
+<table>
+<thead>
+<tr>
+<th>表示</th>
+<th>場合</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入力値のため参照元なし</td>
+<td>手入力のセル</td>
+</tr>
+<tr>
+<td>参照を含まない数式</td>
+<td>=1/0 のように参照がない数式</td>
+</tr>
+<tr>
+<td>特定できた参照元なし</td>
+<td>外部ブックの参照（先をたどれない）や、保存値からも決まらない動的な参照（未確定）。理由をその下に出します</td>
+</tr>
+</tbody>
+</table>
+<p>参照先を確定できない数式は、セル詳細の数式の上にも理由を出します。</p>
+<h3 id="section-10">INDIRECT</h3>
+<ul>
+<li>保存値から参照先を求め、「保存値から参照先を推定（再計算で変わることがあります）」と表示します。</li>
+<li>参照元・影響先のツリーには「INDIRECT（保存値から）」として出します。</li>
+<li>「影響先」は、INDIRECT を保存値から求めた参照先で数えます。参照先を特定できない数式があるブックでは、その件数とともに「それらの数式が選択中のセルを参照していても影響先に出ない」ことを示します。</li>
+</ul>
+<h3 id="section-11">検索関数・INDEX・OFFSET</h3>
+<p>VLOOKUP・HLOOKUP・XLOOKUP・MATCH・XMATCH・INDEX・OFFSET は、保存値から実際に使ったセルを推定します。再計算はしないため、推定は「保存値から推定」と明示します。</p>
+<ul>
+<li>参照元のツリーに「VLOOKUP（保存値から） → 商品!C3」のように、返した（一致した）セルを加えます。表全体の参照もそのまま残ります。</li>
+<li>下の注記に、検索値がどのセルで見つかったか（MATCH は何番目か）を出します。見つからないときもそう書きます。</li>
+<li>完全一致・ワイルドカード（* ? ~）・近似一致（並べ替え済みの表で、検索値以下の最後の行）、XLOOKUP の一致モードと検索方向（末尾から）に沿って探します。大文字と小文字は区別しません。</li>
+<li>検索値・列番号・行番号には、定数、単一セル、入れ子の MATCH などの検索関数を使えます。計算式で作った値は推定しません。</li>
+<li>数式がその関数だけで、推定した値が保存値と合わないときは「推定が外れている可能性があります」と注記します。</li>
+<li>INDEX と OFFSET は、指していたセル（または範囲）を参照元に加え、「動的に決まる参照は未確定」の代わりに推定の注記を出します。範囲の外を指すときはそう書きます。</li>
+<li>推定は選択中のセルだけで行うため、「影響先」の件数には含みません。</li>
+</ul>
+<h3 id="section-12">外部ブックの参照</h3>
+<ul>
+<li>別のブックを参照するセルは、「[売上.xlsx]Data!B3（外部ブック）」のようにファイル名・シート・番地で、ブックに保存されている外部リンクの値とともに参照元のツリーに出します。</li>
+<li>外部ファイルは開かないため、その先はたどれません（理由に「外部ブックの参照は、その先をたどれません」と出します）。</li>
+</ul>
+<h3 id="section-13">IFの分岐</h3>
+<p>IFを含む数式の参照元は、IFの形のままツリーに出します。</p>
+<p><code>集計!B24                                  3600 IF（設定!B5）                           真の場合（推定） 条件      TRUE 設定!B5                             TRUE 真の場合  IF(設定!B8,'売上明細'!E4,'売上明細'!E5) IF（設定!B8）                       偽の場合（推定） 条件      FALSE 設定!B8                         FALSE 真の場合  '売上明細'!E4           使われない（推定） 偽の場合  '売上明細'!E5 売上明細!E5                     3,600 偽の場合  '売上明細'!E6               使われない（推定）</code></p>
+<ul>
+<li>IFの行には、条件と、保存値から推定した分岐（「真の場合（推定）」「偽の場合（推定・結果の値から）」「分岐は判定不可」）を出します。</li>
+<li>その下に「条件」「真の場合」「偽の場合」の行が並びます。条件の行には保存値を当てはめた条件（例：<code>11,240&gt;0</code>）、分岐の行にはその分岐の式を出し、その中で参照しているセルが続きます。</li>
+<li>入れ子のIFは、書かれている分岐の下に出ます。</li>
+<li>使われなかったと推定した分岐は薄く表示して「使われない（推定）」の印を付け、閉じておきます。「すべて展開」でも開きません。＋で開けます。</li>
+<li>IFの外にある参照（<code>=IF(…)+A1</code> のA1）は、IFの行と同じ段に並びます。VLOOKUP・INDIRECTを保存値からたどった参照先も、今は同じ段に出します。</li>
+<li>IFとその分岐の行は段数に数えません。影響先のツリーには出しません。</li>
+<li>ツリーの下に「IFの分岐は保存値からの推定で、Excelが実際に選んだ分岐は確かめていません」と出します。推定は保存値に基づくもので、Excelで実際に選ばれた分岐や最新の値を保証しません。</li>
+</ul>
+<p>分岐は、まず条件に保存値を当てはめて推定します。推定できる条件は次のとおりです。</p>
+<ul>
+<li>セル・定数・VLOOKUPなどの検索の比較（<code>=</code> <code>&lt;&gt;</code> <code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code>）。Excelと同じく、文字の大小は区別せず、数値＜文字＜TRUE/FALSEの順で比べ、空のセルは0・空文字・FALSEとして扱います。</li>
+<li>それらを組み合わせた AND・OR・NOT。AND は1つでもFALSEなら、OR は1つでもTRUEなら、残りが分からなくても決まります。</li>
+<li>ISBLANK・ISNUMBER・ISTEXT と、セルや定数をそのまま条件にしたもの（0と空のセルはFALSE）。</li>
+<li>足し算などの計算を含む条件、保存結果のない数式・エラー値が関わる条件は、条件からは推定しません。</li>
+</ul>
+<p>条件から推定できないときは、セルの保存値と各分岐の値（定数・セル・検索）を比べます。片方の分岐の値が保存値と違えば、もう片方が使われたと推定し、「（推定・結果の値から）」と添えます。</p>
+<ul>
+<li>IFが数式全体のとき（<code>=IF(…)+1</code> のように計算の一部なら比べません）と、外側のIFが選んだ分岐にそのまま置かれた入れ子のIFが対象です。</li>
+<li>両方の分岐が同じ値になるときや、分岐の値が計算式で分からないときは「判定不可」です。</li>
+</ul>
+<p>サンプルで確認できるセル：</p>
+<ul>
+<li><code>集計!B17</code>：比較の条件（<code>B3&gt;0</code>）を保存値で推定する例</li>
+<li><code>集計!B24</code>：入れ子のIFが外側の真の場合の下に出る例</li>
+<li><code>集計!B25</code>：条件の参照先 <code>設定!B6</code> に保存結果がない例。条件の「未取得」と「分岐は判定不可」</li>
+</ul>
+<h2 id="section-14">セルの数式</h2>
+<ul>
+<li>「セルの数式」の中のセル番地・範囲・名前は、下線付きのリンクです。
+<ul>
+<li>セルのリンクを押すと、そのセルへ移動します。</li>
+<li>範囲のリンクを押すと、開始セルへ移動して範囲全体を強調表示します。</li>
+<li>INDIRECT は、保存値から求めた参照先へのリンクになります。</li>
+</ul>
+</li>
+<li>リンクがあっても、数式の一部をドラッグして選び、コピーできます。</li>
+<li>Tabキーで移るのは「セルの数式」のリンクだけです。</li>
+<li>数式に表示するセル番地は、数式に書かれている元の番地です。</li>
+</ul>
+<h3 id="section-15">参照値を入れた式</h3>
+<p>数式のすぐ下に、参照を保存値に置き換えた式を出します。値や参照を押すと、その参照元へ移動します。置き換えの条件は、式の下の「表示ルール」から確認できます。</p>
+<ul>
+<li><p>数値は画面表示の丸めをかけず、保存された値を使います。</p>
+</li>
+<li><p>文字とTRUE/FALSEは、次の中だけ値に置き換えます。</p>
+<ul>
+<li>比較（= や &lt;&gt; など）</li>
+<li>文字の連結（&amp;）</li>
+<li>IF／IFS／IFERROR／IFNA／SWITCH の引数</li>
+</ul>
+<p>たとえば =IF(C5=&quot;済&quot;,…) は =IF(&quot;済&quot;=&quot;済&quot;,…) と表示され、どちらに進むかを確認できます。SUM や四則演算の中の文字は、意味が変わるため置き換えません。</p>
+</li>
+<li><p>値に置き換えるのは、引数の値だけを使う関数の中だけです。</p>
+<ul>
+<li>数学関数（SUM・ROUND・LOG10 など）</li>
+<li>日付関数（DATE・YEAR など）</li>
+<li>論理・情報関数（IF・AND・ISNUMBER など）</li>
+<li>文字列関数（LEFT・TEXT など）。この中では文字も置き換えます。</li>
+</ul>
+</li>
+<li><p>次の関数の中は、書かれたとおりに表示します。</p>
+<ul>
+<li>ROW・OFFSET のように参照そのものを使う関数</li>
+<li>COUNTIF・VLOOKUP のように範囲を受け取る関数</li>
+</ul>
+<p>ただし、その中のセル・範囲もリンクになります。</p>
+</li>
+<li><p>長い文字は先頭40文字で省略します。</p>
+</li>
+<li><p>参照先がエラーのときは #DIV/0! などをそのまま表示します。押すと、エラーの出どころのセルへ移動します。</p>
+</li>
+<li><p>値に置き換えない参照（空白・未取得・SUMの中の文字など）も、押すとそのセルへ移動できます。</p>
+</li>
+<li><p>範囲（SUM(E4:E7) など）は展開せず、範囲全体を1つのリンクにします。押すと、開始セル（E4）へ移動して範囲全体を強調表示します。</p>
+</li>
+<li><p>名前付き範囲（SalesAmounts など）とテーブルの列（SalesDetails[小計（円）] など）も、指している範囲へのリンクになります。列全体・行全体（A:A など）はリンクにしません。</p>
+</li>
+<li><p>INDIRECT は、引数の文字と参照セルの保存値をつないで参照先を求め、その値に置き換えてリンクにします。</p>
+<ul>
+<li>例：=INDIRECT(&quot;'&quot;&amp;設定!B7&amp;&quot;'!E5&quot;) は、設定!B7 の保存値が「売上明細」なら売上明細!E5 の値になります。</li>
+<li>範囲を指すときは番地を表示します。</li>
+<li>R1C1形式や、ROW() などの関数で番地を作る場合、参照先が読み取れない場合は、そのまま表示します。</li>
+</ul>
+</li>
+<li><p>参照セルの数式に保存値がなければ「未取得」と表示し、0には置き換えません。</p>
+</li>
+<li><p>代入した数値に下線が付いているときは、クリックで参照元セルへ移動できます。</p>
+</li>
+<li><p>再計算はしません。IFのどちらの分岐が使われたかは、参照元のツリーで推定します（「IFの分岐」を参照）。</p>
+</li>
+</ul>
+<h3 id="section-16">メモとコメント</h3>
+<p>Excelのメモとスレッド形式のコメント（返信を含む）は、選択セルの詳細に表示します。元のブックには書き戻しません。</p>
+<h2 id="section-17">ツリーの操作</h2>
+<ul>
+<li>＋で1段ずつ開き、－で閉じます。</li>
+<li>「すべて展開」で、たどれる段のセルと範囲をまとめて開きます。「すべて折りたたむ」で、直接の参照元（影響先）だけの状態に戻します。同じセルに多くの経路でたどり着くブックでは行数が膨らむため、開いた行が2,000行を超えるとそこで止め、その旨を出します。残りは＋で開けます。</li>
+<li>1段に25件を超えるセル（多くの数式から参照されるセルの影響先など）は、25件ずつ「次の25件を表示」で出します。</li>
+<li>「参照元」と「影響先」を切り替えると、ツリーは閉じた状態に戻ります。</li>
+<li>参照範囲の行には「範囲 7件 · 合計 1,234,500」のように、値か数式のあるセルの件数と保存値の合計を出します。保存結果のない数式やエラーがあれば、その件数も出します。範囲を開くと、値か数式のあるセルを25件ずつ確認できます。</li>
+<li>セル番地を押すと、シート上のその場所へ移動します。</li>
+<li>循環参照や動的に決まる参照は、表示で区別します。</li>
+<li>「テキストでコピー」で、開いている部分を字下げしたテキスト（番地と保存値をタブ区切り）でコピーできます。閉じた枝は含みません。検算の根拠としてメールや資料に貼るときに使います。</li>
+<li>数式のセルでは、ツリーの下の「たどり着く入力セル」を開くと、参照元をたどり切った先の数式でないセル（手入力の値）を重複なしで、シート順に保存値とともに一覧できます。名前付き定数も含みます。先頭200件を表示し、参照先を特定できない数式が途中にあればそう示します。</li>
+</ul>
+<h2 id="section-18">ピン留め</h2>
+<ul>
+<li>よく見るセルは、右側の「選択中のセル」にあるピンのボタンで登録します。ピン留め中は塗りつぶしのピンになり、もう一度押すと解除します。</li>
+<li>ピン留めしたセルは、表の左上の角に青い三角の印が付きます（凡例にも載っています）。</li>
+<li>「ピン留めしたセル」の番地を押すと、別シートでもそのセルへ移動します。一覧の斜線入りのピンのボタンで解除できます。</li>
+<li>ピン留めしたセルの下には、選択中のセルとの参照の経路を出します。たとえば入力セルをピン留めして合計のセルを選ぶと「選択中のセルの参照元（3段）: 売上明細!C4 → 売上明細!E4 → … → 売上明細!E8」のように、どう経由して合計につながるかが分かります。逆向き（ピン留めしたセルが影響先）も探します。途中のセルを押すとそこへ移動します。つながりがなければ「つながりなし」と出します。</li>
+<li>ピンはブックを開き直すとリセットされます。元のExcelや出力HTMLにはピンを保存しません。</li>
+</ul>
+<h2 id="section-19">移動履歴</h2>
+<ul>
+<li>「戻る」「進む」で、参照リンク・番地指定・シート切り替えなどの移動をさかのぼれます。</li>
+<li>「起点 集計!B3 へ」のボタンは、たどり始めたセル（起点）へ一度で戻ります。起点は、ブックを開いたときのセルか、番地欄で最後に移動したセルです。セルのクリックやツリーのリンク、Ctrl＋[ ／ ] では変わりません。起点にいるあいだは押せません。</li>
+<li>矢印の横の「移動履歴」で「戻る先」「進む先」のセルを選ぶと、その場所へ直接移動します。</li>
+<li>セルだけでなく、参照元・影響先のどちらを見ていたか、ツリーの展開・表示件数・スクロール位置も元に戻します。</li>
+<li>キー操作での移動や、表のセルのクリックでは履歴を追加しません。</li>
+<li>「戻る」の後に別のセルを選ぶと、それまでの「進む」の履歴は消えます。</li>
+<li>履歴はブックを開いている間だけです。</li>
+</ul>
+<h2 id="section-20">検索とコピー</h2>
+<ul>
+<li>セル番地欄に「単価」や「11240」などを入力して Enter を押すと、ブック内の文字・数値・日付のセルを検索します。Excel と同じく最初の一致へすぐ移り、結果の一覧も開きます。一覧の候補を選ぶと、そのセルへ移動します。
+<ul>
+<li>数値は、表示形式どおりの「11,240」でも、保存値の「11240」でも見つかります。</li>
+<li>数式の中身も検索対象です。「VLOOKUP」や名前の定義・シート名を入力すると、それを使っている数式のセルが「数式」の印付きで見つかります。</li>
+<li>「B3」のようにセル番地として読める入力は、検索せずにそのセルへ移動します。</li>
+<li>Excel と同じく、選んでいるセルの次から行の順に探し、シートの最後まで行くと次のシートへ進み、ブックを一周して選んでいたセルの手前で終わります。結果の一覧もこの順に並びます。</li>
+<li>結果の上の「完全一致」をオンにすると、値（表示形式どおりか保存値）全体が入力と同じセルだけを探します（Excel の「セル内容が完全に同一であるものを検索する」）。「100」で 1,000 や 2,100 は見つからなくなります。数式は、式全体が入力と同じとき（先頭の = は省いても可）に見つかります。オンにした設定は次の検索でも続きます。</li>
+</ul>
+</li>
+<li>検索後は、F3／Shift＋F3、Excel と同じ Shift＋F4／Ctrl＋Shift＋F4、または結果バーの矢印で、次／前の一致セルへ順に移動します。最後の一致の次は最初の一致へ（前へ進むときは逆に）戻り、そのことを画面下に表示します。
+<ul>
+<li>一覧は先頭2,000件を80件ずつ表示します。F3 では2,001件目以降も移動できます。</li>
+<li>検索はキーボードだけで進められます。番地欄にフォーカスを置いたまま、次のキーが使えます。
+<ul>
+<li>↓／↑：一覧の一致を順に選び、表にそのセルを表示します。番地欄の検索語と一覧はそのまま残ります。一覧の端では止まります。</li>
+<li>Enter（検索語を変えていないとき）：次の一致へ。Shift＋Enter で前の一致へ。端まで行くと反対の端へ戻ります。</li>
+<li>Ctrl＋Enter：選んでいる一致のセルへ移り、表にフォーカスを移します。</li>
+<li>Alt＋W：「完全一致」のオン／オフ。切り替えるとすぐ探し直します。</li>
+<li>Esc：Excel と同じく一覧を閉じて表の選択セルに戻ります。番地欄の入力は選択セルの番地に戻り、検索は残るので F3 で続けられます。</li>
+</ul>
+</li>
+<li>一覧を順に見て回る移動は移動履歴に残しません。検索を始める前のセルが、「戻る」1回で戻れる場所として残ります。</li>
+<li>表から Ctrl＋F で番地欄へ戻ると、検索が残っていれば前回の検索語と一覧が開き直します。Ctrl＋G では選択セルの番地が入ります。</li>
+<li>結果バーの「×」で検索を終えます。</li>
+</ul>
+</li>
+<li>選択中のセルは、詳細欄の右上の「コピー ▾」を押して開くメニューから、次のものをクリップボードにコピーできます。セルの右クリックメニューにも同じ項目があります。
+<ul>
+<li>番地（シート名付きで、Excelの数式に貼り付けられる形。メニューにコピーされる番地が出ます）</li>
+<li>表示中の値</li>
+<li>数式</li>
+</ul>
+</li>
+<li>表にフォーカスがあるときの Ctrl＋C は、表示中の値をコピーします。</li>
+</ul>
+<h2 id="section-21">画面の配置</h2>
+<ul>
+<li>表と詳細欄の間をドラッグすると、幅を変えられます。ダブルクリックで既定の幅に戻ります。境界にフォーカスして左右の矢印キーでも調整できます。</li>
+<li>変えた幅と、ウィンドウの位置・大きさは、次回の起動時にも引き継ぎます。</li>
+<li>最大化やウィンドウの拡大に合わせて、表に表示する行・列が増えます。</li>
+<li>狭いウィンドウでは上下に並べて表示します。「選択セルの詳細へ」と「選択セルへ戻る」で表と詳細を行き来できます。</li>
+<li>左右に並ぶ画面では、詳細欄をスクロールしても選択セルの番地と保存値が見えたままです。</li>
+</ul>
+<h2 id="section-22">数式一覧</h2>
+<ul>
+<li>表の下、シート見出しの並びの右端にある「数式一覧」を押すと、表の下に一覧が出て、ブック内の数式セルがシート名・セル番地・保存値・数式・状態の順で並びます。数式は残りの幅をすべて使い、保存値は番地のすぐ右に、数式エラーなどの要確認の状態は右端に出ます。一覧にフォーカスがあるときは、選んでいる行全体を濃い色で示します。行を選ぶと上の表がそのセルへ移動し（移動履歴には残りません）、まとめた行では範囲全体を強調表示します。表でセルを選ぶと、一覧もその数式の行に移ります。表と一覧の境目はドラッグ（または境目にフォーカスして上下キー）で高さを変えられ、変えた高さは次回も使われます。高さを変えるまでは、表と一覧に使える高さのおよそ3分の1（最低260px）で開き、窓の大きさに合わせて変わります。境目をダブルクリックすると、この窓に合わせる高さに戻ります。「一覧を広げる」で表を隠して一覧だけを表示し、「表と並べる」で戻ります。次に開くときは最後に選んだ形で開きます。一覧を開いている間は「数式一覧」ボタンが隠れ、フォーカスは一覧の行に移ります。一覧の右上の × か、一覧の行でEscを押すと一覧を閉じ、「数式一覧」ボタンが戻ります。「操作できるHTML」では、一覧は表の代わりに表示されます。一覧は最初、表で見ているシートの数式だけを表示します（「シート」の「表示中のシート」）。表で別のシートに移ると、一覧もそのシートの数式に切り替わります。ブック全体を見るときは「全シート」、特定のシートに固定するときはそのシート名を選びます。選んだ範囲は、一覧を閉じて開き直しても保たれます。1つのシートだけを表示している間は「シート」列を隠します。件数は絞り込みの段の右に出し、100件を超えてページが分かれるときだけ下に「前の100件」「次の100件」の段が出ます。「表示中のシート」だけでは検索とみなさず、F3で移動する検索結果のバーは出ません。「シート」と「列」には数式件数が出ます。シートを選ぶと、列の候補に数式がある最初と最後の番地も表示します。番地の間に空白や入力セルがあっても、件数は実際の数式セルだけを数えます。</li>
+<li>下や横へコピーした同じ形の数式（R1C1形式で同じになる数式）が隣り合っていると、1行にまとめて「E4:E7　4件」のように表示します。数式は先頭のセルのもの、状態は含まれるセルの件数の合計です（例：数式エラー 1件）。形の違う数式が途中にあると、そこで分かれてその数式だけが1行になるので、コピーの途中で変わった数式が目立ちます。▸ を押すか、番地にフォーカスして右キーで1件ずつ表示し、▾ または左キーで1行に戻します。まとめた行でEnterを押すと、先頭のセルへ移動して範囲全体を強調表示します。件数の表示は「行」と「数式○件」に分かれます。</li>
+<li>数式の一部で検索でき、「要確認のみ」で数式エラー、保存値未取得、参照未確定のセルに絞れます。「数式のずれをチェック」をオンにすると、その候補も含まれます。候補が数式のない手入力の数値なら、数式の欄に「（数式なし）」と出して一覧に加えます。チェックの状態と候補の件数は、チェックの右に出ます。</li>
+<li>「一覧を広げる」で一覧だけを表示しているときは、行をクリックするか、番地にフォーカスして上下キーを押すと、表を動かさずに右のセル詳細が更新されます。Enter または右上の「シートで開く」で実際のセルへ移動します。検索・絞り込み・選択位置は一覧に戻っても保持されます。100件ずつページを移動できます。</li>
+<li>検索や絞り込み中は件数の左右にある「‹」「›」、または F3／Shift＋F3 で結果を1件ずつたどれます。ページ境界で止まらず、シートへ移動したあとも同じ結果を続けてたどれます。先頭・末尾では折り返しません。</li>
+<li>「操作できるHTML」でも、出力に含めたシートの数式を一覧できます。数式のずれは、出力時にチェックの候補を含めた場合だけ表示されます。再チェックはできません。</li>
+</ul>
+<h2 id="section-23">ブックをHTMLに出力</h2>
+<p>ブックを開いた状態で「HTMLを出力…」を選ぶと、アプリと同じ表で操作できるHTMLファイルを1つ保存します。ExcelやCellTraceがない端末でも、ブラウザでオフラインで見られます。</p>
+<ul>
+<li>HTMLでできること：シートの切り替え、セルの選択、検索、数式の表示、参照元・影響先のツリー、数式一覧。
+<ul>
+<li>参照リンクは別シートへも移動でき、範囲のリンクはその左上へ移動します。</li>
+<li>縦のスクロールはページ全体で行い、横に長い表だけ横にスクロールします。</li>
+</ul>
+</li>
+<li>HTMLでできないこと：元のExcelを開き直す、チェックをやり直す、再計算、元のブックへの書き戻し。</li>
+<li>出力の画面で選ぶもの：
+<ul>
+<li>出力するシート。初期状態では非表示シートを除きます。「全シート（非表示も含む）」「シートを選ぶ」に切り替えられます。シートを選ぶときは、「全選択」「非表示を除いて選択」「全解除」でまとめて変えてから、個別にチェックを調整できます。</li>
+<li>「数式のずれの候補（要確認）を含める」。初期状態ではオフです。</li>
+<li>「選んでいるセル（シート!番地）を選び、参照元を3段目まで開いた状態で始める」。初期状態ではオンです。出力したHTMLは、そのセルを選んで参照元を3段目まで開いた状態で開き、保存値と、未取得・未確定などの理由もツリーに出ます。調べた結果をそのまま人に渡すときに使います。そのセルのシートを出力しないときは選べません。</li>
+</ul>
+</li>
+<li>共有する前に確かめること：
+<ul>
+<li>出力の画面に、含まれるセルの数（うち数式の数）が出ます。</li>
+<li>出力しないシートを参照する数式があると、その件数とシート名が出ます。こうした数式へのリンクは「出力対象外」と表示しますが、数式の文字列や保存値は変えないので、元のシート名や計算結果が残ります。</li>
+<li>選んだシートの非表示の行・列も出力されます。</li>
+<li>メモ・コメント、ピン留めは出力しません。</li>
+</ul>
+</li>
+<li>Excelの見た目を複製する機能ではなく、保存済みの値を読むためのレポートです。</li>
+</ul>
+<h2 id="section-24">数式のチェック</h2>
+<p>「数式一覧」で「数式のずれをチェック」をオンにすると、次のセルが一覧の「状態」と表に「数式のずれ」として出ます。自動修正や再計算は行いません。ブックを開き直すとオフに戻ります。</p>
+<ul>
+<li><strong>前後と数式が違う／数式ではなく数値</strong>：同じ列で隣接する上下の数式が同じパターンなのに、自分だけ数式が異なる、または数値入力になっているセル。比較元と同じパターンにした場合の式も確認できます。動的参照や別シートの複雑な参照は対象外です。サンプルの 売上明細!I5 で確認できます。</li>
+<li><strong>合計範囲の外に数値</strong>：1列（または1行）の範囲の SUM で、範囲のすぐ後ろ、または範囲と合計のセルの間に、範囲に入っていない数値が続いているもの。合計の直前に行を挿入して範囲が広がらなかった場合などです。範囲の手前は合計のセルの側だけを調べます（列の上の見出しに年などの数値があるため）。数式が SUM だけのときは、範囲を広げた式を示します。</li>
+<li><strong>小計を二重に合計</strong>：SUM の範囲の中に小計（SUM の数式）があり、その小計の元のセルも同じ範囲に入っているもの。同じ値を2回足しています。</li>
+<li><strong>循環参照</strong>：別シートを経由するものも含め、自分自身を参照している数式。ループの他のセルへのリンクを出します。ループの中のセルは、ほかのチェックよりこちらを優先して出します。とても大きなブック（参照のつながりが500万を超える）では調べません。</li>
+</ul>
+<p>SUM のチェックは、同じシートの固定のセル範囲・名前付き範囲だけを足す SUM が対象です。別シートを参照する SUM や、SUM と他の計算を組み合わせた式は調べません。</p>
+<p>手動計算のまま保存されたブックを開くと、表の上に「保存値は入力を変えた後に再計算されていないことがある」と表示します。CellTrace は再計算しないため、保存値が最新かどうかは Excel で確かめてください。</p>
+<h3 id="section-25">別シートの参照だけをプレビュー</h3>
+<p>参照元・影響先のツリー・「セルの数式」・「参照値を入れた式」の別シートへのリンクは、カーソルを合わせるかTabでフォーカスすると、選択中のセルを動かさずに参照先の保存値と周辺セルを確認できます。範囲の場合は先頭セルを表示します。クリックまたはEnterで移動、Escでプレビューを閉じます。</p>
+<h3 id="section-26">数式エラーと保存結果の未取得を確認</h3>
+<p>数式エラー・保存結果の未取得・参照未確定・数式のずれは、「数式一覧」で「要確認のみ」をオンにすると1つの一覧で確認できます。シートや列で絞り込め、番地を押すとそのセルに移動します。0や、エラー文字列を入力したセルは該当しません。結果が未取得でも、CellTraceは再計算しません。サンプルでは 集計!B15 が保存済みのエラー、設定!B6 が未取得、集計!B16 が INDIRECT による参照未確定です。参照が固定されている単なる条件分岐は、参照未確定には含めません。</p>
+<p>参照の追跡は、固定のセル範囲や固定の名前付き範囲、<code>SUM(SalesDetails[小計（円）])</code> のような名前付きテーブルの明細列（<code>#Data</code> も可）に対応します。サンプルの 集計!B10 ではテーブルの明細列をたどれます。集計!B11 の <code>#Totals</code> は集計行、B12 の <code>#Headers</code> は見出し行、B13 の <code>#All</code> は存在するすべての行への参照です。対象行がない場合は警告を表示します。<code>[@列]</code>（<code>#This Row</code>）にも対応し、サンプルの 売上明細!E7 から同じ行の数量・単価に移動できます。数式の位置から対象行やテーブルを確定できない場合は警告します。動的参照は引き続き対象外です。</p>
+<h2 id="section-27">設定と記録の保存場所</h2>
+<ul>
+<li>ウィンドウの位置・大きさ（window.json）と、最近開いたブックの一覧（recent.json）は <code>%LOCALAPPDATA%\CellTrace</code> に保存します。</li>
+<li>予期しないエラーが起きたときは、原因を調べるための記録を <code>%LOCALAPPDATA%\CellTrace\logs\celltrace.log</code> に残します。
+<ul>
+<li>記録はこのPCの中だけに保存し、送信しません。</li>
+<li>セルの値は記録しません。ただし、エラーの内容によってはファイル名や数式が含まれることがあります。</li>
+<li>不具合を報告するときに添付してください。</li>
+<li>予期しないエラーのメッセージで「はい」を選ぶか、読み込みエラーの案内の「記録を開く」を押すと、記録ファイルをエクスプローラーで表示します。</li>
+</ul>
+</li>
+</ul>
+</article>
+    </main>
+  </div>
+  <script>'use strict';
+
+const guide = document.getElementById('guide');
+const search = document.getElementById('help-search');
+const status = document.getElementById('search-status');
+const results = document.getElementById('search-results');
+const list = document.getElementById('result-list');
+const normalize = text => text.normalize('NFKC').toLocaleLowerCase('ja-JP');
+const headings = [...guide.querySelectorAll('h1, h2, h3, h4, h5, h6')];
+const sections = headings.map((heading, index) => {
+  const range = document.createRange();
+  range.setStartBefore(heading);
+  if (headings[index + 1]) range.setEndBefore(headings[index + 1]);
+  else range.setEndAfter(guide.lastChild);
+  return { heading, text: range.toString() };
+});
+
+function goTo(heading) {
+  search.value = '';
+  updateSearch();
+  heading.scrollIntoView();
+  heading.setAttribute('tabindex', '-1');
+  heading.focus({ preventScroll: true });
+}
+
+document.querySelector('.sidebar').addEventListener('click', event => {
+  const link = event.target.closest('a');
+  if (!link) return;
+  const heading = document.getElementById(link.getAttribute('href').slice(1));
+  if (!heading) return;
+  event.preventDefault();
+  goTo(heading);
+});
+
+function updateSearch() {
+  const query = normalize(search.value.trim());
+  list.replaceChildren();
+  results.hidden = !query;
+  guide.hidden = !!query;
+  if (!query) {
+    status.textContent = '';
+    return;
+  }
+  const matches = sections.filter(section => normalize(section.text).includes(query));
+  status.textContent = matches.length ? `${matches.length}件の項目が見つかりました` : '一致する項目はありません';
+  for (const section of matches) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    const snippet = document.createElement('p');
+    const text = section.text.replace(/\s+/g, ' ').trim();
+    const position = normalize(text).indexOf(query);
+    const start = Math.max(0, position - 35);
+    button.type = 'button';
+    button.className = 'result-link';
+    button.textContent = section.heading.textContent;
+    button.addEventListener('click', () => goTo(section.heading));
+    snippet.className = 'result-snippet';
+    snippet.textContent = (start ? '…' : '') + text.slice(start, start + 140) + (text.length > start + 140 ? '…' : '');
+    item.append(button, snippet);
+    list.append(item);
+  }
+}
+
+search.addEventListener('input', updateSearch);
+</script>
+</body>
+</html>

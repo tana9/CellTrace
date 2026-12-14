@@ -7,7 +7,8 @@
  xmlns:viewer="clr-namespace:CellTrace.Presentation.WebView"
  Icon="pack://application:,,,/CellTrace;component/Presentation/Assets/CellTrace.ico"
  Title="{Binding WindowTitle}" Width="1280" Height="840" MinWidth="750" MinHeight="560"
- FontFamily="Segoe UI, Yu Gothic UI" UseLayoutRounding="True" SnapsToDevicePixels="True">
+ FontFamily="Segoe UI, Yu Gothic UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
+ PreviewKeyDown="OnPreviewKeyDown">
  <!-- The app puts WindowPlacementStore and FormulaReview in its resources before this window is created. -->
  <b:Interaction.Behaviors>
   <behaviors:WindowPlacementBehavior Store="{StaticResource WindowPlacementStore}"/>
@@ -165,6 +166,10 @@
       </ContextMenu>
      </Button.ContextMenu>
     </Button>
+    <Button x:Name="HelpButton" DockPanel.Dock="Right" AutomationProperties.AutomationId="HelpButton"
+            AutomationProperties.Name="ヘルプ" AutomationProperties.AcceleratorKey="F1"
+            ToolTip="ヘルプ (F1)" Click="OnHelpClick" Width="38" MinHeight="38" Margin="12,0,0,0"
+            FontSize="18" FontWeight="SemiBold" Content="?"/>
     <Button x:Name="SampleButton" DockPanel.Dock="Right" AutomationProperties.AutomationId="SampleButton"
             Content="サンプルを開く" Command="{Binding OpenSampleCommand}"
             Padding="13,6" MinHeight="38" Margin="12,0,0,0"/>

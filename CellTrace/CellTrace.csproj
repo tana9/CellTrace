@@ -25,6 +25,7 @@
     <InternalsVisibleTo Include="CellTrace.Tests" />
     <EmbeddedResource Include="Presentation\WebUi\*.html;Presentation\WebUi\*.css;Presentation\WebUi\*.js" LogicalName="CellTrace.Viewer.%(Filename)%(Extension)" />
     <EmbeddedResource Include="samples\SalesSample.xlsx" LogicalName="CellTrace.Samples.SalesSample.xlsx" />
+    <EmbeddedResource Include="Presentation\Help\UserGuide.html" LogicalName="CellTrace.Help.UserGuide.html" />
     <None Update="samples\SalesSample.xlsx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
 </Project>

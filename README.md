@@ -37,6 +37,8 @@ Web画面のスクリプトは `CellTrace/Presentation/WebSource` のTypeScript�
 
 ブック、シート、セル、名前付き範囲、テーブル、数式解析・レビューの TypeScript 型は C# の `WorkbookSnapshot` から TypeGen で生成します。転送ヘッダー、HTMLレポート、数式レビュー応答、WebViewのメッセージIDもC#を基準にしています。変更時は `task web:types` で再生成し、`task web:types:check` で確認します。参照先の型を絞り込むロジックは手書きのままです。TypeGen は開発・CI 専用で、アプリのビルドや実行には不要です。
 
+アプリのヘルプは `docs/USER_GUIDE.md` から `task help:build` で生成します。見出しから目次を生成し、オフライン検索とテーマを組み込みます。生成結果は `CellTrace/Presentation/Help/UserGuide.html` に保存され、アプリに同梱されます。ガイドや `tools/CellTrace.HelpGen` のテーマ・検索を変更したら再生成し、`task help:check` で最新であることを確認してください。
+
 C#のテストはNUnitを使います。実際のWPF/WebView2でサンプルExcelの検索と数式一覧を操作するUIテストは、Windowsデスクトップで `task test:ui` を実行してください。WebView2 Runtimeが必要です。通常のテストとCIでは、デスクトップを必要としないテストだけを実行します。
 
 GitHub Actions の **Checks** は、`main` へのpushとプルリクエストで、C#テスト・生成済みJavaScriptの整合性・Web画面のスモークテストを実行します。配布用EXEの公開は行いません。

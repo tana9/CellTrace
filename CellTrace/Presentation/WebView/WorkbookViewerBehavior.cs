@@ -1,6 +1,7 @@
 using System.Windows;
 using CellTrace.Application.Workbooks;
 using CellTrace.Presentation.ViewModels;
+using CellTrace.Presentation.Views;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using Microsoft.Xaml.Behaviors;
@@ -64,6 +65,7 @@ internal sealed class WorkbookViewerBehavior : Behavior<WebView2>
         var viewer = new WorkbookWebView(AssociatedObject, new FormulaReviewCache(review));
         viewer.Messages.WorkbookDropped += path => _ = host.OpenAsync(path);
         viewer.Messages.InvalidDrop += host.Drop.ReportInvalid;
+        viewer.Messages.HelpRequested += () => (_window as MainWindow)?.ShowHelp();
         return viewer;
     }
 

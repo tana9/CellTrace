@@ -19,6 +19,16 @@ function focusSearchField(goTo: boolean) {
 }
 /** Page-wide shortcuts; returns whether the key was handled. */
 function handleViewerShortcut(e: KeyboardEvent): boolean {
+  if (e.key === 'F1' && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && !book.reportMode) {
+    const bridge =
+      typeof window === 'undefined'
+        ? undefined
+        : (window as unknown as { chrome?: { webview?: ViewerBridge } }).chrome?.webview;
+    if (bridge) {
+      bridge.postMessage(ViewerCommand.Help);
+      return true;
+    }
+  }
   if (e.key === 'Escape' && !$('history-panel').hidden) {
     closeNavigationHistory(true);
     return true;

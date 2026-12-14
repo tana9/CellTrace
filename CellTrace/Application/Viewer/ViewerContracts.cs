@@ -22,6 +22,7 @@ internal static class ViewerCommands
     public const string FormulaReview = "celltrace:formula-review";
     public const string InvalidDrop = "celltrace:invalid-drop";
     public const string WorkbookDrop = "celltrace:workbook-drop";
+    public const string Help = "celltrace:help";
 }
 
 internal static class WorkbookWireJson

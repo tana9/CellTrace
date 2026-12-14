@@ -1,6 +1,16 @@
 version: '3'
 
 tasks:
+  help:build:
+    desc: Generate the bundled HTML help from the Markdown user guide
+    cmds:
+      - dotnet run --project 'tools\CellTrace.HelpGen' -- 'docs\USER_GUIDE.md' 'CellTrace\Presentation\Help\UserGuide.html'
+
+  help:check:
+    desc: Check that the bundled HTML help is up to date
+    cmds:
+      - dotnet run --project 'tools\CellTrace.HelpGen' -- 'docs\USER_GUIDE.md' 'CellTrace\Presentation\Help\UserGuide.html' --check
+
   web:types:
     desc: Generate the TypeScript workbook contract from C#
     cmds:

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -21,7 +22,7 @@ namespace CellTrace.Tests.Presentation;
 public sealed class MainWindowUiTests
 {
     [Test]
-    public void MainWindowIsWiredThroughXamlAlone()
+    public void MainWindowRestoresPlacementAndBindsShortcuts()
     {
         RunMainWindow((window, state, placement) =>
         {
@@ -71,6 +72,93 @@ public sealed class MainWindowUiTests
             Assert.That(items[1].Visibility, Is.EqualTo(Visibility.Collapsed));
             Assert.That(items[2].Visibility, Is.EqualTo(Visibility.Collapsed));
             menu.IsOpen = false;
+        });
+    }
+
+    [Test]
+    public void HelpButtonAndF1OpenOneBundledGuide()
+    {
+        RunMainWindow(async (window, state, _) =>
+        {
+            window.HelpButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            await Idle();
+            var help = System.Windows.Application.Current.Windows.OfType<HelpWindow>().Single();
+            Assert.That(help.Owner, Is.SameAs(window));
+
+            var source = PresentationSource.FromVisual(window.Preview)!;
+            var key = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.F1)
+            {
+                RoutedEvent = Keyboard.PreviewKeyDownEvent
+            };
+            window.Preview.RaiseEvent(key);
+            Assert.That(key.Handled, Is.True);
+            Assert.That(System.Windows.Application.Current.Windows.OfType<HelpWindow>().Single(), Is.SameAs(help));
+
+            for (var i = 0; i < 100 && help.Guide.CoreWebView2 is null; i++)
+                await Task.Delay(100);
+            Assert.That(help.Guide.CoreWebView2, Is.Not.Null);
+            var browser = help.Guide.CoreWebView2!;
+            string title = "";
+            for (var i = 0; i < 100 && title != "CellTrace 操作ガイド"; i++)
+            {
+                title = JsonSerializer.Deserialize<string>(await browser.ExecuteScriptAsync("document.title")) ?? "";
+                if (title != "CellTrace 操作ガイド")
+                    await Task.Delay(100);
+            }
+            Assert.That(title, Is.EqualTo("CellTrace 操作ガイド"));
+            Assert.That(await browser.ExecuteScriptAsync("document.querySelectorAll('h2, table').length"),
+                Is.Not.EqualTo("0"));
+            Assert.That(await browser.ExecuteScriptAsync("""
+                (() => {
+                    const links = [...document.querySelectorAll('.sidebar a')];
+                    return links.length === document.querySelectorAll('#guide h2, #guide h3').length
+                        && links.every(link => document.getElementById(link.getAttribute('href').slice(1)));
+                })()
+                """), Is.EqualTo("true"), "Every generated table-of-contents link must target a heading.");
+            Assert.That(await browser.ExecuteScriptAsync("""
+                (() => {
+                    const field = document.querySelector('#help-search');
+                    field.value = 'ＩＮＤＩＲＥＣＴ';
+                    field.dispatchEvent(new Event('input'));
+                    return !document.querySelector('#search-results').hidden
+                        && document.querySelector('#guide').hidden
+                        && [...document.querySelectorAll('.result-link')].some(item => item.textContent === 'INDIRECT');
+                })()
+                """), Is.EqualTo("true"), "Search finds sections even with full-width input.");
+            Assert.That(await browser.ExecuteScriptAsync("""
+                (() => {
+                    [...document.querySelectorAll('.result-link')].find(item => item.textContent === 'INDIRECT').click();
+                    return !document.querySelector('#guide').hidden
+                        && document.querySelector('#search-results').hidden
+                        && document.activeElement.textContent === 'INDIRECT';
+                })()
+                """), Is.EqualTo("true"), "Selecting a search result opens and focuses the heading.");
+            Assert.That(await browser.ExecuteScriptAsync("""
+                (() => {
+                    const field = document.querySelector('#help-search');
+                    field.value = '存在しない検索語';
+                    field.dispatchEvent(new Event('input'));
+                    if (document.querySelectorAll('.result-link').length !== 0
+                        || !document.querySelector('#search-status').textContent.includes('ありません')) return false;
+                    document.querySelector('.sidebar a[href="#section-3"]').click();
+                    return !document.querySelector('#guide').hidden && field.value === ''
+                        && document.activeElement.textContent === 'ブックを開く';
+                })()
+                """), Is.EqualTo("true"), "An empty search result and table-of-contents navigation work.");
+            help.Close();
+
+            for (var i = 0; i < 100 && !state.IsReady; i++)
+                await Task.Delay(100);
+            Assert.That(state.IsReady, Is.True);
+            await window.Preview.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",
+                """{"type":"rawKeyDown","key":"F1","code":"F1","windowsVirtualKeyCode":112}""");
+            await window.Preview.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",
+                """{"type":"keyUp","key":"F1","code":"F1","windowsVirtualKeyCode":112}""");
+            for (var i = 0; i < 100 && !System.Windows.Application.Current.Windows.OfType<HelpWindow>().Any(); i++)
+                await Task.Delay(100);
+            var reopened = System.Windows.Application.Current.Windows.OfType<HelpWindow>().Single();
+            Assert.That(reopened, Is.Not.SameAs(help));
+            reopened.Close();
         });
     }
 
