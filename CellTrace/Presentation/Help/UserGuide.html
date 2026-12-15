@@ -138,18 +138,19 @@ code { font-family: Consolas, monospace; }
 <li class="level-3"><a href="#section-45">表示するシート</a></li>
 <li class="level-3"><a href="#section-46">コピーした数式のまとまり</a></li>
 <li class="level-3"><a href="#section-47">絞り込みと検索</a></li>
-<li class="level-3"><a href="#section-48">要確認の数式を絞り込む</a></li>
-<li class="level-3"><a href="#section-49">数式のずれをチェックする</a></li>
-<li class="level-2"><a href="#section-50">結果を人に渡す</a></li>
-<li class="level-3"><a href="#section-51">ツリーをテキストでコピーする</a></li>
-<li class="level-3"><a href="#section-52">HTMLに出力する</a></li>
-<li class="level-3"><a href="#section-53">共有する前に確かめること</a></li>
-<li class="level-2"><a href="#section-54">画面の配置を変える</a></li>
-<li class="level-2"><a href="#section-55">できないこと</a></li>
-<li class="level-2"><a href="#section-56">困ったとき</a></li>
-<li class="level-2"><a href="#section-57">キー操作一覧</a></li>
-<li class="level-2"><a href="#section-58">ヘルプの使い方</a></li>
-<li class="level-2"><a href="#section-59">設定と記録の保存場所</a></li>
+<li class="level-3"><a href="#section-48">外部ブックを使う数式を探す</a></li>
+<li class="level-3"><a href="#section-49">要確認の数式を絞り込む</a></li>
+<li class="level-3"><a href="#section-50">数式のずれをチェックする</a></li>
+<li class="level-2"><a href="#section-51">結果を人に渡す</a></li>
+<li class="level-3"><a href="#section-52">ツリーをテキストでコピーする</a></li>
+<li class="level-3"><a href="#section-53">HTMLに出力する</a></li>
+<li class="level-3"><a href="#section-54">共有する前に確かめること</a></li>
+<li class="level-2"><a href="#section-55">画面の配置を変える</a></li>
+<li class="level-2"><a href="#section-56">できないこと</a></li>
+<li class="level-2"><a href="#section-57">困ったとき</a></li>
+<li class="level-2"><a href="#section-58">キー操作一覧</a></li>
+<li class="level-2"><a href="#section-59">ヘルプの使い方</a></li>
+<li class="level-2"><a href="#section-60">設定と記録の保存場所</a></li>
 </ol>
       </details>
     </nav>
@@ -511,6 +512,7 @@ code { font-family: Consolas, monospace; }
 <li>数式かツリーの外部ブックの参照にマウスポインターを合わせると、そのファイルのフォルダーが出ます。リンクにフォルダーが記録されていないときは出ません。</li>
 </ul>
 <p>値は、このブックを最後に保存したときに一緒に保存されたものです。外部のファイルは開かないため、そのファイルが後から変わっていても反映されず、その先もたどれません。</p>
+<p>どのファイルがどの数式で使われているかは、数式一覧の「外部ブック」で調べられます。</p>
 <p>出力したHTMLには、外部ブックのフォルダーと、範囲のセルごとの値は入りません。ファイル名と、1つのセルの参照の値は入ります。</p>
 <h3 id="section-29">INDIRECT の参照先</h3>
 <p>INDIRECT は、引数に使われているセルの保存値から参照先を求めます。</p>
@@ -729,16 +731,26 @@ code { font-family: Consolas, monospace; }
 <li>絞り込み中は、件数の左右の「‹」「›」か F3／Shift＋F3 で、結果を1件ずつたどれます。ページの境目で止まらず、シートへ移動した後も続けてたどれます。番地欄の検索とは違い、先頭・末尾では折り返しません。</li>
 <li>「表示中のシート」だけを選んでいる状態は検索とみなさないので、F3 で移動する検索結果のバーは出ません。</li>
 </ul>
-<h3 id="section-48">要確認の数式を絞り込む</h3>
+<h3 id="section-48">外部ブックを使う数式を探す</h3>
+<p>別のブックを参照する数式があるブックでは、絞り込みの段に「外部ブック」が出ます。選択肢には、使っているファイルの名前と、それを使う数式の件数（ブック全体）が並びます。</p>
+<ul>
+<li>ファイルを選ぶと、「シート」が「全シート」に変わり、そのファイルを使う数式だけを表示します。その後でシートや列を選ぶと、さらに絞り込めます。</li>
+<li>「すべての外部ブック」を選ぶと、どれかの外部ブックを使う数式をまとめて表示します。</li>
+<li>同じ名前のファイルが複数あるときは、フォルダーも出ます。</li>
+<li>外部ブックの名前・テーブル・関数を使う数式と、外部ブックを指す名前を使う数式も件数に含みます。これらの値は表示できず、状態は「参照未確定」になります。</li>
+<li>INDIRECT の文字列の中で指定した外部ブックは含みません。</li>
+</ul>
+<h3 id="section-49">要確認の数式を絞り込む</h3>
 <p>「要確認のみ」をオンにすると、次のセルだけに絞り込めます。シートや列でさらに絞り込め、番地を押すとそのセルへ移動します。</p>
 <ul>
 <li>数式エラー：計算結果がエラーとして保存されている数式。0 や、エラーの文字を手入力したセルは含みません。</li>
 <li>保存値未取得：計算結果が保存されていない数式。CellTrace は再計算しないので、値は出ません。</li>
+<li>外部ブック：外部ブックの保存値を使っている数式。</li>
 <li>参照未確定：INDIRECT などで参照先が決まらない数式。参照先が固定の単なる条件分岐は含みません。</li>
 <li>数式のずれ：「数式のずれをチェック」をオンにしたときの候補（次の節）。</li>
 </ul>
 <p>サンプルで確認：集計!B15 が保存済みのエラー、設定!B6 が未取得、集計!B16 が INDIRECT による参照未確定です。</p>
-<h3 id="section-49">数式のずれをチェックする</h3>
+<h3 id="section-50">数式のずれをチェックする</h3>
 <p>数式一覧の「数式のずれをチェック」をオンにすると、入力ミスの可能性がある次のセルを探し、一覧の「状態」と表に「数式のずれ」として示します。チェックの右に候補の件数が出ます。自動で直したり再計算したりはしません。ブックを開き直すとオフに戻ります。</p>
 <ul>
 <li><strong>前後と数式が違う／数式ではなく数値</strong>：同じ列の上下の数式が同じ形なのに、そのセルだけ数式が違うか、数値が手入力されているセル。前後と同じ形にした場合の式も確認できます。動的な参照や、別シートへの複雑な参照は対象外です。手入力の数値は、数式の欄に「（数式なし）」と出して一覧に加えます。</li>
@@ -748,10 +760,10 @@ code { font-family: Consolas, monospace; }
 </ul>
 <p>SUM のチェックの対象は、同じシートのセル範囲・名前付き範囲だけを足す SUM です。別シートを参照する SUM や、SUM とほかの計算を組み合わせた式は調べません。</p>
 <p>サンプルで確認：売上明細!I5 が「前後と数式が違う」の例です。</p>
-<h2 id="section-50">結果を人に渡す</h2>
-<h3 id="section-51">ツリーをテキストでコピーする</h3>
+<h2 id="section-51">結果を人に渡す</h2>
+<h3 id="section-52">ツリーをテキストでコピーする</h3>
 <p>参照元・影響先のツリーの「テキストでコピー」を押すと、開いている部分を字下げしたテキスト（番地と保存値をタブ区切り）でコピーします。閉じた枝は含みません。検算の根拠としてメールや資料に貼るときに使います。</p>
-<h3 id="section-52">HTMLに出力する</h3>
+<h3 id="section-53">HTMLに出力する</h3>
 <p>ツールバーの「HTMLを出力…」を押すと、CellTrace と同じ画面で操作できるHTMLファイルを1つ保存します。ExcelやCellTraceがない人も、ブラウザでオフラインで見られます。</p>
 <p>出力の画面で選ぶもの：</p>
 <ul>
@@ -766,7 +778,7 @@ code { font-family: Consolas, monospace; }
 <li>数式一覧は、表の代わりに表示されます。数式のずれは、出力時に候補を含めた場合だけ表示されます。</li>
 </ul>
 <p>出力したHTMLでできないこと：元のブックを開き直す、数式のずれのチェックをやり直す、再計算、元のブックへの書き戻し。</p>
-<h3 id="section-53">共有する前に確かめること</h3>
+<h3 id="section-54">共有する前に確かめること</h3>
 <p>出力したHTMLには、ブックの値や数式が含まれます。渡す前に、出力の画面で次を確かめてください。</p>
 <ul>
 <li>含まれるセルの数（うち数式の数）が出ます。</li>
@@ -774,7 +786,7 @@ code { font-family: Consolas, monospace; }
 <li>選んだシートの中の非表示の行・列も出力されます。</li>
 <li>メモ・コメントとピン留めは出力されません。</li>
 </ul>
-<h2 id="section-54">画面の配置を変える</h2>
+<h2 id="section-55">画面の配置を変える</h2>
 <ul>
 <li>表と詳細パネルの境目をドラッグすると、幅を変えられます。ダブルクリックで元の幅に戻ります。境目を選んで←→キーでも調整できます。</li>
 <li>変えた幅と、ウィンドウの位置・大きさは、次に起動したときも引き継がれます。</li>
@@ -782,7 +794,7 @@ code { font-family: Consolas, monospace; }
 <li>ウィンドウの幅が狭いときは、表と詳細パネルが上下に並びます。「選択セルの詳細へ」と「選択セルへ戻る」で行き来できます。</li>
 <li>画面はライトモードで表示します。</li>
 </ul>
-<h2 id="section-55">できないこと</h2>
+<h2 id="section-56">できないこと</h2>
 <table>
 <thead>
 <tr>
@@ -825,7 +837,7 @@ code { font-family: Consolas, monospace; }
 </tr>
 </tbody>
 </table>
-<h2 id="section-56">困ったとき</h2>
+<h2 id="section-57">困ったとき</h2>
 <p><strong>ブックが開けない</strong></p>
 <ul>
 <li>.xls（旧形式）や .xlsb は開けません。Excelで .xlsx として保存し直してください。</li>
@@ -849,7 +861,7 @@ code { font-family: Consolas, monospace; }
 <p>CellTrace を動かすには、Windows（x64）と Microsoft Edge WebView2 Runtime が必要です。WebView2 Runtime が入っていない場合は、Microsoft のサイトからインストールしてください。.NET を別にインストールする必要はありません。</p>
 <p><strong>予期しないエラーが出た</strong></p>
 <p>エラーの記録が残ります（「設定と記録の保存場所」を参照）。不具合を報告するときは、記録ファイルを添付してください。</p>
-<h2 id="section-57">キー操作一覧</h2>
+<h2 id="section-58">キー操作一覧</h2>
 <p><strong>全体</strong></p>
 <table>
 <thead>
@@ -997,9 +1009,9 @@ code { font-family: Consolas, monospace; }
 </tr>
 </tbody>
 </table>
-<h2 id="section-58">ヘルプの使い方</h2>
+<h2 id="section-59">ヘルプの使い方</h2>
 <p>ツールバー右端の「?」か F1 で、この操作ガイドを開けます。インターネットに接続していなくても使えます。左の目次から項目へ移動でき、上の「ガイド内を検索」でキーワードを含む項目を探せます。</p>
-<h2 id="section-59">設定と記録の保存場所</h2>
+<h2 id="section-60">設定と記録の保存場所</h2>
 <ul>
 <li>ウィンドウの位置・大きさ（window.json）と、最近開いたブックの一覧（recent.json）は、<code>%LOCALAPPDATA%\CellTrace</code> に保存されます。CellTrace を終了してからこれらのファイルを削除すると、初期の状態に戻ります。</li>
 <li>予期しないエラーが起きたときは、原因を調べるための記録を <code>%LOCALAPPDATA%\CellTrace\logs\celltrace.log</code> に残します。

@@ -37,6 +37,7 @@ const formulaList = {
 };
 const formulaSheetSelect = $('formula-list-sheet');
 const formulaColumnSelect = $('formula-list-column');
+const formulaExternalSelect = $('formula-list-external');
 const formulaQuery = $('formula-list-search');
 const formulaOnlyWarnings = $('formula-list-warnings');
 function formulaListIsOpen() {
@@ -71,6 +72,9 @@ function resetFormulaList() {
     formulaQuery.value = '';
     formulaSheetSelect.replaceChildren();
     formulaColumnSelect.replaceChildren();
+    formulaExternalSelect.replaceChildren();
+    formulaExternalSelect.value = '';
+    $('formula-list-external-label').hidden = true;
     $('formula-list-rows').replaceChildren();
     searchNavigation.render();
 }

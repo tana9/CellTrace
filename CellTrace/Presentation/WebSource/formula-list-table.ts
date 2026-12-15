@@ -77,10 +77,13 @@ function refreshFormulaListReview() {
   if (!formulaList.inventory) return;
   const sheet = formulaSheetSelect.value;
   const column = formulaColumnSelect.value;
+  const external = formulaExternalSelect.value;
   refreshFormulaSheets((formulaList.inventory = buildFormulaInventory(book.sheets.values())), formulaList.scopeSheet);
   formulaSheetSelect.value = sheet;
   refreshFormulaColumns();
   formulaColumnSelect.value = column;
+  refreshFormulaExternals(formulaList.inventory);
+  formulaExternalSelect.value = external;
   const keep = formulaList.open || formulaList.docked ? inspectedCell() : formulaList.rows[formulaList.selected];
   filterFormulaList(keep ?? undefined);
 }

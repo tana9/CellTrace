@@ -26,10 +26,19 @@ interface FormulaInventory {
   sheets: Map<string, FormulaSheetRows>;
   allColumns: Map<number, FormulaColumnCount>;
   total: number;
+  /** How many formulas use each of the other workbooks, by link number, and how many use any. */
+  externals: Map<number, number>;
+  external: number;
 }
 
 function buildFormulaInventory(sheets: Iterable<ViewerSheet>): FormulaInventory {
-  const inventory: FormulaInventory = { sheets: new Map(), allColumns: new Map(), total: 0 };
+  const inventory: FormulaInventory = {
+    sheets: new Map(),
+    allColumns: new Map(),
+    total: 0,
+    externals: new Map(),
+    external: 0,
+  };
   for (const sheet of sheets) {
     const rows = formulaRows(sheet);
     const columns = new Map<number, FormulaColumnCount>();
@@ -38,6 +47,9 @@ function buildFormulaInventory(sheets: Iterable<ViewerSheet>): FormulaInventory 
       if (!row.item.formula) continue;
       countFormulaColumn(columns, row);
       countFormulaColumn(inventory.allColumns, row);
+      const externals = row.item.analysis?.externalBooks ?? [];
+      if (externals.length) inventory.external++;
+      for (const n of externals) inventory.externals.set(n, (inventory.externals.get(n) ?? 0) + 1);
     }
     const formulas = rows.filter(row => row.item.formula).length;
     inventory.total += formulas;

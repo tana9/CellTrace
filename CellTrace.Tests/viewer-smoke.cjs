@@ -1989,6 +1989,39 @@ console.log('PASS: the reference tree copies as indented text');
 }
 console.log('PASS: other workbooks\' cells show with their kept values');
 {
+ // The formula list names the files the workbook uses, with the whole workbook's counts, and shows one file's formulas.
+ const list=id=>elements['formula-list-'+id];
+ const options=()=>list('external').children.map(o=>o.textContent);
+ const shown=()=>run("formulaList.rows.map(r=>r.sheet+'!'+r.addr).join(',')");
+ const choose=(id,value)=>{list(id).value=value;list(id).change();};
+ elements['workbook-view-formulas'].click();
+ a.equal(list('external-label').hidden,true,'no other workbooks: nothing to choose');
+ const kept='外部ブックの値は、このブックに保存されたものです（外部のファイルは開いていません）';
+ const f=(address,externalBooks,reasons=[kept])=>({address,formula:'=X'+address,value:'1',valueType:'Number',valueState:'cached',analysis:{refs:[],warnings:reasons,unresolvedReferences:reasons,externalBooks}});
+ const data={sheets:[{name:'S',mergedRanges:[],cells:[f('A1',[1]),f('A2',undefined,[]),f('A3',[1,2])]},
+  {name:'T',mergedRanges:[],cells:[f('A1',[3]),f('A2',[1],['外部ブック「売上.xlsx」の名前は未対応'])]}],
+  externalBooks:[{number:1,name:'売上.xlsx',folder:'C:\\共有',sheets:[]},{number:2,name:'原価.xlsx',sheets:[]},{number:3,name:'売上.xlsx',folder:'D:\\旧',sheets:[]}]};
+ run(`loadWorkbook(${JSON.stringify(data)})`);
+ elements['workbook-view-formulas'].click();
+ a.equal(list('external-label').hidden,false);
+ a.deepEqual([...options()].sort(),['指定なし','すべての外部ブック（4件）','原価.xlsx（1件）','売上.xlsx・C:\\共有（3件）','売上.xlsx・D:\\旧（1件）'].sort());
+ a.equal(shown(),'S!A1,S!A2,S!A3','the list still starts on the sheet being viewed');
+ choose('external','1');
+ a.equal(list('sheet').value,'','choosing a file shows every sheet');a.equal(shown(),'S!A1,S!A3,T!A2');
+ a.equal(run('hasFormulaMatchSearch()'),true,'F3 steps through the file\'s formulas');
+ choose('sheet','T');a.equal(shown(),'T!A2','the sheet can be narrowed again');a.equal(list('external').value,'1');
+ choose('external','any');a.equal(shown(),'S!A1,S!A3,T!A1,T!A2');
+ a.deepEqual([...run('formulaList.rows.map(r=>formulaListIssues(r).join())')],['外部ブック','外部ブック','外部ブック','参照未確定']);
+ run("showCellInFormulaList(state('S','A2'))");
+ a.equal(list('external').value,'','a formula the filter would hide clears it');a.ok(shown().includes('S!A2'));
+ // A report without folders tells files of one name apart by number.
+ run(`loadWorkbook(${JSON.stringify({...data,externalBooks:data.externalBooks.map(({folder,...b})=>b)})},0,{includeReview:false})`);
+ elements['workbook-view-formulas'].click();
+ a.ok(options().includes('売上.xlsx・[3]（1件）'),options().join());
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: the formula list finds the formulas that use another workbook');
+{
  // A loop names the other cells in it, on any sheet, and links to them.
  const picked=[];ctx.picked=picked;
  run("renderReviewDetail('集計',{address:'B2',kind:'circularReference',expectedFormula:'',above:'',below:'',cells:['明細!C3','O!Brien!A1']},c=>picked.push(c))");

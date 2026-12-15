@@ -36,7 +36,7 @@ internal sealed class ExportWorkbookReport(IWorkbookReportWriter writer, ReviewW
     private static WorkbookSnapshot ReportContent(WorkbookSnapshot workbook) => workbook with
     {
         FileName = Path.GetFileName(workbook.FileName),
-        ExternalBooks = null,
+        ExternalBooks = ExternalBookNames(workbook),
         Sheets = [.. workbook.Sheets.Select(sheet => sheet with
         {
             Tables = null,
@@ -45,4 +45,16 @@ internal sealed class ExportWorkbookReport(IWorkbookReportWriter writer, ReviewW
                 .Select(cell => cell with { Annotations = null })]
         })]
     };
+
+    /// <summary>The names of the other workbooks the report's own formulas use, for its formula list.</summary>
+    private static ExternalBookSnapshot[]? ExternalBookNames(WorkbookSnapshot workbook)
+    {
+        var used = workbook.Sheets.SelectMany(sheet => sheet.Cells)
+            .SelectMany(cell => cell.Analysis?.ExternalBooks ?? [])
+            .ToHashSet();
+        return used.Count == 0
+            ? null
+            : [.. (workbook.ExternalBooks ?? []).Where(book => used.Contains(book.Number))
+                .Select(book => book with { Folder = null, Sheets = [] })];
+    }
 }

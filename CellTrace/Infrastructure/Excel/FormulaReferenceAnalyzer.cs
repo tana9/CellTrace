@@ -100,7 +100,8 @@ internal sealed class FormulaReferenceAnalyzer
         return new([.. references.Distinct()], [.. warnings], found.Operands.Count == 0 ? null : [.. found.Operands],
             isStaticSum, unresolved, found.Ifs.Count == 0 ? null : [.. found.Ifs.Select(i => i.Build(resolve))],
             Externals: found.Externals.Count == 0 ? null : [.. found.Externals.Distinct()],
-            RefsOutsideIfs: found.Ifs.Count == 0 ? null : [.. found.OutsideIfs.Distinct()]);
+            RefsOutsideIfs: found.Ifs.Count == 0 ? null : [.. found.OutsideIfs.Distinct()],
+            ExternalBooks: found.Books.Count == 0 ? null : [.. found.Books]);
     }
 
     /// <summary>
@@ -109,6 +110,8 @@ internal sealed class FormulaReferenceAnalyzer
     /// </summary>
     private FormulaNode Resolve(Source source, FormulaNode node, ref bool canSubstitute, bool acceptsText, Findings found)
     {
+        if (node.Book is { } book)
+            found.Books.Add(book);
         switch (node.Kind)
         {
             case FormulaNodeKind.Reference:
@@ -116,6 +119,11 @@ internal sealed class FormulaReferenceAnalyzer
                 break;
             case FormulaNodeKind.Name:
                 _names.Add(node.Text!, node.Sheet ?? source.Sheet, found.References, found.Warnings);
+                foreach (var named in _names.ExternalBooks(node.Text!, node.Sheet ?? source.Sheet))
+                {
+                    found.Books.Add(named);
+                    found.Warnings.Add($"外部ブック「{BookName(named)}」を参照する名前は未対応");
+                }
                 break;
             case FormulaNodeKind.StructuredColumn:
                 node = ResolveTable(source, node, found);
@@ -127,7 +135,7 @@ internal sealed class FormulaReferenceAnalyzer
                 canSubstitute &= ExcelFunctions.UsesOnlyValues(ExcelFunctions.ShortName(node.Text!));
                 break;
             case FormulaNodeKind.Unsupported:
-                found.Warnings.Add(node.Text!);
+                found.Warnings.Add(node.Book is { } other ? $"外部ブック「{BookName(other)}」の{node.Text}は未対応" : node.Text!);
                 canSubstitute = false;
                 break;
             case FormulaNodeKind.SheetSpanReference:
@@ -151,13 +159,16 @@ internal sealed class FormulaReferenceAnalyzer
     {
         if (SheetAreas.Bounds(node.Area) is not { } area)
             return null;
-        var number = int.Parse(node.Text!, System.Globalization.CultureInfo.InvariantCulture);
+        var number = node.Book!.Value;
         var link = _externalBooks.GetValueOrDefault(number);
         // A range's values are sent once with the workbook, not with every formula that refers to it.
         var value = area.R1 == area.R2 && area.C1 == area.C2 ? link?.Value(node.Sheet!, area.Label) : null;
-        return new(link?.FileName ?? "[" + number + "]", node.Sheet!, area.Label, number,
+        return new(BookName(number), node.Sheet!, area.Label, number,
             area.R1, area.R2, area.C1, area.C2, value?.Text, value?.Type);
     }
+
+    /// <summary>The linked file's name, or its number as written when the workbook does not say it.</summary>
+    private string BookName(int number) => _externalBooks.GetValueOrDefault(number)?.FileName ?? "[" + number + "]";
 
     /// <summary>The one reference a cell, range, name or table reference stands for; null if it cannot be resolved.</summary>
     private FormulaReference? ResolveAlone(Source source, FormulaNode node)
@@ -264,6 +275,7 @@ internal sealed class FormulaReferenceAnalyzer
         /// <summary>References written outside every IF, once for each time.</summary>
         public List<FormulaReference> OutsideIfs { get; } = [];
         public List<ExternalCellReference> Externals { get; } = [];
+        public SortedSet<int> Books { get; } = [];
         public bool Conditional { get; set; }
     }
 

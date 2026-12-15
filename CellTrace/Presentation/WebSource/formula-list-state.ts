@@ -45,6 +45,7 @@ const formulaList = {
 
 const formulaSheetSelect = $('formula-list-sheet') as HTMLSelectElement;
 const formulaColumnSelect = $('formula-list-column') as HTMLSelectElement;
+const formulaExternalSelect = $('formula-list-external') as HTMLSelectElement;
 const formulaQuery = $('formula-list-search') as HTMLInputElement;
 const formulaOnlyWarnings = $('formula-list-warnings') as HTMLInputElement;
 
@@ -80,6 +81,9 @@ function resetFormulaList(): void {
   formulaQuery.value = '';
   formulaSheetSelect.replaceChildren();
   formulaColumnSelect.replaceChildren();
+  formulaExternalSelect.replaceChildren();
+  formulaExternalSelect.value = '';
+  $('formula-list-external-label').hidden = true;
   $('formula-list-rows').replaceChildren();
   searchNavigation.render();
 }

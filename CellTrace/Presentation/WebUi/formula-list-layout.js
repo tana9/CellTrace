@@ -60,6 +60,7 @@ function showFormulaList() {
         // Built on first open: a workbook that never shows the list never pays for it.
         refreshFormulaSheets((formulaList.inventory = buildFormulaInventory(book.sheets.values())), here().sheet);
         refreshFormulaColumns();
+        refreshFormulaExternals(formulaList.inventory);
         filterFormulaList(here());
     }
     else if (!followFormulaScope(here())) {

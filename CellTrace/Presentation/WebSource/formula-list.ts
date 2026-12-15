@@ -83,6 +83,7 @@ function hasFormulaMatchSearch(): boolean {
       // Following the sheet being viewed is where the list starts, not a search to step through with F3.
       (!!formulaSheetSelect.value && !followsCurrentSheet()) ||
       !!formulaColumnSelect.value ||
+      !!formulaExternalSelect.value ||
       formulaOnlyWarnings.checked)
   );
 }

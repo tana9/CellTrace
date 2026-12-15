@@ -51,14 +51,45 @@ function refreshFormulaColumns() {
     }));
     formulaColumnSelect.value = '';
 }
+/** The external filter's value for formulas that use any other workbook. */
+const formulaAnyExternal = 'any';
+/** The other workbooks the formulas use, with their counts in the whole workbook; hidden when there are none. */
+function refreshFormulaExternals(inventory) {
+    const label = (n) => book.externals.get(n)?.name ?? '[' + n + ']';
+    const numbers = [...inventory.externals.keys()].sort((a, b) => label(a).localeCompare(label(b), 'ja') || a - b);
+    $('formula-list-external-label').hidden = !numbers.length;
+    formulaExternalSelect.replaceChildren(formulaListOption('', '指定なし'), formulaListOption(formulaAnyExternal, 'すべての外部ブック（' + formulaCountText(inventory.external) + '件）'), ...numbers.map(n => {
+        const name = label(n);
+        const folder = book.externals.get(n)?.folder;
+        // Files of one name in different folders are told apart by the folder, or by the link's number without one.
+        const shared = numbers.some(other => other !== n && label(other) === name);
+        const where = shared ? '・' + (folder ?? '[' + n + ']') : '';
+        const option = formulaListOption(String(n), (name.startsWith('[') ? name + ' ファイル名不明' : name) +
+            where +
+            '（' +
+            formulaCountText(inventory.externals.get(n)) +
+            '件）');
+        if (folder)
+            option.title = folder;
+        return option;
+    }));
+    formulaExternalSelect.value = '';
+}
+function usesExternal(row, external) {
+    const books = row.item.analysis?.externalBooks ?? [];
+    return external === formulaAnyExternal ? books.length > 0 : books.includes(Number(external));
+}
 function formulaListIssues(row) {
     const flags = [];
     if (row.item.valueType === 'Error')
         flags.push('数式エラー');
     if (row.item.valueState === 'missingCache')
         flags.push('未取得');
-    if (row.item.analysis?.unresolvedReferences?.length)
+    const reasons = row.item.analysis?.unresolvedReferences ?? [];
+    if (reasons.some(reason => traceGapKind(reason) !== 'external'))
         flags.push('参照未確定');
+    else if (reasons.length)
+        flags.push('外部ブック');
     if (review.enabled && book.sheets.get(norm(row.sheet))?.reviewByAddress.has(row.addr))
         flags.push('数式のずれ');
     return flags;
@@ -70,9 +101,10 @@ function formulaListFilter() {
         column: Number(formulaColumnSelect.value),
         query: foldFormulaQuery(formulaQuery.value.trim()),
         warningsOnly: formulaOnlyWarnings.checked,
+        external: formulaExternalSelect.value,
     };
 }
-/** The rows that pass the sheet, column, text and warnings filters. */
+/** The rows that pass the sheet, column, other workbook, text and warnings filters. */
 function matchingFormulaRows(inventory, filter) {
     const sheet = inventory?.sheets.get(filter.sheet);
     // A named sheet without formulas has no rows; only '' stands for every sheet.
@@ -81,6 +113,8 @@ function matchingFormulaRows(inventory, filter) {
     for (const group of groups)
         for (const row of group.rows) {
             if (filter.column && row.column !== filter.column)
+                continue;
+            if (filter.external && !usesExternal(row, filter.external))
                 continue;
             if (filter.query && !row.searchText.includes(filter.query))
                 continue;
@@ -128,6 +162,7 @@ function showCellInFormulaList(target) {
         refreshFormulaColumns();
         formulaQuery.value = '';
         formulaOnlyWarnings.checked = false;
+        formulaExternalSelect.value = '';
         filterFormulaList(target);
     }
     const row = formulaList.indexOf.get(id);
@@ -155,5 +190,13 @@ formulaSheetSelect.addEventListener('change', () => {
     applyFormulaFilters();
 });
 formulaColumnSelect.addEventListener('change', applyFormulaFilters);
+// The counts are the whole workbook's, so choosing a file shows every sheet; the sheet can then be narrowed again.
+formulaExternalSelect.addEventListener('change', () => {
+    if (formulaExternalSelect.value && formulaSheetSelect.value) {
+        formulaSheetSelect.value = '';
+        refreshFormulaColumns();
+    }
+    applyFormulaFilters();
+});
 formulaQuery.addEventListener('input', applyFormulaFilters);
 formulaOnlyWarnings.addEventListener('change', applyFormulaFilters);

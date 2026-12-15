@@ -2,11 +2,15 @@ using System.Text.Json.Serialization;
 
 namespace CellTrace.Domain.Workbooks;
 
+/// <param name="ExternalBooks">
+/// The numbers of the other workbooks the formula uses in any way, also through a name or a table whose cells are not found.
+/// </param>
 internal sealed record FormulaAnalysis(
     FormulaReference[] Refs, string[] Warnings, FormulaOperand[]? Operands = null, bool HasStaticSumRanges = false,
     string[]? UnresolvedReferences = null, IfAnalysis[]? Ifs = null, LookupCall[]? Lookups = null,
     ExternalCellReference[]? Externals = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormulaReference[]? RefsOutsideIfs = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormulaReference[]? RefsOutsideIfs = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[]? ExternalBooks = null);
 
 /// <param name="Test">The condition in a form the viewer can test against saved values, when it is one.</param>
 /// <param name="Whole">The IF is the whole formula, so its result is the cell's saved value.</param>

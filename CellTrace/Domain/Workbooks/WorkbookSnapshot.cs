@@ -3,7 +3,7 @@ namespace CellTrace.Domain.Workbooks;
 /// <param name="ManualCalculation">
 /// Excel was set to calculate only on request when the workbook was saved, so saved results may predate their inputs.
 /// </param>
-/// <param name="ExternalBooks">The other workbooks the formulas refer to. Reports leave them out.</param>
+/// <param name="ExternalBooks">The other workbooks the formulas refer to. A report has only their names.</param>
 internal sealed record WorkbookSnapshot(
     string FileName, SheetSnapshot[] Sheets, NameSnapshot[] Names, string DefaultFontName = "Calibri", double DefaultFontSize = 11,
     bool ManualCalculation = false, ExternalBookSnapshot[]? ExternalBooks = null);

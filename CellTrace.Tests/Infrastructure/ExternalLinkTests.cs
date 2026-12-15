@@ -62,11 +62,50 @@ public sealed class ExternalLinkTests
             Assert.That(html, Does.Contain("売上 2026.xlsx"));
             Assert.That(html, Does.Not.Contain("共有\""));
             Assert.That(html, Does.Not.Contain("987654"));
-            Assert.That(html, Does.Not.Contain("\"externalBooks\""));
+            Assert.That(html, Does.Contain("\"externalBooks\":[{\"number\":1,\"name\":\"売上 2026.xlsx\",\"sheets\":[]}]"));
         }
         finally
         {
             File.Delete(filename);
+            File.Delete(report);
+        }
+    }
+
+    [Test]
+    public async Task TellsWhichWorkbooksAFormulaUsesAlsoWhereItsCellsAreNotFound()
+    {
+        var links = new Dictionary<int, ExternalWorkbookLink>
+        {
+            [1] = new("売上.xlsx", @"C:\共有", new Dictionary<string, IReadOnlyDictionary<string, ExternalCellValue>>())
+        };
+        var analyzer = new FormulaReferenceAnalyzer(["集計"],
+            [new("単価", null, "=[1]Data!$B$3"), new("税率", null, "0.1")], externalBooks: links);
+        int[]? Books(string formula) => analyzer.Analyze(formula, "集計").ExternalBooks;
+        Assert.That(Books("=[1]Data!B3+[2]X!A1+[1]Data!B4"), Is.EqualTo([1, 2]));
+        Assert.That(Books("=[1]!Rate*2"), Is.EqualTo([1]));
+        Assert.That(Books("=SUM([2]!Sales[金額])"), Is.EqualTo([2]));
+        Assert.That(Books("=単価*2"), Is.EqualTo([1]), "through a name of this workbook");
+        Assert.That(Books("=A1*税率"), Is.Null);
+        Assert.That(analyzer.Analyze("=[1]!Rate", "集計").UnresolvedReferences, Is.EqualTo(["外部ブック「売上.xlsx」の名前は未対応"]));
+        Assert.That(analyzer.Analyze("=単価", "集計").UnresolvedReferences, Does.Contain("外部ブック「売上.xlsx」を参照する名前は未対応"));
+
+        // A report names only the files its own sheets use.
+        CellSnapshot Cell(string formula) => new("A1", formula, "1", CellValueType.Number, CellValueState.Cached, "", 0,
+            Analysis: analyzer.Analyze(formula, "集計"));
+        var workbook = new WorkbookSnapshot("a.xlsx",
+            [new("集計", [Cell("=[1]Data!B3")], []), new("内部", [Cell("=[2]X!A1")], [])], [],
+            ExternalBooks: [new(1, "売上.xlsx", @"C:\共有", []), new(2, "人事.xlsx", null, [])]);
+        var report = Path.Combine(Path.GetTempPath(), $"CellTrace-{Guid.NewGuid():N}.html");
+        try
+        {
+            await new ExportWorkbookReport(new HtmlWorkbookReportWriter(), new ReviewWorkbook(new FormulaPatternReview()))
+                .ExecuteAsync(report, workbook, new(WorkbookReportScope.SelectedSheets, false, ["集計"]));
+            var html = File.ReadAllText(report);
+            Assert.That(html, Does.Contain("売上.xlsx"));
+            Assert.That(html, Does.Not.Contain("人事.xlsx"));
+        }
+        finally
+        {
             File.Delete(report);
         }
     }

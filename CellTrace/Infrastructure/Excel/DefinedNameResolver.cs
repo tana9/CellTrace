@@ -45,6 +45,21 @@ internal sealed class DefinedNameResolver(IEnumerable<NameSnapshot> definedNames
         warnings.Add("固定のセル範囲ではない名前: " + definition.Name);
     }
 
+    /// <summary>The numbers of the other workbooks the name's definition uses, such as 1 for =[1]Data!$B$3.</summary>
+    public IEnumerable<int> ExternalBooks(string name, string scope)
+    {
+        if (Definition(name, scope) is not { } definition || Parse(definition) is not { } parsed)
+            yield break;
+        var stack = new Stack<FormulaNode>([parsed]);
+        while (stack.TryPop(out var node))
+        {
+            if (node.Book is { } book)
+                yield return book;
+            foreach (var child in node.Children ?? [])
+                stack.Push(child);
+        }
+    }
+
     /// <summary>The name as seen from <paramref name="scope"/>: the sheet's own name first, then the workbook's.</summary>
     private NameSnapshot? Definition(string name, string scope)
     {
