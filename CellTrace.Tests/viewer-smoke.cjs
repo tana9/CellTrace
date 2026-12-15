@@ -2012,7 +2012,13 @@ console.log('PASS: other workbooks\' cells show with their kept values');
  choose('sheet','T');a.equal(shown(),'T!A2','the sheet can be narrowed again');a.equal(list('external').value,'1');
  choose('external','any');a.equal(shown(),'S!A1,S!A3,T!A1,T!A2');
  a.deepEqual([...run('formulaList.rows.map(r=>formulaListIssues(r).join())')],['外部ブック','外部ブック','外部ブック','参照未確定']);
- run("showCellInFormulaList(state('S','A2'))");
+ // Without a file the list goes back to the sheet from before, unless another was chosen since.
+ choose('sheet',':current');choose('external','1');choose('external','3');a.equal(list('sheet').value,'');
+ run("go(state('T','A1'))");
+ choose('external','');a.equal(shown(),'T!A1,T!A2','following the sheet again, the one now viewed');
+ choose('external','1');choose('sheet','S');choose('external','');a.equal(list('sheet').value,'S','a sheet chosen since stays');
+ choose('external','any');
+ run("go(state('S','A2'));showCellInFormulaList(state('S','A2'))");
  a.equal(list('external').value,'','a formula the filter would hide clears it');a.ok(shown().includes('S!A2'));
  // A report without folders tells files of one name apart by number.
  run(`loadWorkbook(${JSON.stringify({...data,externalBooks:data.externalBooks.map(({folder,...b})=>b)})},0,{includeReview:false})`);
@@ -2021,6 +2027,44 @@ console.log('PASS: other workbooks\' cells show with their kept values');
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: the formula list finds the formulas that use another workbook');
+{
+ // Another workbook's cells stand where they are written in an IF; the unused branch is dimmed and closed.
+ const f='=IF([1]D!A1="済",[1]D!B1,IF(C1>0,[1]D!B2,[1]D!B3))+[1]D!B4+[1]D!B1';
+ const x=(address,value)=>({book:'売上.xlsx',sheet:'D',address,number:1,r1:+address.slice(1),r2:+address.slice(1),c1:address[0]==='A'?1:2,c2:address[0]==='A'?1:2,value,valueType:address[0]==='A'?'Text':'Number'});
+ const all=[x('A1','済'),x('B1','10'),x('B2','20'),x('B3','30'),x('B4','40')];
+ const operands=[...f.matchAll(/\[1\]D!([AB]\d)/g)].map(m=>({start:m.index,length:m[0].length,external:all.find(e=>e.address===m[1])}));
+ const part=text=>{const start=f.indexOf(text),length=text.length;return {start,length,refs:text.includes('C1')?[{sheet:'S',addr:'C1',r1:1,r2:1,c1:3,c2:3}]:[],operands:operands.filter(o=>o.start>=start&&o.start<start+length)};};
+ const inner='IF(C1>0,[1]D!B2,[1]D!B3)',outer=f.slice(1,f.indexOf(inner)+inner.length+1);
+ const ifs=[{start:1,length:outer.length,condition:part('[1]D!A1="済"'),whenTrue:part('[1]D!B1'),whenFalse:{...part(inner),ownRefs:[]},
+   test:{op:'=',values:[{literal:'1'},{literal:'1'}]}},
+  {start:f.indexOf(inner),length:inner.length,condition:part('C1>0'),whenTrue:part('[1]D!B2'),whenFalse:part('[1]D!B3')}];
+ const c1={sheet:'S',addr:'C1',r1:1,r2:1,c1:3,c2:3};
+ run(`loadWorkbook(${JSON.stringify({sheets:[{name:'S',mergedRanges:[],cells:[{address:'C1',value:'5',valueType:'Number',valueState:'input'},
+  {address:'A1',formula:f,value:'60',valueType:'Number',valueState:'cached',analysis:{refs:[c1],refsOutsideIfs:[],warnings:[],operands,ifs,externals:[...all,x('B9','90')]}}]}]})})`);
+ run("go(state('S','A1'),{record:false})");
+ const lines=()=>treeText().split('\n').slice(1).map(l=>l.replace('[売上.xlsx]D!','@').replace('（外部ブック）','').replace(/\t.*/,m=>m.includes('使われない')?' 薄':''));
+ const top=lines().filter(l=>/^  \S/.test(l)).map(l=>l.trim());
+ a.equal(top[0].startsWith('IF（'),true);
+ a.deepEqual(top.slice(1),['@B4','@B1','@B9'],'outside the IF: those written there, and one with no place');
+ a.deepEqual(lines().filter(l=>/^ {4,}/.test(l)).map(l=>l.slice(4)),['条件','  @A1','真の場合','  @B1','偽の場合 薄'],treeText());
+ elements['trace-tree'].all().filter(n=>n.className==='trace-toggle'&&n.attrs['aria-label']==='参照を展開：偽の場合')[0].click();
+ const opened=lines().map(l=>l.trim());
+ a.ok(opened.includes('@B2')&&opened.includes('@B3'),treeText());
+ a.equal(opened.filter(l=>l==='@B2').length,1,'a nested IF\'s cells are not repeated in the branch around it');
+ run('loadWorkbook(workbook)');
+}
+{
+ // A name for another workbook's cell keeps its name, shows the kept value and says which cell it is.
+ const named={book:'売上.xlsx',sheet:'Data',address:'B3',number:1,r1:3,r2:3,c1:2,c2:2,value:'120',valueType:'Number',alias:'単価'};
+ const operands=[{start:1,length:2,external:named}];
+ a.equal(run(`writtenFormula('=単価*2',${JSON.stringify(operands)})`),'=単価*2');
+ a.equal(run(`formulaValueParts('=単価*2',${JSON.stringify(operands)},()=>undefined).map(p=>p.text).join('')`),'=120*2');
+ run(`loadWorkbook(${JSON.stringify({sheets:[{name:'S',mergedRanges:[],cells:[{address:'A1',formula:'=単価*2',value:'240',valueType:'Number',valueState:'cached',analysis:{refs:[],warnings:[],operands,externals:[named]}}]}]})})`);
+ run("go(state('S','A1'),{record:false})");
+ a.ok(treeText().includes('単価 → [売上.xlsx]Data!B3（外部ブック）\t120'),treeText());
+ run('loadWorkbook(workbook)');
+}
+console.log('PASS: another workbook\'s cells show in the part of the IF that uses them, also through a name');
 {
  // A loop names the other cells in it, on any sheet, and links to them.
  const picked=[];ctx.picked=picked;

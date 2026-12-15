@@ -169,6 +169,17 @@ const ifCaution = 'IFの分岐は保存値からの推定で、Excelが実際に
 function ifOwnReferences(part) {
     return (part.ownRefs ?? part.refs).flatMap(ifReference);
 }
+/** Other workbooks' cells written in some of the formula's operands, each once, without those inside the IFs given. */
+function ifExternals(operands, inner) {
+    const found = new Map();
+    for (const { start, external } of operands ?? [])
+        if (external && !inner.some(it => it.start <= start && start < it.start + it.length))
+            found.set(ifExternalKey(external), external);
+    return [...found.values()];
+}
+function ifExternalKey(x) {
+    return x.number + '|' + norm(x.sheet) + '!' + x.address + '|' + (x.alias ?? '');
+}
 /** How a reference is told apart from another: its name, sheet and address. */
 function ifRefKey(ref) {
     return (ref.alias ?? '') + '|' + (ref.sheet ?? '').toUpperCase() + '!' + (ref.addr ?? '');

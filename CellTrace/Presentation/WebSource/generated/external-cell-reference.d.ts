@@ -16,4 +16,5 @@ export interface ExternalCellReference {
   c2: number;
   value?: string;
   valueType?: CellValueType;
+  alias?: string;
 }

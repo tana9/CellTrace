@@ -45,19 +45,35 @@ internal sealed class DefinedNameResolver(IEnumerable<NameSnapshot> definedNames
         warnings.Add("固定のセル範囲ではない名前: " + definition.Name);
     }
 
-    /// <summary>The numbers of the other workbooks the name's definition uses, such as 1 for =[1]Data!$B$3.</summary>
-    public IEnumerable<int> ExternalBooks(string name, string scope)
+    /// <summary>The fixed cell or range of another workbook the name stands for, as in =[1]Data!$B$3, and the name.</summary>
+    public (FormulaNode Node, string Alias)? External(string name, string scope) =>
+        areas.Contains(scope) && Definition(name, scope) is { } definition
+        && Parse(definition) is { Kind: FormulaNodeKind.ExternalReference } parsed
+        && IsFixed(parsed.Area.First) && IsFixed(parsed.Area.Second)
+            ? (parsed, definition.Name)
+            : null;
+
+    /// <summary>
+    /// The numbers of the other workbooks the name's definition uses, such as 1 for =[1]Data!$B$3, also through the
+    /// names used in it.
+    /// </summary>
+    public IReadOnlySet<int> ExternalBooks(string name, string scope)
     {
-        if (Definition(name, scope) is not { } definition || Parse(definition) is not { } parsed)
-            yield break;
-        var stack = new Stack<FormulaNode>([parsed]);
+        var books = new SortedSet<int>();
+        var seen = new HashSet<NameSnapshot>();
+        var stack = new Stack<FormulaNode>([new(FormulaNodeKind.Name, name)]);
         while (stack.TryPop(out var node))
         {
             if (node.Book is { } book)
-                yield return book;
+                books.Add(book);
+            // Each definition once: names can refer to each other in a circle.
+            if (node.Kind == FormulaNodeKind.Name && Definition(node.Text!, node.Sheet ?? scope) is { } definition
+                && seen.Add(definition) && Parse(definition) is { } parsed)
+                stack.Push(parsed);
             foreach (var child in node.Children ?? [])
                 stack.Push(child);
         }
+        return books;
     }
 
     /// <summary>The name as seen from <paramref name="scope"/>: the sheet's own name first, then the workbook's.</summary>

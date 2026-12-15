@@ -104,7 +104,9 @@ internal sealed record LookupArgument(
 /// </summary>
 /// <param name="Book">The file's name, or the number as written, such as [1], when the workbook does not say it.</param>
 /// <param name="Number">The link's number in the formula; a range's values are in the workbook's external book of that number.</param>
+/// <param name="Alias">The defined name of this workbook the formula uses for it, when it is not written directly.</param>
 internal sealed record ExternalCellReference(
     string Book, string Sheet, string Address, int Number, int R1, int R2, int C1, int C2,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CellValueType? ValueType = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CellValueType? ValueType = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Alias = null);

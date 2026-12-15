@@ -33,7 +33,10 @@ internal static class IfConditions
         return Value(node, resolve) is { } single ? new("VALUE", Values: [single]) : null;
     }
 
-    /// <summary>A constant, one cell, or a lookup call; null for a range or anything calculated.</summary>
+    /// <summary>
+    /// A constant, one cell, or a lookup call; null for a range or anything calculated. Another workbook's cell is
+    /// given as a constant, the value kept for it, since the viewer has no such cell to read.
+    /// </summary>
     internal static LookupArgument? Value(FormulaNode node, Func<FormulaNode, FormulaReference?> resolve) =>
         FormulaLookups.Argument(node, resolve) switch
         {

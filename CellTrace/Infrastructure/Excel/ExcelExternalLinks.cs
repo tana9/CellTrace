@@ -66,18 +66,49 @@ internal static class ExcelExternalLinks
     {
         if (link.Values.GetValueOrDefault(sheet) is not { } values)
             return null;
-        var areas = references.Select(x => (x.R1, x.R2, x.C1, x.C2)).Distinct().ToArray();
+        // Formulas copied down a column each refer to a range of their own, but to few different sets of columns.
+        var areas = references.GroupBy(x => (x.C1, x.C2))
+            .Select(group => (Columns: group.Key, Rows: new RowSpans(group.Select(x => (x.R1, x.R2)))))
+            .ToArray();
         var cells = new List<CellSnapshot>();
         foreach (var (address, value) in values)
         {
             if (!CellPoint.TryParse(address, out var point)
-                || !areas.Any(a => a.R1 <= point.Row && point.Row <= a.R2 && a.C1 <= point.Column && point.Column <= a.C2))
+                || !areas.Any(a => a.Columns.C1 <= point.Column && point.Column <= a.Columns.C2 && a.Rows.Contains(point.Row)))
                 continue;
             if (!budget.Take(value.Text.Length))
                 return new(sheet, [.. cells], CellsOmitted: true);
             cells.Add(new(point.ToA1(), null, value.Text, value.Type, CellValueState.Cached, "", 0));
         }
         return new(sheet, [.. cells]);
+    }
+
+    /// <summary>The rows some ranges cover together, as spans in order that do not touch, to be searched quickly.</summary>
+    private sealed class RowSpans
+    {
+        private readonly List<int> _first = [];
+        private readonly List<int> _last = [];
+
+        public RowSpans(IEnumerable<(int First, int Last)> spans)
+        {
+            foreach (var (first, last) in spans.Order())
+            {
+                if (_last.Count > 0 && first <= _last[^1] + 1)
+                    _last[^1] = Math.Max(_last[^1], last);
+                else
+                {
+                    _first.Add(first);
+                    _last.Add(last);
+                }
+            }
+        }
+
+        public bool Contains(int row)
+        {
+            var i = _first.BinarySearch(row);
+            // Not a first row: the span before where it would go is the only one that can hold it.
+            return i >= 0 || ~i > 0 && row <= _last[~i - 1];
+        }
     }
 
     /// <summary>What is left of <see cref="WorkbookLimits.MaximumExternalCells"/> and the length limit.</summary>

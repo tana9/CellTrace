@@ -42,7 +42,8 @@ function externalParts(original, operand, external) {
 /** [1]Data!$B$3 as Excel shows it while the other workbook is closed, without the folder: [売上.xlsx]Data!$B$3. */
 function externalReferenceText(original, external) {
     // A link that does not say its file is named by its number, as it is written.
-    if (external.book.startsWith('['))
+    // A name of this workbook is left as it is.
+    if (external.alias != null || external.book.startsWith('['))
         return original;
     const name = '[' + external.book + ']' + external.sheet;
     const plain = /^[\p{L}\p{N}_.[\]]+$/u.test(name);

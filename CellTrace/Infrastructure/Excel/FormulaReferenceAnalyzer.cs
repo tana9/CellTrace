@@ -117,12 +117,16 @@ internal sealed class FormulaReferenceAnalyzer
             case FormulaNodeKind.Reference:
                 _areas.Add(node.Sheet ?? source.Sheet, node.Area, null, found.References, found.Warnings);
                 break;
+            case FormulaNodeKind.Name when _names.External(node.Text!, node.Sheet ?? source.Sheet) is { } named:
+                found.Books.Add(named.Node.Book!.Value);
+                AddExternal(named.Node, named.Alias, found);
+                break;
             case FormulaNodeKind.Name:
                 _names.Add(node.Text!, node.Sheet ?? source.Sheet, found.References, found.Warnings);
-                foreach (var named in _names.ExternalBooks(node.Text!, node.Sheet ?? source.Sheet))
+                foreach (var number in _names.ExternalBooks(node.Text!, node.Sheet ?? source.Sheet))
                 {
-                    found.Books.Add(named);
-                    found.Warnings.Add($"外部ブック「{BookName(named)}」を参照する名前は未対応");
+                    found.Books.Add(number);
+                    found.Warnings.Add($"外部ブック「{BookName(number)}」を参照する名前は未対応");
                 }
                 break;
             case FormulaNodeKind.StructuredColumn:
@@ -142,20 +146,25 @@ internal sealed class FormulaReferenceAnalyzer
                 _areas.AddSpan(node.Sheet!, node.Text!, node.Area, found.References, found.Warnings);
                 break;
             case FormulaNodeKind.ExternalReference:
-                if (External(node) is { } external)
-                {
-                    found.Externals.Add(external);
-                    found.Warnings.Add(ExternalReason);
-                }
-                else
-                    found.Warnings.Add("範囲を解決できない参照");
+                AddExternal(node, null, found);
                 break;
         }
         return node;
     }
 
+    private void AddExternal(FormulaNode node, string? alias, Findings found)
+    {
+        if (External(node, alias) is { } external)
+        {
+            found.Externals.Add(external);
+            found.Warnings.Add(ExternalReason);
+        }
+        else
+            found.Warnings.Add("範囲を解決できない参照");
+    }
+
     /// <summary>Another workbook's cell or range, named by its file, with the value this workbook kept for it.</summary>
-    private ExternalCellReference? External(FormulaNode node)
+    private ExternalCellReference? External(FormulaNode node, string? alias)
     {
         if (SheetAreas.Bounds(node.Area) is not { } area)
             return null;
@@ -164,20 +173,34 @@ internal sealed class FormulaReferenceAnalyzer
         // A range's values are sent once with the workbook, not with every formula that refers to it.
         var value = area.R1 == area.R2 && area.C1 == area.C2 ? link?.Value(node.Sheet!, area.Label) : null;
         return new(BookName(number), node.Sheet!, area.Label, number,
-            area.R1, area.R2, area.C1, area.C2, value?.Text, value?.Type);
+            area.R1, area.R2, area.C1, area.C2, value?.Text, value?.Type, alias);
     }
 
     /// <summary>The linked file's name, or its number as written when the workbook does not say it.</summary>
     private string BookName(int number) => _externalBooks.GetValueOrDefault(number)?.FileName ?? "[" + number + "]";
 
-    /// <summary>The one reference a cell, range, name or table reference stands for; null if it cannot be resolved.</summary>
+    /// <summary>
+    /// The one reference a cell, range, name or table reference stands for; null if it cannot be resolved. For
+    /// another workbook's cell, the value kept for it as a constant.
+    /// </summary>
     private FormulaReference? ResolveAlone(Source source, FormulaNode node)
     {
         var found = new Findings();
         var canSubstitute = false;
         Resolve(source, node, ref canSubstitute, false, found);
+        if (found.Externals is [var external])
+            return KeptConstant(external) is { } kept ? new(Literal: kept) : null;
         return found.Warnings.Count == 0 && found.References is [var reference] ? reference : null;
     }
+
+    /// <summary>The kept value as a constant is written in a formula; null for an error or no value.</summary>
+    private static string? KeptConstant(ExternalCellReference cell) => cell.ValueType switch
+    {
+        CellValueType.Number => cell.Value,
+        CellValueType.Text => "\"" + cell.Value?.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"",
+        CellValueType.Boolean => cell.Value?.ToUpperInvariant(),
+        _ => null
+    };
 
     /// <summary>Adds the cells a table reference covers, or why they cannot be found; returns the node as read.</summary>
     private FormulaNode ResolveTable(Source source, FormulaNode node, Findings found)

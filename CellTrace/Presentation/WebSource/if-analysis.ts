@@ -175,6 +175,20 @@ const ifCaution = 'IFの分岐は保存値からの推定で、Excelが実際に
 function ifOwnReferences(part: DeepReadonly<WireIfPart>): FormulaReferenceDto[] {
   return (part.ownRefs ?? part.refs).flatMap(ifReference);
 }
+/** Other workbooks' cells written in some of the formula's operands, each once, without those inside the IFs given. */
+function ifExternals(
+  operands: readonly FormulaOperandDto[] | undefined,
+  inner: readonly DeepReadonly<WireIf>[],
+): ExternalCellReferenceDto[] {
+  const found = new Map<string, ExternalCellReferenceDto>();
+  for (const { start, external } of operands ?? [])
+    if (external && !inner.some(it => it.start <= start && start < it.start + it.length))
+      found.set(ifExternalKey(external), external);
+  return [...found.values()];
+}
+function ifExternalKey(x: ExternalCellReferenceDto): string {
+  return x.number + '|' + norm(x.sheet) + '!' + x.address + '|' + (x.alias ?? '');
+}
 /** How a reference is told apart from another: its name, sheet and address. */
 function ifRefKey(ref: DeepReadonly<WireReference> | FormulaReferenceDto): string {
   return (ref.alias ?? '') + '|' + (ref.sheet ?? '').toUpperCase() + '!' + (ref.addr ?? '');

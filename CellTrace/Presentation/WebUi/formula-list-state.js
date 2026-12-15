@@ -34,6 +34,8 @@ const formulaList = {
     revealOnReturn: false,
     /** The sheet that 表示中のシート stands for now. */
     scopeSheet: '',
+    /** The sheet choice that choosing another workbook replaced with 全シート, to go back to; null when there is none. */
+    sheetBeforeExternal: null,
 };
 const formulaSheetSelect = $('formula-list-sheet');
 const formulaColumnSelect = $('formula-list-column');
@@ -67,6 +69,7 @@ function resetFormulaList() {
     formulaList.buttons = [];
     formulaList.revealOnReturn = false;
     formulaList.scopeSheet = '';
+    formulaList.sheetBeforeExternal = null;
     formulaCurrentSheetOption = null;
     formulaOnlyWarnings.checked = false;
     formulaQuery.value = '';

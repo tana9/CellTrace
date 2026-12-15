@@ -75,7 +75,7 @@ function referenceTreeText(tree) {
 /** [売上.xlsx]明細!B3（外部ブック）: how another workbook's cell is named in the source list and the tree. */
 function externalLabel(x) {
     // A link that does not say its file is named by its number, which has its brackets already.
-    return `${x.book.startsWith('[') ? x.book : '[' + x.book + ']'}${x.sheet}!${x.address}（外部ブック）`;
+    return `${x.alias != null ? x.alias + ' → ' : ''}${x.book.startsWith('[') ? x.book : '[' + x.book + ']'}${x.sheet}!${x.address}（外部ブック）`;
 }
 /** Where another workbook's cell is, for its tooltip: the name in full and the folder the link was saved with. */
 function externalTitle(x) {
@@ -174,7 +174,7 @@ function createReferenceTree(root, api, view) {
     /** A cell's children: each reference, other workbooks' cells, then the warnings. */
     function referenceList(refs, warnings, externals, path, depth, branchKey) {
         const children = referenceRows(refs, path, depth, branchKey);
-        externals.forEach((external, i) => children.append(makeExternal(external, depth + 1, branchKey + '/x' + i)));
+        appendExternals(children, externals, depth, branchKey);
         for (const warning of warnings)
             children.append(traceMessage(warning));
         if (!refs.length && !externals.length)
@@ -212,7 +212,12 @@ function createReferenceTree(root, api, view) {
         const children = referenceRows(outside, path, depth, branchKey);
         for (const index of shape.roots)
             children.append(makeIf(index));
-        externals.forEach((external, i) => children.append(makeExternal(external, depth + 1, branchKey + '/x' + i)));
+        // One the analysis could not place in the formula stays here rather than go missing.
+        const placed = new Set(ifExternals(analysis.operands, []).map(ifExternalKey));
+        appendExternals(children, [
+            ...ifExternals(analysis.operands, shape.roots.map(i => ifs[i])),
+            ...externals.filter(external => !placed.has(ifExternalKey(external))),
+        ], depth, branchKey);
         for (const warning of warnings)
             if (warning !== ifAdvisory)
                 children.append(traceMessage(warning));
@@ -237,10 +242,12 @@ function createReferenceTree(root, api, view) {
             const partKey = branchKey + '/if' + index + '/p' + p;
             const own = ifOwnReferences(part);
             const inner = shape.inside[index][p];
+            const ownExternals = ifExternals(part.operands, inner.map(i => ifs[i]));
             const { node, row } = traceNode();
-            if (own.length || inner.length)
+            if (own.length || ownExternals.length || inner.length)
                 setBranch(node, row, ifPartNames[p], partKey, () => {
                     const list = referenceRows(own, path, depth, partKey);
+                    appendExternals(list, ownExternals, depth, partKey);
                     for (const i of inner)
                         list.append(makeIf(i));
                     return list;
@@ -297,6 +304,9 @@ function createReferenceTree(root, api, view) {
         summary.className = 'trace-value';
         row.append(cellLabel(ref, false), summary);
         return node;
+    }
+    function appendExternals(list, externals, depth, branchKey) {
+        externals.forEach((external, i) => list.append(makeExternal(external, depth + 1, branchKey + '/x' + i)));
     }
     /** Another workbook's cell with its kept value, or a range with the values kept for its cells under it. */
     function makeExternal(external, depth, branchKey) {

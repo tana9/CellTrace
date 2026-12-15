@@ -56,7 +56,10 @@ internal static class FormulaLookups
         { Kind: FormulaNodeKind.Literal, Text: { } text } => new(Literal: text),
         { Kind: FormulaNodeKind.Expression, Text: "-", Children: [{ Kind: FormulaNodeKind.Literal, Text: { } number }] }
             when !number.StartsWith('"') && number is not ("TRUE" or "FALSE") => new(Literal: "-" + number),
-        { Kind: FormulaNodeKind.Reference or FormulaNodeKind.Name or FormulaNodeKind.StructuredColumn } =>
+        {
+            Kind: FormulaNodeKind.Reference or FormulaNodeKind.Name or FormulaNodeKind.StructuredColumn
+            or FormulaNodeKind.ExternalReference
+        } =>
             resolve(node) switch
             {
                 { Literal: { } literal } => new(Literal: ConstantText(literal)),
@@ -67,7 +70,7 @@ internal static class FormulaLookups
         _ => new()
     };
 
-    /// <summary>A named constant as the formula's own literals are written: text keeps only its leading quote.</summary>
+    /// <summary>A named constant, or another workbook's kept value, as the formula's own literals are written: text keeps only its leading quote.</summary>
     private static string ConstantText(string literal) =>
         literal.Length >= 2 && literal[0] == '"' && literal[^1] == '"'
             ? "\"" + literal[1..^1].Replace("\"\"", "\"", StringComparison.Ordinal)

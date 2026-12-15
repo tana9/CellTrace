@@ -163,6 +163,7 @@ function showCellInFormulaList(target) {
         formulaQuery.value = '';
         formulaOnlyWarnings.checked = false;
         formulaExternalSelect.value = '';
+        formulaList.sheetBeforeExternal = null;
         filterFormulaList(target);
     }
     const row = formulaList.indexOf.get(id);
@@ -183,18 +184,30 @@ function applyFormulaFilters() {
     filterFormulaList(formulaList.docked ? (nav.current ?? undefined) : undefined);
     render();
 }
-formulaSheetSelect.addEventListener('change', () => {
+/** What a newly chosen sheet changes: the sheet 表示中のシート stands for and the columns. */
+function formulaSheetChosen() {
     if (followsCurrentSheet() && nav.current)
         setFormulaScopeSheet(nav.current.sheet);
     refreshFormulaColumns();
+}
+formulaSheetSelect.addEventListener('change', () => {
+    formulaList.sheetBeforeExternal = null;
+    formulaSheetChosen();
     applyFormulaFilters();
 });
 formulaColumnSelect.addEventListener('change', applyFormulaFilters);
 // The counts are the whole workbook's, so choosing a file shows every sheet; the sheet can then be narrowed again.
+// Choosing none goes back to the sheet from before, unless another was chosen since.
 formulaExternalSelect.addEventListener('change', () => {
     if (formulaExternalSelect.value && formulaSheetSelect.value) {
+        formulaList.sheetBeforeExternal = formulaSheetSelect.value;
         formulaSheetSelect.value = '';
-        refreshFormulaColumns();
+        formulaSheetChosen();
+    }
+    else if (!formulaExternalSelect.value && formulaList.sheetBeforeExternal !== null) {
+        formulaSheetSelect.value = formulaList.sheetBeforeExternal;
+        formulaList.sheetBeforeExternal = null;
+        formulaSheetChosen();
     }
     applyFormulaFilters();
 });

@@ -72,6 +72,98 @@ public sealed class ExternalLinkTests
     }
 
     [Test]
+    public void AnIfIsTestedAgainstTheValuesKeptForAnotherWorkbook()
+    {
+        var links = new Dictionary<int, ExternalWorkbookLink>
+        {
+            [1] = new("売上.xlsx", null, new Dictionary<string, IReadOnlyDictionary<string, ExternalCellValue>>
+            {
+                ["Data"] = new Dictionary<string, ExternalCellValue>
+                {
+                    ["A1"] = new("済\"み", CellValueType.Text),
+                    ["A2"] = new("12.5", CellValueType.Number),
+                    ["A3"] = new("#N/A", CellValueType.Error)
+                }
+            })
+        };
+        var analyzer = new FormulaReferenceAnalyzer(["集計"], [], externalBooks: links);
+        IfAnalysis If(string formula) => analyzer.Analyze(formula, "集計").Ifs!.Single();
+        var compared = If("=IF([1]Data!$A$1=\"済\",[1]Data!A2,[1]Data!A9)");
+        Assert.That(compared.Test!.Values!.Select(v => v.Literal), Is.EqualTo(["\"済\"み", "\"済"]));
+        Assert.That(compared.TrueValue!.Literal, Is.EqualTo("12.5"));
+        Assert.That(compared.FalseValue, Is.Null, "no value was kept");
+        Assert.That(If("=IF([1]Data!A3=1,1,2)").Test, Is.Null, "an error is not tested");
+        Assert.That(If("=IF([1]Data!A1:A2=1,1,2)").Test, Is.Null, "nor is a range");
+    }
+
+    [Test]
+    public void ANameForAnotherWorkbooksCellShowsTheCellAndItsKeptValue()
+    {
+        var links = new Dictionary<int, ExternalWorkbookLink>
+        {
+            [1] = new("売上.xlsx", null, new Dictionary<string, IReadOnlyDictionary<string, ExternalCellValue>>
+            {
+                ["Data"] = new Dictionary<string, ExternalCellValue>
+                {
+                    ["B3"] = new("120", CellValueType.Number),
+                    ["C3"] = new("\"済\"", CellValueType.Text)
+                }
+            })
+        };
+        var analyzer = new FormulaReferenceAnalyzer(["集計"],
+            [new("単価", null, "=[1]Data!$B$3"), new("状態", null, "=[1]Data!$C$3"), new("売上", null, "=[1]Data!$B$3:$B$9"),
+                new("相対", null, "=[1]Data!B3")], externalBooks: links);
+
+        var price = analyzer.Analyze("=単価*2", "集計");
+        Assert.That(price.Externals, Is.EqualTo([new ExternalCellReference("売上.xlsx", "Data", "B3", 1, 3, 3, 2, 2,
+            "120", CellValueType.Number, "単価")]));
+        Assert.That(price.Operands!.Single(), Has.Property("Start").EqualTo(1).And.Property("Length").EqualTo(2)
+            .And.Property("LinkOnly").False);
+        Assert.That(price.UnresolvedReferences, Is.EqualTo(["外部ブックの値は、このブックに保存されたものです（外部のファイルは開いていません）"]));
+
+        var range = analyzer.Analyze("=SUM(売上)", "集計");
+        Assert.That(range.Externals!.Single().Address, Is.EqualTo("B3:B9"));
+        Assert.That(range.Operands!.Single().LinkOnly, Is.True);
+
+        var tested = analyzer.Analyze("=IF(状態=\"済\",単価,0)", "集計").Ifs!.Single();
+        Assert.That(tested.Test!.Values![0].Literal, Is.EqualTo("\"\"済\""), "quotes in the kept text stay");
+        Assert.That(tested.TrueValue!.Literal, Is.EqualTo("120"));
+        Assert.That(analyzer.Analyze("=VLOOKUP(単価,A1:B9,2,FALSE)", "集計").Lookups!.Single().Arguments[0].Literal,
+            Is.EqualTo("120"), "a lookup is estimated with the kept value");
+
+        var relative = analyzer.Analyze("=相対", "集計");
+        Assert.That(relative.Externals, Is.Null, "a relative name depends on the cell that uses it");
+        Assert.That(relative.ExternalBooks, Is.EqualTo([1]));
+    }
+
+    [Test]
+    public void SendsTheKeptValuesInsideTheRangesOnlyAlsoWithManyRanges()
+    {
+        // 30,000 rows each with a range of their own, and as many kept values that no range holds.
+        const int rows = 30_000;
+        var values = new Dictionary<string, ExternalCellValue>();
+        for (var r = 1; r <= rows; r++)
+        {
+            values["Z" + r] = new("9", CellValueType.Number);
+            values["B" + r] = new("1", CellValueType.Number);
+        }
+        var links = new Dictionary<int, ExternalWorkbookLink>
+        {
+            [1] = new("売上.xlsx", null, new Dictionary<string, IReadOnlyDictionary<string, ExternalCellValue>> { ["D"] = values })
+        };
+        var cells = Enumerable.Range(1, rows).Where(r => r != 5).Select(r => new CellSnapshot("A" + r, "=X", "1",
+            CellValueType.Number, CellValueState.Cached, "", 0, Analysis: new([], [], Externals:
+                [new("売上.xlsx", "D", $"A{r}:C{r}", 1, r, r, 1, 3)]))).ToArray();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var sheet = ExcelExternalLinks.Snapshots(links, [new SheetSnapshot("S", cells, [])])!.Single().Sheets.Single();
+        TestContext.Out.WriteLine($"MEASURED {clock.ElapsedMilliseconds} ms");
+        Assert.That(clock.Elapsed, Is.LessThan(TimeSpan.FromSeconds(3)));
+        Assert.That(sheet.CellsOmitted, Is.False);
+        Assert.That(sheet.Cells, Has.Length.EqualTo(rows - 1));
+        Assert.That(sheet.Cells.Select(c => c.Address), Has.None.EqualTo("B5").And.None.StartsWith("Z"));
+    }
+
+    [Test]
     public async Task TellsWhichWorkbooksAFormulaUsesAlsoWhereItsCellsAreNotFound()
     {
         var links = new Dictionary<int, ExternalWorkbookLink>
@@ -79,15 +171,18 @@ public sealed class ExternalLinkTests
             [1] = new("売上.xlsx", @"C:\共有", new Dictionary<string, IReadOnlyDictionary<string, ExternalCellValue>>())
         };
         var analyzer = new FormulaReferenceAnalyzer(["集計"],
-            [new("単価", null, "=[1]Data!$B$3"), new("税率", null, "0.1")], externalBooks: links);
+            [new("単価", null, "=[1]Data!$B$3"), new("税率", null, "0.1"), new("税込", null, "=[1]Data!$B$3*1.1"),
+                new("税込単価", null, "=単価*1.1"), new("甲", null, "=乙+[2]X!$A$1"), new("乙", null, "=甲+単価")], externalBooks: links);
         int[]? Books(string formula) => analyzer.Analyze(formula, "集計").ExternalBooks;
         Assert.That(Books("=[1]Data!B3+[2]X!A1+[1]Data!B4"), Is.EqualTo([1, 2]));
         Assert.That(Books("=[1]!Rate*2"), Is.EqualTo([1]));
         Assert.That(Books("=SUM([2]!Sales[金額])"), Is.EqualTo([2]));
         Assert.That(Books("=単価*2"), Is.EqualTo([1]), "through a name of this workbook");
+        Assert.That(Books("=税込単価"), Is.EqualTo([1]), "through a name used by another name");
+        Assert.That(Books("=甲"), Is.EqualTo([1, 2]), "names that refer to each other");
         Assert.That(Books("=A1*税率"), Is.Null);
         Assert.That(analyzer.Analyze("=[1]!Rate", "集計").UnresolvedReferences, Is.EqualTo(["外部ブック「売上.xlsx」の名前は未対応"]));
-        Assert.That(analyzer.Analyze("=単価", "集計").UnresolvedReferences, Does.Contain("外部ブック「売上.xlsx」を参照する名前は未対応"));
+        Assert.That(analyzer.Analyze("=税込", "集計").UnresolvedReferences, Does.Contain("外部ブック「売上.xlsx」を参照する名前は未対応"));
 
         // A report names only the files its own sheets use.
         CellSnapshot Cell(string formula) => new("A1", formula, "1", CellValueType.Number, CellValueState.Cached, "", 0,
