@@ -15,6 +15,7 @@ function loadWorkbook(data, revision = 0, report, keepPosition = false) {
     book.sheets = prepareSheets(data.sheets, report?.includeReview === true, maximumDigitWidth);
     book.index = indexFormulas(data.sheets);
     book.dependents = null;
+    book.externals = new Map((data.externalBooks ?? []).map(external => [external.number, external]));
     resetNavigation(startCell(book.sheets.values().next().value, previous));
     showWorkspace();
     // Saved results are what CellTrace shows; in manual calculation they can be older than their inputs.

@@ -20,6 +20,17 @@ internal sealed class SheetAreas(IEnumerable<string> sheetNames)
             return;
         }
 
+        if (Bounds(area) is not { } bounds)
+        {
+            warnings.Add("範囲を解決できない参照");
+            return;
+        }
+        refs.Add(new(sheet, bounds.Label, bounds.R1, bounds.R2, bounds.C1, bounds.C2, alias));
+    }
+
+    /// <summary>The area's rows and columns and its address without $; null when it does not fit on a sheet.</summary>
+    public static (string Label, int R1, int R2, int C1, int C2)? Bounds(ReferenceArea area)
+    {
         var first = area.First;
         var last = area.Second;
         var wholeColumns = first.RowType == ReferenceAxisType.None;
@@ -29,15 +40,12 @@ internal sealed class SheetAreas(IEnumerable<string> sheetNames)
         var c1 = wholeRows ? 1 : Math.Min(first.ColumnValue, last.ColumnValue);
         var c2 = wholeRows ? CellPoint.MaxColumn : Math.Max(first.ColumnValue, last.ColumnValue);
         if (r1 < 1 || r2 > CellPoint.MaxRow || c1 < 1 || c2 > CellPoint.MaxColumn)
-        {
-            warnings.Add("範囲を解決できない参照");
-            return;
-        }
+            return null;
         var label = area.GetDisplayStringA1().Replace("$", "", StringComparison.Ordinal);
         // Normalize a single cell's letter case and a reversed range for display and matching.
         if (!wholeColumns && !wholeRows)
             label = r1 == r2 && c1 == c2 ? new CellPoint(r1, c1).ToA1() : new CellPoint(r1, c1).ToA1() + ":" + new CellPoint(r2, c2).ToA1();
-        refs.Add(new(sheet, label, r1, r2, c1, c2, alias));
+        return (label, r1, r2, c1, c2);
     }
 
     /// <summary>

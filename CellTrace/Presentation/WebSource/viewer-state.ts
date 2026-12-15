@@ -11,6 +11,8 @@ const book = {
   sheets: new Map<string, ViewerSheet>(),
   index: new Map<CellId, IndexedFormula>(),
   dependents: null as DependentIndex | null,
+  /** The other workbooks the formulas refer to, by the number in [1]Sheet!A1. A report has none. */
+  externals: new Map<number, ExternalBookDto>(),
   revision: 0,
   reportMode: false,
 };

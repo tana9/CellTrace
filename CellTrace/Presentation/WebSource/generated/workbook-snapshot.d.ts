@@ -5,6 +5,7 @@
 
 import type { SheetSnapshot } from './sheet-snapshot';
 import type { NameSnapshot } from './name-snapshot';
+import type { ExternalBookSnapshot } from './external-book-snapshot';
 
 export interface WorkbookSnapshot {
   fileName: string;
@@ -13,4 +14,5 @@ export interface WorkbookSnapshot {
   defaultFontName: string;
   defaultFontSize: number;
   manualCalculation: boolean;
+  externalBooks?: ExternalBookSnapshot[];
 }

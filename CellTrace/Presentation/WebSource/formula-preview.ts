@@ -6,6 +6,8 @@ interface FormulaValuePart {
   address?: string | null;
   /** A linked range such as A4:E7: following the link marks all of it. */
   range?: string | null;
+  /** Another workbook's cell or range, which has no cell here to go to. */
+  external?: ExternalCellReferenceDto;
 }
 
 /** Where the formula lives, so INDIRECT("B3") reads this sheet and a sheet name in its text can be checked. */
@@ -27,9 +29,11 @@ function formulaValueParts(
     const end = operand.start + operand.length;
     if (operand.start < cursor || operand.length <= 0 || end > formula.length) continue;
     const original = formula.slice(operand.start, end);
-    const replacement = operand.indirect
-      ? indirectParts(original, operand, lookup, context)
-      : operandParts(original, operand, lookup);
+    const replacement = operand.external
+      ? externalParts(original, operand, operand.external)
+      : operand.indirect
+        ? indirectParts(original, operand, lookup, context)
+        : operandParts(original, operand, lookup);
     // Leave unresolved INDIRECT calls intact and still link any ordinary arguments inside.
     if (!replacement) continue;
     parts.push({ text: formula.slice(cursor, operand.start) }, ...replacement);
@@ -53,6 +57,41 @@ function formulaReferenceParts(
   return formulaValueParts(formula, asWritten, lookup, context);
 }
 
+/** Another workbook's cell: its kept value where it can be shown, otherwise the reference with the file's name. */
+function externalParts(
+  original: string,
+  operand: FormulaOperandDto,
+  external: ExternalCellReferenceDto,
+): FormulaValuePart[] {
+  const raw =
+    operand.linkOnly || external.value == null || !external.valueType
+      ? null
+      : previewLiteral({ value: external.value, valueType: external.valueType }, operand.acceptsText === true);
+  return raw === null ? [{ text: externalReferenceText(original, external), external }] : valueParts(raw, { external });
+}
+/** [1]Data!$B$3 as Excel shows it while the other workbook is closed, without the folder: [売上.xlsx]Data!$B$3. */
+function externalReferenceText(original: string, external: ExternalCellReferenceDto): string {
+  // A link that does not say its file is named by its number, as it is written.
+  if (external.book.startsWith('[')) return original;
+  const name = '[' + external.book + ']' + external.sheet;
+  const plain = /^[\p{L}\p{N}_.[\]]+$/u.test(name);
+  return (plain ? name : "'" + name.replaceAll("'", "''") + "'") + original.slice(original.lastIndexOf('!'));
+}
+/** Part of a formula as written, with the files of other workbooks named in place of their numbers. */
+function writtenFormula(
+  formula: string,
+  operands: FormulaAnalysisDto['operands'],
+  start = 0,
+  length = formula.length,
+): string {
+  const externals = (operands ?? [])
+    .filter(o => o.external && o.start >= start && o.start + o.length <= start + length)
+    .map(o => ({ ...o, start: o.start - start }));
+  return formulaReferenceParts(formula.slice(start, start + length), externals, () => undefined)
+    .map(part => part.text)
+    .join('');
+}
+
 /** A cell, name or constant operand: its saved value where it can be shown, otherwise the text as written. */
 function operandParts(
   original: string,
@@ -71,7 +110,7 @@ function operandParts(
 }
 
 /** A value in place of its reference; a signed number goes in parentheses so "-5" reads right after an operator. */
-function valueParts(raw: string, link: Pick<FormulaValuePart, 'sheet' | 'address'>): FormulaValuePart[] {
+function valueParts(raw: string, link: Pick<FormulaValuePart, 'sheet' | 'address' | 'external'>): FormulaValuePart[] {
   return /^[+-]/.test(raw) ? [{ text: '(' }, { text: raw, ...link }, { text: ')' }] : [{ text: raw, ...link }];
 }
 
@@ -189,16 +228,20 @@ function followedReasons<T extends readonly string[] | undefined>(reasons: T, fo
 }
 /**
  * Why a reference cannot be followed: Excel features the viewer does not read (unsupported), references decided
- * only by calculating (undetermined), or INDIRECT targets taken from the saved values (estimated).
+ * only by calculating (undetermined), INDIRECT targets taken from the saved values (estimated), or cells of another
+ * workbook, known by name and kept value but not opened (external).
  */
-type TraceGapKind = 'unsupported' | 'undetermined' | 'estimated';
+type TraceGapKind = 'unsupported' | 'undetermined' | 'estimated' | 'external';
+/** The reason the analysis gives for another workbook's cells. */
+const externalKept = '外部ブックの値は、このブックに保存されたものです（外部のファイルは開いていません）';
 function traceGapKind(reason: string): TraceGapKind {
   if (reason === indirectEstimated) return 'estimated';
+  if (reason === externalKept) return 'external';
   return reason.endsWith('未対応') || reason === '数式を解析できませんでした' ? 'unsupported' : 'undetermined';
 }
-/** Whether some reference of the formula is not known, beyond those estimated from the saved values. */
+/** Whether some reference of the formula is not known, beyond those estimated or named in another workbook. */
 function hasUnknownReferences(reasons: readonly string[] | undefined): boolean {
-  return (reasons ?? []).some(reason => traceGapKind(reason) !== 'estimated');
+  return (reasons ?? []).some(reason => ['unsupported', 'undetermined'].includes(traceGapKind(reason)));
 }
 
 const previewTextLength = 40;
@@ -211,7 +254,10 @@ function numberLiteral(text: string): string | null {
  * The saved value written as an Excel literal: numbers and errors anywhere, text ("済") and TRUE/FALSE only where the
  * analyzer marked the operand as compared, joined or chosen by IF. Long text is shortened for display.
  */
-function previewLiteral(source: CellDto | null | undefined, acceptsText: boolean): string | null {
+function previewLiteral(
+  source: Pick<CellDto, 'value' | 'valueType'> | null | undefined,
+  acceptsText: boolean,
+): string | null {
   if (!source || source.value == null) return null;
   if (source.valueType === 'Number') return numberLiteral(source.value);
   // An error passes through any calculation, so it is shown wherever it is used: #DIV/0!, #N/A, ...

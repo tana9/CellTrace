@@ -55,7 +55,7 @@ interface RangeTotals {
   missing: number;
   errors: number;
 }
-function rangeTotals(sheet: SheetDto, range: Bounds): RangeTotals {
+function rangeTotals(sheet: SheetCells, range: Bounds): RangeTotals {
   const totals: RangeTotals = { count: 0, numbers: 0, sum: 0, shownSum: 0, missing: 0, errors: 0 };
   for (const item of rangeValueCells(sheet, range)) {
     if (item.valueState === 'missingCache') {

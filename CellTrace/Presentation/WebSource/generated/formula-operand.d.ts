@@ -4,6 +4,7 @@
  */
 
 import type { IndirectPart } from './indirect-part';
+import type { ExternalCellReference } from './external-cell-reference';
 
 export interface FormulaOperand {
   start: number;
@@ -15,4 +16,5 @@ export interface FormulaOperand {
   linkOnly?: boolean;
   indirect?: IndirectPart[];
   range?: string;
+  external?: ExternalCellReference;
 }

@@ -668,13 +668,13 @@ console.log('PASS: cross-sheet link preview displays neighbors without navigatio
  const formula=(address,text,reasons,extra={})=>({address,formula:text,value:'0',valueType:'Number',valueState:'cached',analysis:{refs:[],warnings:reasons,unresolvedReferences:reasons,...extra}});
  run(`loadWorkbook(${JSON.stringify({fileName:'Gaps.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[
   {address:'A1',value:'1',valueType:'Number',valueState:'input'},
-  formula('B1','=[1]S!A1',['外部ブックの参照は、その先をたどれません']),
+  formula('B1','=[1]S!A1',['外部ブックの値は、このブックに保存されたものです（外部のファイルは開いていません）']),
   formula('B2','=INDIRECT(C1)',['INDIRECT: 動的に決まる参照は未確定'],{operands:[{start:1,length:12,linkOnly:true,indirect:[{sheet:'S',address:'C1'}]}]})]}]})})`);
- at('S!B1');a.equal(links(),'外部ブックの参照は、その先をたどれません|特定できた参照元なし','the reason, then that nothing was found');
- a.equal(elements['formula-warning'].textContent,'追えない参照: 外部ブックの参照は、その先をたどれません');
+ at('S!B1');a.equal(links(),'外部ブックの値は、このブックに保存されたものです（外部のファイルは開いていません）|特定できた参照元なし','the reason, then that nothing was found');
+ a.equal(elements['formula-warning'].textContent,'外部ブックの値は、このブックに保存されたものです（外部のファイルは開いていません）','a value kept from another workbook is not an unknown reference');
  at('S!B2');a.equal(elements['formula-warning'].textContent,'追えない参照: INDIRECT: 動的に決まる参照は未確定','an INDIRECT whose cell is empty stays unknown');
  at('S!A1');elements.impact.click();a.equal(links(),'特定できた影響先なし');
- a.match(elements.notice.textContent,/参照先を特定できない数式が2件/);
+ a.match(elements.notice.textContent,/参照先を特定できない数式が1件/);
  elements.sources.click();
  run('loadWorkbook(workbook)');
 }
@@ -1949,15 +1949,41 @@ console.log('PASS: pinned cells show the reference path to the selected cell');
 console.log('PASS: the reference tree copies as indented text');
 {
  // Another workbook's cells are listed by file, sheet and address with the value kept for them.
- const reason='外部ブックの参照は、その先をたどれません';
- run(`loadWorkbook(${JSON.stringify({sheets:[{name:'S',mergedRanges:[],cells:[
-  {address:'A1',value:'1',valueType:'Number'},
-  {address:'B1',formula:'=[1]Data!B3+A1',value:'43',valueType:'Number',analysis:{refs:[{sheet:'S',addr:'A1',r1:1,r2:1,c1:1,c2:1}],warnings:[reason],unresolvedReferences:[reason],externals:[{book:'売上.xlsx',sheet:'Data',address:'B3',value:'42'},{book:'売上.xlsx',sheet:'Data',address:'C1:C9'}]}}]}]})})`);
+ const reason='外部ブックの値は、このブックに保存されたものです（外部のファイルは開いていません）';
+ const one={book:'売上.xlsx',sheet:'Data',address:'B3',number:1,r1:3,r2:3,c1:2,c2:2,value:'42',valueType:'Number'};
+ const range={book:'売上.xlsx',sheet:'Data',address:'C1:C9',number:1,r1:1,r2:9,c1:3,c2:3};
+ const kept=(address,value)=>({address,value,valueType:'Number',valueState:'cached'});
+ const formula='=[1]Data!$B$3+A1+SUM([1]Data!C1:C9)';
+ const external={sheets:[{name:'S',mergedRanges:[],cells:[
+  {address:'A1',value:'1',valueType:'Number',valueState:'input'},
+  {address:'B1',formula,value:'43',valueType:'Number',valueState:'cached',analysis:{refs:[{sheet:'S',addr:'A1',r1:1,r2:1,c1:1,c2:1}],warnings:[reason],unresolvedReferences:[reason],externals:[one,range],operands:[
+   {start:1,length:12,external:one},{start:14,length:2,sheet:'S',address:'A1'},{start:21,length:13,linkOnly:true,external:range}]}}]}],
+  externalBooks:[{number:1,name:'売上.xlsx',folder:'C:\\共有',sheets:[{name:'Data',cellsOmitted:false,cells:[kept('C1','10'),kept('C2','20'),kept('D1','99')]}]}]};
+ run(`loadWorkbook(${JSON.stringify(external)})`);
  run("go(state('S','B1'),{record:false})");
  const rows=levelOne().map(r=>[r.label,r.value]);
- a.deepEqual(rows.slice(1),[['[売上.xlsx]Data!B3（外部ブック）','42'],['[売上.xlsx]Data!C1:C9（外部ブック）','範囲']],JSON.stringify(rows));
+ a.deepEqual(rows.slice(1),[['[売上.xlsx]Data!B3（外部ブック）','42'],['[売上.xlsx]Data!C1:C9（外部ブック）','範囲 2件 · 合計 30']],JSON.stringify(rows));
+ const shown=id=>elements[id].children.map(p=>p.textContent).join('');
+ a.equal(shown('formula'),'=[売上.xlsx]Data!$B$3+A1+SUM([売上.xlsx]Data!C1:C9)','the formula names the file');
+ a.equal(shown('formula-preview'),'=42+1+SUM([売上.xlsx]Data!C1:C9)','the kept value stands in');
+ a.equal(run(`cellCopyText('formula','S','B1',cell('S','B1'))`),formula,'the copied formula stays as written');
+ const named=elements.formula.children.find(p=>p.className==='formula-external');
+ a.ok(named.title.includes('フォルダー: C:\\共有')&&named.title.includes('保存値: 42'),named.title);
+ elements['trace-tree'].all().filter(n=>n.className==='trace-toggle').at(-1).click();
+ a.ok(treeText().includes('    C1\t10\n    C2\t20'),treeText());a.ok(!treeText().includes('99'),'only the range\'s cells');
+ const inputs=run("traceInputs(state('S','B1'))");a.equal(inputs.external,1);a.equal(inputs.unknown,0);
+ const text=(original,x)=>run('externalReferenceText')(original,{...one,...x});
+ a.equal(text('[1]Data!B3',{book:'売上 2026.xlsx'}),"'[売上 2026.xlsx]Data'!B3");
+ a.equal(text("'[1]O''Brien'!B3",{sheet:"O'Brien"}),"'[売上.xlsx]O''Brien'!B3");
+ a.equal(text('[2]X!A1',{book:'[2]'}),'[2]X!A1','an unnamed link stays as written');
+ a.equal(run(`writtenFormula(${JSON.stringify(formula)},book.index.get(cellId('S','B1')).operands,17,18)`),'SUM([売上.xlsx]Data!C1:C9)','part of a formula, as an IF row shows it');
+ a.equal(run(`formulaRows(book.sheets.get(norm('S')))[0].searchText.includes('売上.xlsx')`),true,'the formula list finds the file name');
  const tree=run("referenceTreeText($('trace-tree'))");
  a.ok(tree.includes('[売上.xlsx]Data!B3（外部ブック）\t42'),tree);
+ // A report carries neither the folder nor the range's values, and says the values are left out.
+ run(`loadWorkbook(${JSON.stringify({...external,externalBooks:undefined})},0,{includeReview:false})`);
+ run("go(state('S','B1'),{record:false})");
+ a.equal(levelOne().at(-1).value,'範囲（保存値は出力していません）');
  run("setReferenceMode('src')");
  run('loadWorkbook(workbook)');
 }

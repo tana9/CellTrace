@@ -11,7 +11,7 @@ internal sealed class FormulaReferenceAnalyzer
 {
     private const string ParseWarning = "数式を解析できませんでした";
     private const string ConditionalAdvisory = "分岐によっては使われない参照を含みます";
-    private const string ExternalReason = "外部ブックの参照は、その先をたどれません";
+    private const string ExternalReason = "外部ブックの値は、このブックに保存されたものです（外部のファイルは開いていません）";
 
     private readonly SheetAreas _areas;
     private readonly DefinedNameResolver _names;
@@ -53,9 +53,13 @@ internal sealed class FormulaReferenceAnalyzer
             var (node, canSubstitute, acceptsText, part) = entry;
             var oldCount = found.References.Count;
             var oldOperands = found.Operands.Count;
+            var oldExternals = found.Externals.Count;
             node = Resolve(source, node, ref canSubstitute, acceptsText, found);
             if (found.References.Count == oldCount + 1)
                 AddOperand(source, node, canSubstitute, acceptsText, found);
+            if (found.Externals.Count > oldExternals && FormulaOperands.External(source.Formula, source.Offset, node.Span,
+                    found.Externals[^1], canSubstitute, acceptsText) is { } external)
+                found.Operands.Add(external);
             if (part is null)
                 found.OutsideIfs.AddRange(found.References.Skip(oldCount));
             else
@@ -130,21 +134,29 @@ internal sealed class FormulaReferenceAnalyzer
                 _areas.AddSpan(node.Sheet!, node.Text!, node.Area, found.References, found.Warnings);
                 break;
             case FormulaNodeKind.ExternalReference:
-                found.Externals.Add(External(node));
-                found.Warnings.Add(ExternalReason);
+                if (External(node) is { } external)
+                {
+                    found.Externals.Add(external);
+                    found.Warnings.Add(ExternalReason);
+                }
+                else
+                    found.Warnings.Add("範囲を解決できない参照");
                 break;
         }
         return node;
     }
 
     /// <summary>Another workbook's cell or range, named by its file, with the value this workbook kept for it.</summary>
-    private ExternalCellReference External(FormulaNode node)
+    private ExternalCellReference? External(FormulaNode node)
     {
+        if (SheetAreas.Bounds(node.Area) is not { } area)
+            return null;
         var number = int.Parse(node.Text!, System.Globalization.CultureInfo.InvariantCulture);
         var link = _externalBooks.GetValueOrDefault(number);
-        var address = node.Area.GetDisplayStringA1().Replace("$", "", StringComparison.Ordinal);
-        var value = address.Contains(':', StringComparison.Ordinal) ? null : link?.Value(node.Sheet!, address);
-        return new(link?.FileName ?? "[" + number + "]", node.Sheet!, address, value);
+        // A range's values are sent once with the workbook, not with every formula that refers to it.
+        var value = area.R1 == area.R2 && area.C1 == area.C2 ? link?.Value(node.Sheet!, area.Label) : null;
+        return new(link?.FileName ?? "[" + number + "]", node.Sheet!, area.Label, number,
+            area.R1, area.R2, area.C1, area.C2, value?.Text, value?.Type);
     }
 
     /// <summary>The one reference a cell, range, name or table reference stands for; null if it cannot be resolved.</summary>

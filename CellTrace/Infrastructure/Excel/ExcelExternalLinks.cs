@@ -1,3 +1,4 @@
+using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
@@ -5,15 +6,17 @@ using DocumentFormat.OpenXml.Spreadsheet;
 namespace CellTrace.Infrastructure.Excel;
 
 /// <summary>
-/// Another workbook a formula refers to: its file name and the values Excel kept for its cells when this workbook
-/// was saved, by sheet and address. The other file itself is never opened.
+/// Another workbook a formula refers to: its file name, its folder and the values Excel kept for its cells when this
+/// workbook was saved, by sheet and address. The other file itself is never opened.
 /// </summary>
 internal sealed record ExternalWorkbookLink(
-    string FileName, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Values)
+    string FileName, string? Folder, IReadOnlyDictionary<string, IReadOnlyDictionary<string, ExternalCellValue>> Values)
 {
-    public string? Value(string sheet, string address) =>
+    public ExternalCellValue? Value(string sheet, string address) =>
         Values.GetValueOrDefault(sheet)?.GetValueOrDefault(address);
 }
+
+internal sealed record ExternalCellValue(string Text, CellValueType Type);
 
 /// <summary>Reads the workbook's links to other workbooks, numbered as formulas name them: [1]Sheet!A1.</summary>
 internal static class ExcelExternalLinks
@@ -31,37 +34,113 @@ internal static class ExcelExternalLinks
             var path = book.Id?.Value is { } pathId
                 ? external.ExternalRelationships.FirstOrDefault(r => r.Id == pathId)?.Uri.OriginalString
                 : null;
-            links[i + 1] = new(FileName(path) ?? $"[{i + 1}]", CachedValues(book));
+            var (folder, name) = SplitPath(path);
+            links[i + 1] = new(name ?? $"[{i + 1}]", folder, CachedValues(book));
         }
         return links;
     }
 
-    private static Dictionary<string, IReadOnlyDictionary<string, string>> CachedValues(ExternalBook book)
+    /// <summary>
+    /// The linked workbooks as the viewer receives them, with the values kept for the ranges the sheets' formulas refer
+    /// to (a single cell's value goes with its reference), up to the limits on their number and length.
+    /// </summary>
+    public static ExternalBookSnapshot[]? Snapshots(IReadOnlyDictionary<int, ExternalWorkbookLink>? links,
+        IEnumerable<SheetSnapshot> sheets)
+    {
+        if (links is not { Count: > 0 })
+            return null;
+        var ranges = sheets.SelectMany(sheet => sheet.Cells)
+            .SelectMany(cell => cell.Analysis?.Externals ?? [])
+            .Where(x => x.R1 != x.R2 || x.C1 != x.C2)
+            .ToLookup(x => x.Number);
+        var budget = new Budget();
+        return [.. links.OrderBy(link => link.Key).Select(link => new ExternalBookSnapshot(
+            link.Key, link.Value.FileName, link.Value.Folder,
+            [.. ranges[link.Key].GroupBy(x => x.Sheet, SheetNameComparison.Comparer)
+                .Select(group => RangeValues(group.Key, group, link.Value, budget))
+                .OfType<ExternalSheetSnapshot>()]))];
+    }
+
+    private static ExternalSheetSnapshot? RangeValues(string sheet, IEnumerable<ExternalCellReference> references,
+        ExternalWorkbookLink link, Budget budget)
+    {
+        if (link.Values.GetValueOrDefault(sheet) is not { } values)
+            return null;
+        var areas = references.Select(x => (x.R1, x.R2, x.C1, x.C2)).Distinct().ToArray();
+        var cells = new List<CellSnapshot>();
+        foreach (var (address, value) in values)
+        {
+            if (!CellPoint.TryParse(address, out var point)
+                || !areas.Any(a => a.R1 <= point.Row && point.Row <= a.R2 && a.C1 <= point.Column && point.Column <= a.C2))
+                continue;
+            if (!budget.Take(value.Text.Length))
+                return new(sheet, [.. cells], CellsOmitted: true);
+            cells.Add(new(point.ToA1(), null, value.Text, value.Type, CellValueState.Cached, "", 0));
+        }
+        return new(sheet, [.. cells]);
+    }
+
+    /// <summary>What is left of <see cref="WorkbookLimits.MaximumExternalCells"/> and the length limit.</summary>
+    private sealed class Budget
+    {
+        private int _cells = WorkbookLimits.MaximumExternalCells;
+        private int _length = WorkbookLimits.MaximumExternalTextLength;
+
+        public bool Take(int length)
+        {
+            if (_cells == 0 || length > _length)
+                return false;
+            _cells--;
+            _length -= length;
+            return true;
+        }
+    }
+
+    private static Dictionary<string, IReadOnlyDictionary<string, ExternalCellValue>> CachedValues(ExternalBook book)
     {
         var sheetNames = book.SheetNames?.Elements<SheetName>().Select(s => s.Val?.Value ?? "").ToArray() ?? [];
-        var values = new Dictionary<string, IReadOnlyDictionary<string, string>>(SheetNameComparison.Comparer);
+        var values = new Dictionary<string, IReadOnlyDictionary<string, ExternalCellValue>>(SheetNameComparison.Comparer);
         foreach (var data in book.SheetDataSet?.Elements<ExternalSheetData>() ?? [])
         {
             if (data.SheetId?.Value is not { } sheetId || sheetId >= sheetNames.Length)
                 continue;
-            var cells = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var cells = new Dictionary<string, ExternalCellValue>(StringComparer.OrdinalIgnoreCase);
             foreach (var cell in data.Elements<ExternalRow>().SelectMany(row => row.Elements<ExternalCell>()))
             {
                 if (cell.CellReference?.Value is { } address && cell.Xstring?.Text is { } value)
-                    cells[address] = value;
+                    cells[address] = CachedValue(cell.DataType?.Value, value);
             }
             values[sheetNames[sheetId]] = cells;
         }
         return values;
     }
 
-    /// <summary>The file name at the end of a link's path, such as 売上.xlsx from file:///C:/共有/売上.xlsx.</summary>
-    private static string? FileName(string? path)
+    private static ExternalCellValue CachedValue(CellValues? type, string value)
+    {
+        if (type == CellValues.Boolean)
+            return new(value is "1" or "true" ? "TRUE" : "FALSE", CellValueType.Boolean);
+        if (type == CellValues.Error)
+            return new(value, CellValueType.Error);
+        return new(value, type is null || type == CellValues.Number ? CellValueType.Number : CellValueType.Text);
+    }
+
+    /// <summary>
+    /// A link's path as its folder and file name: C:\共有 and 売上.xlsx from file:///C:/共有/売上.xlsx. A link to a file
+    /// in this workbook's own folder has only the name.
+    /// </summary>
+    private static (string? Folder, string? Name) SplitPath(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
-            return null;
+            return (null, null);
         var text = Uri.UnescapeDataString(path);
-        var name = text[(text.LastIndexOfAny(['/', '\\']) + 1)..];
-        return name.Length > 0 ? name : text;
+        if (text.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            // file:///C:/x and file:///\\server\x hold a whole path; file://server/x names the server first.
+            var rest = text["file:".Length..];
+            text = (rest.StartsWith("///", StringComparison.Ordinal) ? rest[3..] : rest).Replace('/', '\\');
+        }
+        var end = text.LastIndexOfAny(['/', '\\']);
+        var name = text[(end + 1)..];
+        return (end > 0 ? text[..end] : null, name.Length > 0 ? name : null);
     }
 }

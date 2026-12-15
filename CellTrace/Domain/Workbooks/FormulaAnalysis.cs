@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace CellTrace.Domain.Workbooks;
 
@@ -52,12 +52,14 @@ internal sealed record IfPart(int Start, int Length, FormulaReference[] Refs, Fo
 /// <param name="LinkOnly">A cell or range kept as written and only linked: to the cell, or a range's top-left cell.</param>
 /// <param name="Range">For a linked range: its bounds such as A4:E7, marked when the link is followed.</param>
 /// <param name="Indirect">For a whole INDIRECT(...) call: the pieces of its A1-style address.</param>
+/// <param name="External">For another workbook's cell or range: what it refers to, to name its file and show its value.</param>
 internal sealed record FormulaOperand(
     int Start, int Length, string? Sheet, string? Address, string? Literal,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcceptsText = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LinkOnly = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IndirectPart>? Indirect = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Range = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Range = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExternalCellReference? External = null);
 
 /// <summary>
 /// One piece of an INDIRECT address joined with &amp;: fixed text, or a cell whose saved value is used.
@@ -96,6 +98,9 @@ internal sealed record LookupArgument(
 /// A cell or range in another workbook: the file's name, the sheet and the address, with the value this workbook kept
 /// for a single cell when it was saved. The other file is not opened, so its formulas cannot be followed.
 /// </summary>
+/// <param name="Book">The file's name, or the number as written, such as [1], when the workbook does not say it.</param>
+/// <param name="Number">The link's number in the formula; a range's values are in the workbook's external book of that number.</param>
 internal sealed record ExternalCellReference(
-    string Book, string Sheet, string Address,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null);
+    string Book, string Sheet, string Address, int Number, int R1, int R2, int C1, int C2,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CellValueType? ValueType = null);

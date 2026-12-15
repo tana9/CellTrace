@@ -59,6 +59,14 @@ internal static class FormulaOperands
             LinkOnly: true, Range: single ? null : reference.Addr);
     }
 
+    /// <summary>Another workbook's cell or range: named by its file, and shown as its kept value where one can stand.</summary>
+    public static FormulaOperand? External(string formula, int offset, SymbolRange span, ExternalCellReference external,
+        bool canSubstitute, bool acceptsText) =>
+        TextStart(formula, offset, span) is { } start
+            ? new(start, span.Length, null, null, null, acceptsText, LinkOnly: !canSubstitute || external.Value is null,
+                External: external)
+            : null;
+
     /// <summary>
     /// INDIRECT with an A1-style address built from text, numbers and single cells joined with &amp;.
     /// Anything else (R1C1 style, other functions in the address) is left for the viewer to show as written.

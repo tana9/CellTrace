@@ -30,11 +30,13 @@ internal sealed class ExportWorkbookReport(IWorkbookReportWriter writer, ReviewW
 
     /// <summary>
     /// What the report carries: cells with a formula or a value and their analysis. Notes, comments and tables stay
-    /// out, and so does the folder the workbook was read from.
+    /// out, and so does the folder the workbook was read from. Other workbooks' folders and the tables of values kept
+    /// from them stay out too: a lookup can bring in far more of another file than the formulas show.
     /// </summary>
     private static WorkbookSnapshot ReportContent(WorkbookSnapshot workbook) => workbook with
     {
         FileName = Path.GetFileName(workbook.FileName),
+        ExternalBooks = null,
         Sheets = [.. workbook.Sheets.Select(sheet => sheet with
         {
             Tables = null,

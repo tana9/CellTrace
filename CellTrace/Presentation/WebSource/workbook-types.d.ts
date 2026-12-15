@@ -15,6 +15,15 @@ type WireIfPart = import('./generated/if-part').IfPart;
 type IfTestDto = DeepReadonly<import('./generated/if-test').IfTest>;
 type LookupCallDto = DeepReadonly<import('./generated/lookup-call').LookupCall>;
 type ExternalCellReferenceDto = DeepReadonly<import('./generated/external-cell-reference').ExternalCellReference>;
+type ExternalBookDto = DeepReadonly<Omit<WireExternalBook, 'sheets'>> & {
+  readonly sheets: readonly ExternalSheetDto[];
+};
+type WireExternalBook = import('./generated/external-book-snapshot').ExternalBookSnapshot;
+type WireExternalSheet = import('./generated/external-sheet-snapshot').ExternalSheetSnapshot;
+/** The values this workbook kept for the ranges its formulas refer to on one sheet of another workbook. */
+interface ExternalSheetDto extends DeepReadonly<Omit<WireExternalSheet, 'cells'>> {
+  readonly cells: readonly CellDto[];
+}
 type LookupArgumentDto = DeepReadonly<import('./generated/lookup-argument').LookupArgument>;
 type WireTransferHeader = import('./generated/workbook-transfer-header').WorkbookTransferHeader;
 type WireReport = import('./generated/interactive-report-payload').InteractiveReportPayload;
@@ -23,8 +32,9 @@ type WireReviewResponse = import('./generated/formula-review-response').FormulaR
 
 type DeepReadonly<T> = { readonly [K in keyof T]: DeepReadonly<T[K]> };
 
-interface WorkbookDto extends DeepReadonly<Omit<WireWorkbook, 'sheets'>> {
+interface WorkbookDto extends DeepReadonly<Omit<WireWorkbook, 'sheets' | 'externalBooks'>> {
   readonly sheets: readonly SheetDto[];
+  readonly externalBooks?: readonly ExternalBookDto[];
 }
 interface SheetDto extends DeepReadonly<Omit<WireSheet, 'cells' | 'reviewFindings'>> {
   readonly cells: readonly CellDto[];

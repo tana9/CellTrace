@@ -10,9 +10,11 @@ function formulaValueParts(formula, operands, lookup, context) {
         if (operand.start < cursor || operand.length <= 0 || end > formula.length)
             continue;
         const original = formula.slice(operand.start, end);
-        const replacement = operand.indirect
-            ? indirectParts(original, operand, lookup, context)
-            : operandParts(original, operand, lookup);
+        const replacement = operand.external
+            ? externalParts(original, operand, operand.external)
+            : operand.indirect
+                ? indirectParts(original, operand, lookup, context)
+                : operandParts(original, operand, lookup);
         // Leave unresolved INDIRECT calls intact and still link any ordinary arguments inside.
         if (!replacement)
             continue;
@@ -29,6 +31,31 @@ function formulaValueParts(formula, operands, lookup, context) {
 function formulaReferenceParts(formula, operands, lookup, context) {
     const asWritten = operands?.map(operand => ({ ...operand, linkOnly: true }));
     return formulaValueParts(formula, asWritten, lookup, context);
+}
+/** Another workbook's cell: its kept value where it can be shown, otherwise the reference with the file's name. */
+function externalParts(original, operand, external) {
+    const raw = operand.linkOnly || external.value == null || !external.valueType
+        ? null
+        : previewLiteral({ value: external.value, valueType: external.valueType }, operand.acceptsText === true);
+    return raw === null ? [{ text: externalReferenceText(original, external), external }] : valueParts(raw, { external });
+}
+/** [1]Data!$B$3 as Excel shows it while the other workbook is closed, without the folder: [売上.xlsx]Data!$B$3. */
+function externalReferenceText(original, external) {
+    // A link that does not say its file is named by its number, as it is written.
+    if (external.book.startsWith('['))
+        return original;
+    const name = '[' + external.book + ']' + external.sheet;
+    const plain = /^[\p{L}\p{N}_.[\]]+$/u.test(name);
+    return (plain ? name : "'" + name.replaceAll("'", "''") + "'") + original.slice(original.lastIndexOf('!'));
+}
+/** Part of a formula as written, with the files of other workbooks named in place of their numbers. */
+function writtenFormula(formula, operands, start = 0, length = formula.length) {
+    const externals = (operands ?? [])
+        .filter(o => o.external && o.start >= start && o.start + o.length <= start + length)
+        .map(o => ({ ...o, start: o.start - start }));
+    return formulaReferenceParts(formula.slice(start, start + length), externals, () => undefined)
+        .map(part => part.text)
+        .join('');
 }
 /** A cell, name or constant operand: its saved value where it can be shown, otherwise the text as written. */
 function operandParts(original, operand, lookup) {
@@ -138,14 +165,18 @@ function indirectAllFollowed(analysis, lookup, context) {
 function followedReasons(reasons, followed) {
     return (followed && reasons ? reasons.map(r => (r === indirectUndetermined ? indirectEstimated : r)) : reasons);
 }
+/** The reason the analysis gives for another workbook's cells. */
+const externalKept = '外部ブックの値は、このブックに保存されたものです（外部のファイルは開いていません）';
 function traceGapKind(reason) {
     if (reason === indirectEstimated)
         return 'estimated';
+    if (reason === externalKept)
+        return 'external';
     return reason.endsWith('未対応') || reason === '数式を解析できませんでした' ? 'unsupported' : 'undetermined';
 }
-/** Whether some reference of the formula is not known, beyond those estimated from the saved values. */
+/** Whether some reference of the formula is not known, beyond those estimated or named in another workbook. */
 function hasUnknownReferences(reasons) {
-    return (reasons ?? []).some(reason => traceGapKind(reason) !== 'estimated');
+    return (reasons ?? []).some(reason => ['unsupported', 'undetermined'].includes(traceGapKind(reason)));
 }
 const previewTextLength = 40;
 function numberLiteral(text) {

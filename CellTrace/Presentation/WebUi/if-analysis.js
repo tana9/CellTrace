@@ -10,7 +10,7 @@ function ifConditionParts(condition, formula, sheet) {
     const operands = condition.operands
         .filter(o => o.start >= condition.start && o.start + o.length <= end)
         .map(o => ({ ...o, start: o.start - condition.start }));
-    return formulaValueParts(formula.slice(condition.start, end), operands, cell, formulaContext(sheet)).map(part => part.address && /^-?\d+(\.\d+)?$/.test(part.text)
+    return formulaValueParts(formula.slice(condition.start, end), operands, cell, formulaContext(sheet)).map(part => (part.address || part.external) && /^-?\d+(\.\d+)?$/.test(part.text)
         ? { ...part, text: Number(part.text).toLocaleString('ja-JP', { maximumFractionDigits: 10 }) }
         : part);
 }

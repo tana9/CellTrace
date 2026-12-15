@@ -5,6 +5,8 @@ const book = {
     sheets: new Map(),
     index: new Map(),
     dependents: null,
+    /** The other workbooks the formulas refer to, by the number in [1]Sheet!A1. A report has none. */
+    externals: new Map(),
     revision: 0,
     reportMode: false,
 };

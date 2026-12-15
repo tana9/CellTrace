@@ -94,6 +94,12 @@ function renderFormulaLinks(currentSheet: string, cellSnapshot: CellDto | undefi
 }
 /** Plain text, or a link to the cell or range the part came from. */
 function formulaPart(part: FormulaValuePart, currentSheet: string, tabStop: boolean): HTMLElement {
+  if (part.external) {
+    const external = el('span', part.text);
+    external.className = 'formula-external';
+    external.title = externalTitle(part.external);
+    return external;
+  }
   if (!part.sheet || !part.address) return el('span', part.text);
   const name = cellName(part.sheet, part.address);
   const { sheet, address } = part;

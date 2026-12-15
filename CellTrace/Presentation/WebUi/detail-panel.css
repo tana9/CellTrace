@@ -16,6 +16,7 @@
 .inline-help p{margin-top:4px;padding-left:10px;border-left:2px solid var(--rule)}
 .formula-warning{margin:0 0 10px;padding:8px 10px;border:1px solid #d5ad76;border-left:3px solid #9a5c08;border-radius:6px;background:#fff8eb;color:#633f12;font-size:12px;overflow-wrap:anywhere}
 .formula-value-link{display:inline;padding:0;border:0;border-radius:2px;background:transparent;color:#125b8b;font:inherit;line-height:inherit;text-decoration:underline;text-underline-offset:2px;user-select:text}
+.formula-external{text-decoration:underline dotted;text-underline-offset:2px;cursor:help}
 .formula-value-link:hover,.formula-value-link:focus-visible{background:#e4eff7;color:#0b486f}
 .annotations{margin:0 0 13px}.annotation{margin:5px 0 0;padding:6px 9px;border-left:2px solid #74639f;background:#f7f4fb;border-radius:4px;max-height:180px;overflow:auto}
 .annotation.reply{margin-inline-start:10px}.annotation-label{font-size:11px;color:#584b73}.annotation-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:var(--ink)}
@@ -34,6 +35,11 @@
 .trace-value{color:var(--sub);font-variant-numeric:tabular-nums;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trace-badge,.trace-message{color:#765922;font-size:11px;padding:2px 5px}
 .trace-badge{border:1px solid #e4d1a8;border-radius:5px}
+/* A file name is long: its value goes to the next line, and the notes wrap, so neither needs scrolling to be read. */
+.trace-external{cursor:help;overflow-wrap:anywhere;max-width:215px}
+.trace-row:has(>.trace-external){flex-wrap:wrap;max-width:250px}
+.trace-external+.trace-value{max-width:100%}
+.trace-message{max-width:240px}
 /* An IF row stands out from the cells; a branch the saved values say went unused stays readable but steps back. */
 .trace-if>.trace-row>span:not(.trace-value):not(.trace-badge){font-weight:600}
 .trace-row[data-branch=unused]{opacity:.6}

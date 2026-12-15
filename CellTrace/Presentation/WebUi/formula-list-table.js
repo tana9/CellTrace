@@ -194,7 +194,7 @@ function handleFormulaListKey(e, entry, index) {
  */
 function formulaListDetailCells(entry) {
     const row = formulaList.rows[entry.row];
-    const formula = textCell(row.item.formula ?? '（数式なし）', 'formula-list-equation');
+    const formula = textCell(row.shown || '（数式なし）', 'formula-list-equation');
     if (entry.kind !== 'group') {
         const value = textCell(display(row.item), 'formula-list-value');
         return [value, formula, statusCell(formulaListIssues(row))];

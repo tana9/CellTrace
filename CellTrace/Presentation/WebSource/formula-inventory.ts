@@ -5,6 +5,8 @@ interface FormulaListRow extends CellKey {
   item: CellDto;
   column: number;
   row: number;
+  /** The formula as shown, other workbooks named by file; empty for a typed value. */
+  shown: string;
   searchText: string;
 }
 interface FormulaColumnCount {
@@ -53,13 +55,16 @@ function formulaRows(sheet: ViewerSheet): FormulaListRow[] {
     if (!item.formula && !(review.enabled && sheet.reviewByAddress.has(item.address))) continue;
     const position = pt(item.address);
     if (!position) continue;
+    const formula = item.formula ?? '';
+    const shown = writtenFormula(formula, item.analysis?.operands);
     rows.push({
       sheet: sheet.name,
       addr: position.addr,
       item,
       column: position.c,
       row: position.r,
-      searchText: foldFormulaQuery(item.formula ?? ''),
+      shown,
+      searchText: foldFormulaQuery(shown === formula ? formula : shown + '\n' + formula),
     });
   }
   return rows.sort((a, b) => a.row - b.row || a.column - b.column);

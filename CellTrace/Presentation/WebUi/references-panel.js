@@ -68,7 +68,7 @@ function workbookTraceGaps() {
             const reasons = formula.unresolvedReferences ?? [];
             if (hasUnknownReferences(reasons))
                 counts.unknown++;
-            else if (reasons.length)
+            else if (reasons.some(reason => traceGapKind(reason) === 'estimated'))
                 counts.estimated++;
         }
         traceGapCounts.set(book.index, counts);

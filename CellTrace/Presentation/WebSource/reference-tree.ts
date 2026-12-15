@@ -75,10 +75,17 @@ function referenceTreeText(tree: Element): string {
 
 /** [売上.xlsx]明細!B3（外部ブック）: how another workbook's cell is named in the source list and the tree. */
 function externalLabel(x: ExternalCellReferenceDto): string {
-  return `[${x.book}]${x.sheet}!${x.address}（外部ブック）`;
+  // A link that does not say its file is named by its number, which has its brackets already.
+  return `${x.book.startsWith('[') ? x.book : '[' + x.book + ']'}${x.sheet}!${x.address}（外部ブック）`;
 }
-function externalValue(x: ExternalCellReferenceDto): string {
-  return x.value ?? (x.address.includes(':') ? '範囲' : '保存値なし');
+/** Where another workbook's cell is, for its tooltip: the name in full and the folder the link was saved with. */
+function externalTitle(x: ExternalCellReferenceDto): string {
+  const folder = book.externals.get(x.number)?.folder;
+  return externalLabel(x) + (folder ? '\nフォルダー: ' + folder : '') + (x.value != null ? '\n保存値: ' + x.value : '');
+}
+/** The values kept for the sheet of another workbook; none when nothing was kept, and in a report. */
+function externalSheet(x: ExternalCellReferenceDto): ExternalSheetDto | undefined {
+  return book.externals.get(x.number)?.sheets.find(sheet => norm(sheet.name) === norm(x.sheet));
 }
 
 function traceMessage(text: string, tag: 'li' | 'div' = 'li') {
@@ -87,9 +94,10 @@ function traceMessage(text: string, tag: 'li' | 'div' = 'li') {
   return node;
 }
 
-const sortedValueCellCache = new WeakMap<SheetDto, (CellPosition & { item: CellDto })[]>();
+type SheetCells = Pick<SheetDto, 'cells'>;
+const sortedValueCellCache = new WeakMap<SheetCells, (CellPosition & { item: CellDto })[]>();
 /** The sheet's cells with values or formulas, sorted by row then column; built once per sheet. */
-function sortedValueCells(sheet: SheetDto) {
+function sortedValueCells(sheet: SheetCells) {
   let points = sortedValueCellCache.get(sheet);
   if (!points) {
     points = sheet.cells.flatMap(item => {
@@ -102,7 +110,7 @@ function sortedValueCells(sheet: SheetDto) {
   return points;
 }
 /** The range's cells with values or formulas, row by row. */
-function* rangeValueCells(sheet: SheetDto | undefined, ref: Bounds): Generator<CellDto, void, undefined> {
+function* rangeValueCells(sheet: SheetCells | undefined, ref: Bounds): Generator<CellDto, void, undefined> {
   if (!sheet) return;
   const points = sortedValueCells(sheet);
   let lo = 0,
@@ -194,7 +202,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
     branchKey: string,
   ) {
     const children = referenceRows(refs, path, depth, branchKey);
-    for (const external of externals) children.append(textRow(externalLabel(external), externalValue(external)));
+    externals.forEach((external, i) => children.append(makeExternal(external, depth + 1, branchKey + '/x' + i)));
     for (const warning of warnings) children.append(traceMessage(warning));
     if (!refs.length && !externals.length) children.append(traceMessage('特定できた参照元なし'));
     return children;
@@ -243,7 +251,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
     ];
     const children = referenceRows(outside, path, depth, branchKey);
     for (const index of shape.roots) children.append(makeIf(index));
-    for (const external of externals) children.append(textRow(externalLabel(external), externalValue(external)));
+    externals.forEach((external, i) => children.append(makeExternal(external, depth + 1, branchKey + '/x' + i)));
     for (const warning of warnings) if (warning !== ifAdvisory) children.append(traceMessage(warning));
     return children;
 
@@ -264,7 +272,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
         },
         opensFreely(),
       );
-      const condition = formula.slice(it.condition.start, it.condition.start + it.condition.length);
+      const condition = writtenFormula(formula, it.condition.operands, it.condition.start, it.condition.length);
       row.append(el('span', 'IF（' + shortText(condition) + '）'), valueText(ifBranchText(branches[index])));
       return node;
     }
@@ -293,7 +301,7 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
         p === 0
           ? ifConditionText(ifs[index], formula, sheet)
           : part.length
-            ? formula.slice(part.start, part.start + part.length)
+            ? writtenFormula(formula, part.operands, part.start, part.length)
             : p === 2
               ? 'FALSE（省略）'
               : '';
@@ -352,11 +360,49 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
     return node;
   }
 
+  /** Another workbook's cell with its kept value, or a range with the values kept for its cells under it. */
+  function makeExternal(external: ExternalCellReferenceDto, depth: number, branchKey: string) {
+    const { node, row } = traceNode();
+    const isRange = external.r1 !== external.r2 || external.c1 !== external.c2;
+    const sheet = isRange ? externalSheet(external) : undefined;
+    const label = el('span', externalLabel(external));
+    label.className = 'trace-external';
+    label.title = externalTitle(external);
+    const hasCells = !rangeValueCells(sheet, external).next().done;
+    if (hasCells)
+      setBranch(
+        node,
+        row,
+        externalLabel(external),
+        branchKey,
+        () =>
+          pagedList(
+            rangeValueCells(sheet, external),
+            view.pages.get(branchKey) ?? 1,
+            item => textRow(item.address, api.display(item)),
+            () => view.pages.set(branchKey, (view.pages.get(branchKey) ?? 1) + 1),
+          ),
+        opensAt(depth),
+      );
+    const text = !isRange
+      ? (external.value ?? '保存値なし')
+      : hasCells
+        ? totalsSummary(rangeTotals(sheet!, external)) + (sheet!.cellsOmitted ? ' · 保存値が多いため一部のみ' : '')
+        : book.reportMode
+          ? '範囲（保存値は出力していません）'
+          : sheet?.cellsOmitted
+            ? '範囲（保存値が多いため省略）'
+            : '範囲（保存値なし）';
+    row.append(label, valueText(text));
+    return node;
+  }
+
   /** How many cells of the range hold something, and the total of their saved numbers. */
   function rangeSummary(ref: SheetRange) {
     const sheet = api.sheet(ref.sheet);
-    if (!sheet) return '範囲';
-    const totals = rangeTotals(sheet, ref);
+    return sheet ? totalsSummary(rangeTotals(sheet, ref)) : '範囲';
+  }
+  function totalsSummary(totals: RangeTotals) {
     const parts = ['範囲 ' + totals.count.toLocaleString('ja-JP') + '件'];
     if (totals.numbers) parts.push('合計 ' + totalFormat.format(totals.sum));
     if (totals.missing) parts.push('保存結果なし ' + totals.missing.toLocaleString('ja-JP') + '件');

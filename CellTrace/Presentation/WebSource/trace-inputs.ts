@@ -8,6 +8,8 @@ interface TraceInputs {
   constants: Map<string, string>;
   /** Formulas on the way whose references could not all be found, so inputs behind them are missing. */
   unknown: number;
+  /** Formulas on the way that use other workbooks' cells, which are not listed. */
+  external: number;
   /** The walk stopped at its limit, so the list is not complete. */
   truncated: boolean;
 }
@@ -20,6 +22,7 @@ function traceInputs(root: CellKey): TraceInputs {
   const seen = new Set<CellId>();
   const stack: CellKey[] = [root];
   let unknown = 0,
+    external = 0,
     truncated = false;
   while (stack.length) {
     const key = stack.pop()!;
@@ -36,6 +39,7 @@ function traceInputs(root: CellKey): TraceInputs {
       continue;
     }
     if (hasUnknownReferences(formula.unresolvedReferences)) unknown++;
+    if (formula.externals?.length) external++;
     for (const ref of formula.refs) {
       if (ref.literal != null) {
         constants.set(ref.alias, ref.literal);
@@ -56,7 +60,7 @@ function traceInputs(root: CellKey): TraceInputs {
       pb = pt(b.addr)!;
     return sheetOrder.indexOf(a.sheet) - sheetOrder.indexOf(b.sheet) || pa.r - pb.r || pa.c - pb.c;
   });
-  return { cells, constants, unknown, truncated };
+  return { cells, constants, unknown, external, truncated };
 }
 
 const traceInputsShown = 200;
@@ -98,6 +102,10 @@ function renderTraceInputs(root: CellKey | null) {
   if (inputs.truncated) notes.push('セルが多いため途中までたどりました');
   if (inputs.unknown)
     notes.push(`参照先を特定できない数式が${inputs.unknown.toLocaleString('ja-JP')}件あり、その先の入力は含みません`);
+  if (inputs.external)
+    notes.push(
+      `外部ブックを参照する数式が${inputs.external.toLocaleString('ja-JP')}件あり、外部ブックのセルは含みません`,
+    );
   const note = el('p', notes.join(' ／ '));
   note.className = 'notice';
   body.replaceChildren(table, ...(notes.length ? [note] : []));

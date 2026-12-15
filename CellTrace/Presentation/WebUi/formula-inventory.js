@@ -30,13 +30,16 @@ function formulaRows(sheet) {
         const position = pt(item.address);
         if (!position)
             continue;
+        const formula = item.formula ?? '';
+        const shown = writtenFormula(formula, item.analysis?.operands);
         rows.push({
             sheet: sheet.name,
             addr: position.addr,
             item,
             column: position.c,
             row: position.r,
-            searchText: foldFormulaQuery(item.formula ?? ''),
+            shown,
+            searchText: foldFormulaQuery(shown === formula ? formula : shown + '\n' + formula),
         });
     }
     return rows.sort((a, b) => a.row - b.row || a.column - b.column);
