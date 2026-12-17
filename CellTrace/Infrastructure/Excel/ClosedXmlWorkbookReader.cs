@@ -31,7 +31,8 @@ internal sealed class ClosedXmlWorkbookReader : IWorkbookReader
 
     private static WorkbookSnapshot ReadPackage(byte[] content, string fileName, CancellationToken cancellationToken)
     {
-        using var input = new MemoryStream(content, writable: false);
+        // ClosedXML stops on a print area that grows with its data; only its copy of the workbook leaves that out.
+        using var input = new MemoryStream(ExcelPrintNames.WithoutUnreadable(content), writable: false);
         using var workbook = new XLWorkbook(input);
         cancellationToken.ThrowIfCancellationRequested();
         // Stop before formula analysis and formatting, the costly part of a huge workbook.
