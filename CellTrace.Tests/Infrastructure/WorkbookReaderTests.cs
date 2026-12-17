@@ -941,6 +941,96 @@ public sealed class WorkbookReaderTests
     public void TintsLikeExcel(int red, int green, int blue, double tint, int r, int g, int b) =>
         Assert.That(ExcelColors.Tinted(red, green, blue, tint), Is.EqualTo((r, g, b)));
 
+    [Test]
+    public void OpensWorkbookWhosePrintAreaGrowsWithItsData()
+    {
+        byte[] saved;
+        using (var content = new MemoryStream())
+        {
+            using (var w = new XLWorkbook())
+            {
+                var ws = w.AddWorksheet("明細");
+                ws.Cell("A1").Value = "品名";
+                ws.Cell("A2").Value = "りんご";
+                ws.Cell("B2").FormulaA1 = "COUNTA(A:A)";
+                ws.Range("A2").AddToNamed("先頭");
+                w.SaveAs(content);
+            }
+            saved = content.ToArray();
+        }
+        // Excel saves a print area that follows the data as a formula; ClosedXML stopped at the "!" inside INDEX.
+        var bytes = WithPrintNames(saved,
+            ("_xlnm.Print_Area", "明細!$A$1:INDEX(明細!$B:$B,COUNTA(明細!$A:$A))"),
+            ("_xlnm.Print_Titles", "明細!$1:$1"));
+        var original = bytes.ToArray();
+
+        var result = new ClosedXmlWorkbookReader().Read(() => new MemoryStream(bytes), "可変の印刷範囲.xlsx");
+
+        var sheet = result.Sheets.Single();
+        Assert.That(sheet.Name, Is.EqualTo("明細"));
+        Assert.That(sheet.Cells.Single(c => c.Address == "A2").Value, Is.EqualTo("りんご"));
+        Assert.That(sheet.Cells.Single(c => c.Address == "B2").Formula, Is.EqualTo("=COUNTA(A:A)"));
+        Assert.That(result.Names.Select(n => n.Name), Is.EqualTo(new[] { "先頭" }));
+        Assert.That(bytes, Is.EqualTo(original), "the workbook's own bytes stay as they were");
+    }
+
+    [Test]
+    public void LeavesOutOnlyThePrintNamesClosedXmlCannotRead()
+    {
+        byte[] saved;
+        using (var content = new MemoryStream())
+        {
+            using (var w = new XLWorkbook())
+            {
+                w.AddWorksheet("明細").Cell("A1").Value = 1;
+                w.AddWorksheet("Sheet (2)").Cell("A1").Value = 2;
+                w.Worksheet(1).Range("A1").AddToNamed("先頭");
+                w.SaveAs(content);
+            }
+            saved = content.ToArray();
+        }
+
+        var plain = WithPrintNames(saved,
+            ("_xlnm.Print_Area", "明細!$A$1:$D$20,'Sheet (2)'!$A:$C"), ("_xlnm.Print_Titles", "明細!$1:$2"));
+        Assert.That(ExcelPrintNames.WithoutUnreadable(plain), Is.SameAs(plain), "plain print ranges need no copy");
+
+        var growing = WithPrintNames(saved,
+            ("_xlnm.Print_Area", "OFFSET(明細!$A$1,0,0,COUNTA(明細!$A:$A),4)"),
+            ("_xlnm.Print_Titles", "'Sheet (2)'!$A:$A"));
+        Assert.That(NamesIn(ExcelPrintNames.WithoutUnreadable(growing)),
+            Is.EquivalentTo(new[] { "先頭", "_xlnm.Print_Titles" }));
+    }
+
+    /// <summary>Adds print names for the first sheet to a saved workbook, as Excel writes them.</summary>
+    private static byte[] WithPrintNames(byte[] workbook, params (string Name, string Text)[] names)
+    {
+        using var package = new MemoryStream();
+        package.Write(workbook);
+        using (var zip = new ZipArchive(package, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            const string workbookPath = "xl/workbook.xml";
+            var entry = zip.GetEntry(workbookPath)!;
+            XDocument xml;
+            using (var stream = entry.Open()) xml = XDocument.Load(stream);
+            XNamespace ns = xml.Root!.Name.Namespace;
+            var definedNames = xml.Root.Element(ns + "definedNames")!;
+            foreach (var (name, text) in names)
+                definedNames.Add(new XElement(ns + "definedName", new XAttribute("name", name), new XAttribute("localSheetId", 0), text));
+            entry.Delete();
+            using var target = zip.CreateEntry(workbookPath).Open();
+            xml.Save(target);
+        }
+        return package.ToArray();
+    }
+
+    private static string[] NamesIn(byte[] workbook)
+    {
+        using var zip = new ZipArchive(new MemoryStream(workbook), ZipArchiveMode.Read);
+        XDocument xml;
+        using (var stream = zip.GetEntry("xl/workbook.xml")!.Open()) xml = XDocument.Load(stream);
+        return [.. xml.Descendants(xml.Root!.Name.Namespace + "definedName").Select(e => (string)e.Attribute("name")!)];
+    }
+
     private sealed class ZeroStream(long length, bool seekable) : Stream
     {
         private long _position;
