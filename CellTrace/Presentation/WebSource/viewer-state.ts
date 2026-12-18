@@ -16,7 +16,8 @@ const book = {
   revision: 0,
   reportMode: false,
 };
-// The opt-in formula pattern review. In the app the scan runs in C#; a report embeds its results.
+// The opt-in formula pattern review. In the app the scan runs in C#; a report embeds its results and only turns
+// them on and off.
 const review = { enabled: false, pending: false, ready: false, failed: false };
 // Where the user is and how they got there.
 const nav = {
@@ -36,8 +37,6 @@ const nav = {
 };
 const pinnedCells = new Map<CellId, CellKey>();
 const historyLimit = 60;
-/** How many steps of the sources tree a report opened on a cell shows. "すべて展開" opens every step instead. */
-const expandedTreeDepth = 3;
 
 const sheetKey = (s: string) => findSheetName(s, book.sheets);
 /** The formula's sheet, and the workbook's sheet names for the sheets its text names. */

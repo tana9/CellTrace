@@ -1,6 +1,5 @@
 using System.IO;
 using CellTrace.Application.Desktop;
-using CellTrace.Application.Viewer;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,12 +12,9 @@ internal interface IWorkbookReportExportHost
     bool CanExport { get; }
     WorkbookSnapshot? Workbook { get; }
     void SetStatus(string message);
-
-    /// <summary>The cell selected on screen, which the report may open on; none when it cannot be told.</summary>
-    Task<ReportStartCell?> SelectedCellAsync();
 }
 
-/// <summary>Handles the report export dialog flow and reports the result of saving a workbook.</summary>
+/// <summary>Asks where to save the report, saves the whole workbook there and reports the result.</summary>
 internal sealed partial class WorkbookReportExportViewModel : ObservableObject
 {
     private readonly ExportWorkbookReport _exportReport;
@@ -47,14 +43,12 @@ internal sealed partial class WorkbookReportExportViewModel : ObservableObject
         if (!CanExport || _dialogs is null || _host.Workbook is not { } source)
             return;
 
-        if (_dialogs.AskReportOptions(source, await _host.SelectedCellAsync()) is not { } options)
-            return;
         var suggested = Path.GetFileNameWithoutExtension(source.FileName) + "-CellTrace-Viewer.html";
         if (_dialogs.PickReportPath(suggested) is { } path)
-            await ExportAsync(path, options, source);
+            await ExportAsync(path, source);
     }
 
-    internal async Task ExportAsync(string path, WorkbookReportOptions options, WorkbookSnapshot source)
+    internal async Task ExportAsync(string path, WorkbookSnapshot source)
     {
         if (!CanExport)
             return;
@@ -63,7 +57,7 @@ internal sealed partial class WorkbookReportExportViewModel : ObservableObject
         _host.SetStatus("HTMLを出力中…");
         try
         {
-            await _exportReport.ExecuteAsync(path, source, options);
+            await _exportReport.ExecuteAsync(path, source);
             _host.SetStatus("HTMLを保存しました: " + Path.GetFileName(path));
         }
         catch (Exception ex)

@@ -55,7 +55,7 @@ function finishWorkbookTransfer(revision: number, keepPosition = false): boolean
   return loadWorkbook(
     { ...workbook, sheets: workbook.sheets.map((sheet, i) => ({ ...sheet, cells: transfer.cells[i] })) },
     revision,
-    undefined,
+    false,
     keepPosition,
   );
 }

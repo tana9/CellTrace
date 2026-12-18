@@ -1,6 +1,3 @@
-using System.Text.Json;
-using CellTrace.Application.Viewer;
-using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Presentation.ViewModels;
 using Microsoft.Web.WebView2.Wpf;
@@ -116,19 +113,6 @@ internal sealed class WorkbookWebView : IWorkbookView, IDisposable
         if (!_disposed)
             _control.Focus();
         return true;
-    }
-
-    public async Task<ReportStartCell?> SelectedCellAsync()
-    {
-        var json = await RunAsync("window.selectedCellForReport?.() ?? null");
-        try
-        {
-            return JsonSerializer.Deserialize<ReportStartCell>(json, WorkbookWireJson.Options);
-        }
-        catch (JsonException ex)
-        {
-            throw new WorkbookViewException(ex);
-        }
     }
 
     /// <summary>Runs a script in the page; a page that has closed or failed is reported as <see cref="WorkbookViewException"/>.</summary>

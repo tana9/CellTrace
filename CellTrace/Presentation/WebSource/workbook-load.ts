@@ -1,17 +1,18 @@
 'use strict';
 // Loading a workbook: preparing its sheets and formula index, and starting over at its first cell.
 
-function loadWorkbook(data: WorkbookDto, revision = 0, report?: { includeReview: boolean }, keepPosition = false) {
+/** report: the page is an exported report, whose sheets carry the formula review's findings already. */
+function loadWorkbook(data: WorkbookDto, revision = 0, report = false, keepPosition = false) {
   if (!Array.isArray(data?.sheets) || data.sheets.length === 0) throw Error('表示できるワークシートがありません。');
   // Reloading the same file (after it was saved again) keeps the user on the same sheet and cell.
   const previous = keepPosition ? nav.current : null;
-  book.reportMode = report !== undefined;
+  book.reportMode = report;
   book.revision = revision;
-  resetReview(report?.includeReview === true);
+  resetReview(report);
   resetSessionUi();
   resetFormulaList();
   const maximumDigitWidth = measureMaximumDigitWidth(data.defaultFontName ?? 'Calibri', data.defaultFontSize ?? 11);
-  book.sheets = prepareSheets(data.sheets, report?.includeReview === true, maximumDigitWidth);
+  book.sheets = prepareSheets(data.sheets, report, maximumDigitWidth);
   book.index = indexFormulas(data.sheets);
   book.dependents = null;
   book.externals = new Map((data.externalBooks ?? []).map(external => [external.number, external]));

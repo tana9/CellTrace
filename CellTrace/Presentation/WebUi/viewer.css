@@ -15,8 +15,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #
 main:has(>#welcome:not([hidden])){min-height:100vh;display:flex;flex-direction:column}main:has(>#welcome:not([hidden]))>.welcome{flex:1}
 .welcome{min-height:270px;display:grid;place-items:center;padding:28px;text-align:center;border-style:dashed;background:#fcfefc}.welcome h2{margin:8px 0 6px}.welcome-mark{font-size:22px;color:#0b6c51;font-weight:700}.welcome p+p{margin-top:8px}
 footer{margin-top:12px;color:var(--sub);font-size:11px}
-/* In the app the window's header says so; only an exported report, which has no header, keeps the footer. */
-html:not(.celltrace-report) footer{display:none}
+/* The app window's header says so, and an exported report's banner does: the page fills the window without it. */
+footer{display:none}
 .drop-cue{position:fixed;inset:8px;z-index:30;pointer-events:none;display:flex;justify-content:center;align-items:flex-start;border:2px solid #2789cd;border-radius:10px;background:#2789cd22}
 .drop-cue span{margin:32px 12px;padding:8px 15px;border-radius:7px;background:#145a89;color:white;font-weight:700}
 .drop-cue[data-drop-state=pending]{border:2px dashed #8b9a98;background:transparent}.drop-cue[data-drop-state=pending] span{visibility:hidden}

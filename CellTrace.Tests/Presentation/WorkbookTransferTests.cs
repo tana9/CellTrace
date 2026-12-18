@@ -118,7 +118,7 @@ public sealed partial class WorkbookTransferTests
         Assert.That(review.RootElement[0].GetProperty("findings")[0].GetProperty("address").GetString(), Is.EqualTo("A2"));
 
         using var html = new MemoryStream();
-        InteractiveWorkbookReport.Render(html, workbook, includeReview: true);
+        InteractiveWorkbookReport.Render(html, workbook);
         var reportData = ReportData().Match(Encoding.UTF8.GetString(html.ToArray()));
         Assert.That(reportData.Success, Is.True);
         using var report = JsonDocument.Parse(reportData.Groups[1].Value);

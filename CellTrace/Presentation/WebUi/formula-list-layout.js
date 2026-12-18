@@ -17,7 +17,6 @@ function setFormulaListLayout(layout) {
     // The open list closes from its own × button, so the button by the sheet tabs only opens it.
     $('workbook-view-formulas').hidden = layout !== 'hidden';
     const expand = $('formula-list-expand');
-    expand.hidden = book.reportMode;
     expand.setAttribute('aria-pressed', String(layout === 'full'));
     expand.textContent = layout === 'full' ? '表と並べる' : '一覧を広げる';
     expand.title = layout === 'full' ? '表の下に一覧を表示' : '表を隠して一覧を広げる';
@@ -52,7 +51,7 @@ function showFormulaList() {
     if (!nav.current || formulaList.open || formulaList.docked)
         return;
     clearCellSearch();
-    const full = formulaList.preferFull || book.reportMode;
+    const full = formulaList.preferFull;
     if (full)
         saveSheetDetail();
     setFormulaListLayout(full ? 'full' : 'docked');

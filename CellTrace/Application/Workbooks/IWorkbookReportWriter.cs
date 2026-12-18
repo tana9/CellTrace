@@ -4,5 +4,5 @@ namespace CellTrace.Application.Workbooks;
 
 internal interface IWorkbookReportWriter
 {
-    void Write(string path, WorkbookSnapshot workbook, WorkbookReportOptions options);
+    void Write(string path, WorkbookSnapshot workbook);
 }

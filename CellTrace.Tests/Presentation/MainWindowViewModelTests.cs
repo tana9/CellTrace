@@ -1,6 +1,5 @@
 using System.IO;
 using CellTrace.Application.Desktop;
-using CellTrace.Application.Viewer;
 using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 using CellTrace.Infrastructure.Desktop;
@@ -333,12 +332,12 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.AttachViewAsync(new FakeView());
         await state.OpenAsync(Workbook("売上.xlsx"));
 
-        await state.ReportExport.ExportAsync(@"C:\out\売上-CellTrace.html", new WorkbookReportOptions(), state.Workbook!);
+        await state.ReportExport.ExportAsync(@"C:\out\売上-CellTrace.html", state.Workbook!);
         Assert.That(writer.Path, Is.EqualTo(@"C:\out\売上-CellTrace.html"));
         Assert.That(state.Status, Is.EqualTo("HTMLを保存しました: 売上-CellTrace.html"));
 
         writer.Failure = new InvalidOperationException("disk gone");
-        await state.ReportExport.ExportAsync(@"C:\out\again.html", new WorkbookReportOptions(), state.Workbook!);
+        await state.ReportExport.ExportAsync(@"C:\out\again.html", state.Workbook!);
         Assert.That(state.Status, Is.EqualTo("HTMLを保存できませんでした: disk gone"));
         Assert.That(state.IsBusy, Is.False);
     }
@@ -364,22 +363,16 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Test]
-    public async Task ExportCommandAsksForOptionsThenAPathAndStopsWhenEitherIsCancelled()
+    public async Task ExportCommandAsksOnlyForAPathAndSavesTheWholeWorkbook()
     {
         var writer = new FakeWriter();
         var dialogs = new FakeDialogs();
         var state = CreateState(writer: writer, dialogs: dialogs);
-        var view = new FakeView { Selected = new("Sheet1", "B3") };
-        await state.AttachViewAsync(view);
+        await state.AttachViewAsync(new FakeView());
         Assert.That(state.ReportExport.ExportCommand.CanExecute(null), Is.False); // nothing open yet
         await state.OpenAsync(Workbook("売上.xlsx"));
         Assert.That(state.ReportExport.ExportCommand.CanExecute(null), Is.True);
 
-        await state.ReportExport.ExportCommand.ExecuteAsync(null); // options cancelled
-        Assert.That(dialogs.SuggestedNames, Is.Empty);
-        Assert.That(dialogs.OfferedCell, Is.EqualTo(new ReportStartCell("Sheet1", "B3")), "the selected cell is offered to open on");
-
-        dialogs.Options = new WorkbookReportOptions(WorkbookReportScope.AllSheets);
         await state.ReportExport.ExportCommand.ExecuteAsync(null); // path cancelled
         Assert.That(dialogs.SuggestedNames, Is.EqualTo(["売上-CellTrace-Viewer.html"]));
         Assert.That(writer.Path, Is.Null);
@@ -387,7 +380,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         dialogs.ReportPath = @"C:\out\売上.html";
         await state.ReportExport.ExportCommand.ExecuteAsync(null);
         Assert.That(writer.Path, Is.EqualTo(@"C:\out\売上.html"));
-        Assert.That(writer.Options?.Scope, Is.EqualTo(WorkbookReportScope.AllSheets));
+        Assert.That(writer.Workbook?.Sheets.Select(sheet => sheet.Name), Is.EqualTo(state.Workbook!.Sheets.Select(sheet => sheet.Name)));
     }
 
     [Test]
@@ -400,7 +393,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.AttachViewAsync(new FakeView());
         await state.OpenAsync(Workbook("売上.xlsx"));
 
-        var exporting = state.ReportExport.ExportAsync(@"C:\out\売上.html", new WorkbookReportOptions(), state.Workbook!);
+        var exporting = state.ReportExport.ExportAsync(@"C:\out\売上.html", state.Workbook!);
         try
         {
             Assert.That(started.Wait(TimeSpan.FromSeconds(5)), Is.True);
@@ -485,7 +478,6 @@ public sealed class MainWindowViewModelTests : IDisposable
     private sealed class FakeDialogs : IWorkbookDialogs
     {
         public string? Workbook { get; set; }
-        public WorkbookReportOptions? Options { get; set; }
         public string? ReportPath { get; set; }
         public List<string?> InitialDirectories { get; } = [];
         public List<string> SuggestedNames { get; } = [];
@@ -494,14 +486,6 @@ public sealed class MainWindowViewModelTests : IDisposable
         {
             InitialDirectories.Add(initialDirectory);
             return Workbook;
-        }
-
-        public ReportStartCell? OfferedCell { get; private set; }
-
-        public WorkbookReportOptions? AskReportOptions(WorkbookSnapshot workbook, ReportStartCell? selectedCell)
-        {
-            OfferedCell = selectedCell;
-            return Options;
         }
 
         public string? PickReportPath(string suggestedFileName)
@@ -561,10 +545,6 @@ public sealed class MainWindowViewModelTests : IDisposable
             Shown.Add(workbook);
         }
 
-        public ReportStartCell? Selected { get; set; }
-
-        public Task<ReportStartCell?> SelectedCellAsync() => Task.FromResult(Selected);
-
         public Task<bool> SwitchSheetAsync(int step)
         {
             if (SwitchFailure is not null)
@@ -577,12 +557,12 @@ public sealed class MainWindowViewModelTests : IDisposable
     private sealed class FakeWriter : IWorkbookReportWriter
     {
         public string? Path { get; private set; }
-        public WorkbookReportOptions? Options { get; private set; }
+        public WorkbookSnapshot? Workbook { get; private set; }
         public Exception? Failure { get; set; }
         public ManualResetEventSlim? Started { get; init; }
         public ManualResetEventSlim? Continue { get; init; }
 
-        public void Write(string path, WorkbookSnapshot workbook, WorkbookReportOptions options)
+        public void Write(string path, WorkbookSnapshot workbook)
         {
             Started?.Set();
             if (Continue is { } continuation && !continuation.Wait(TimeSpan.FromSeconds(10)))
@@ -590,7 +570,7 @@ public sealed class MainWindowViewModelTests : IDisposable
             if (Failure is not null)
                 throw Failure;
             Path = path;
-            Options = options;
+            Workbook = workbook;
         }
     }
 

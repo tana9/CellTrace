@@ -42,10 +42,8 @@ function revealInSheet(scroller: HTMLElement, grid: HTMLTableElement, button: HT
   const bottom = area.top + scroller.clientHeight;
   if (target.left < left || target.width > right - left) scroller.scrollLeft += target.left - left;
   else if (target.right > right) scroller.scrollLeft += target.right - right;
-  if (!book.reportMode) {
-    if (target.top < top || target.height > bottom - top) scroller.scrollTop += target.top - top;
-    else if (target.bottom > bottom) scroller.scrollTop += target.bottom - bottom;
-  }
+  if (target.top < top || target.height > bottom - top) scroller.scrollTop += target.top - top;
+  else if (target.bottom > bottom) scroller.scrollTop += target.bottom - bottom;
 }
 function revealInPage(button: HTMLButtonElement) {
   const page = document.scrollingElement;

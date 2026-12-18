@@ -36,7 +36,7 @@ function finishWorkbookTransfer(revision, keepPosition = false) {
     const { workbook } = transfer.header;
     pendingWorkbookTransfer = null;
     // Keep the previous sheet usable until every chunk of its replacement arrives.
-    return loadWorkbook({ ...workbook, sheets: workbook.sheets.map((sheet, i) => ({ ...sheet, cells: transfer.cells[i] })) }, revision, undefined, keepPosition);
+    return loadWorkbook({ ...workbook, sheets: workbook.sheets.map((sheet, i) => ({ ...sheet, cells: transfer.cells[i] })) }, revision, false, keepPosition);
 }
 function cancelWorkbookTransfer(revision) {
     if (pendingWorkbookTransfer?.revision === revision)

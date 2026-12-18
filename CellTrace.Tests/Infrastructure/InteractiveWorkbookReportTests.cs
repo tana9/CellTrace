@@ -15,23 +15,24 @@ namespace CellTrace.Tests.Infrastructure;
 public sealed partial class InteractiveWorkbookReportTests
 {
     [Test]
-    public async Task EmbedsOnlySelectedSheetDataAndAllowsOnlyTrustedOfflineViewerAssets()
+    public async Task EmbedsTheWholeWorkbookAsTheAppShowsItAndAllowsOnlyTrustedOfflineViewerAssets()
     {
         const string text = "</script><img src=https://example.invalid/pixel onerror=alert(1)> 値 & \"";
-        var workbook = new WorkbookSnapshot(@"C:\private-location\サンプル.xlsx",
+        var workbook = new WorkbookSnapshot("サンプル.xlsx",
         [
             new("公開", [
                 new("A1", null, text, CellValueType.Text, CellValueState.Input, "", 0,
-                    Annotations: [new(AnnotationKind.Note, "AUTHOR-NOT-EXPORTED", "NOTE-NOT-EXPORTED")]),
+                    Annotations: [new(AnnotationKind.Note, "NOTE-AUTHOR", "NOTE-TEXT")]),
                 new("A2", "='内部'!A1", "42", CellValueType.Number, CellValueState.Cached, "", 0,
                     Analysis: new([new("内部", "A1", 1, 1, 1, 1)], [])),
-                // A note on an empty cell: the report leaves out the note and so the cell.
+                // A note on an empty cell shows on screen, so the report keeps the cell.
                 new("C9", null, null, CellValueType.Blank, CellValueState.Blank, "", 0,
                     Annotations: [new(AnnotationKind.Comment, null, "EMPTY-CELL-NOTE")])
             ], ["B1:C2"], ReviewFindings: [new("A2", FormulaReviewKind.FormulaMismatch, "OLD-REVIEW", "0", "0")],
-                Tables: [new("TABLE-NOT-EXPORTED", [new("列", "A1:A2")], 1, 2, 1, true, false)]),
+                Tables: [new("TABLE-NAME", [new("列", "A1:A2")], 1, 2, 1, true, false)]),
             new("内部", [new("A1", null, "HIDDEN-SHEET-VALUE", CellValueType.Text, CellValueState.Input, "", 0)], [], IsHidden: true)
-        ], [new("UnrelatedName", null, "SECRET-NAMED-VALUE")]);
+        ], [new("NamedValue", null, "NAMED-VALUE")],
+            ExternalBooks: [new(1, "外部.xlsx", @"C:\shared-folder", [new("Data", [new("B3", null, "EXTERNAL-VALUE", CellValueType.Text, CellValueState.Input, "", 0)])])]);
 
         var directory = Directory.CreateTempSubdirectory("CellTrace-interactive-");
         var path = Path.Combine(directory.FullName, "viewer.html");
@@ -44,23 +45,19 @@ public sealed partial class InteractiveWorkbookReportTests
             var html = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(bytes);
             Assert.That(html, Does.Not.Contain(text));
             Assert.That(html, Does.Not.Contain("<img src="));
-            Assert.That(html, Does.Not.Contain("HIDDEN-SHEET-VALUE"));
-            Assert.That(html, Does.Not.Contain("SECRET-NAMED-VALUE"));
-            Assert.That(html, Does.Not.Contain("NOTE-NOT-EXPORTED"));
-            Assert.That(html, Does.Not.Contain("AUTHOR-NOT-EXPORTED"));
-            Assert.That(html, Does.Not.Contain("EMPTY-CELL-NOTE"));
-            Assert.That(html, Does.Not.Contain("TABLE-NOT-EXPORTED"));
+            // The review is run again for the report, as the app runs it, rather than trusting what came in.
             Assert.That(html, Does.Not.Contain("OLD-REVIEW"));
-            Assert.That(html, Does.Not.Contain("private-location"));
             Assert.That(html, Does.Not.Contain("celltrace:workbook-drop"));
             Assert.That(html, Does.Not.Contain("beginWorkbookTransfer"));
             Assert.That(html, Does.Not.Contain("<script src="));
             Assert.That(html, Does.Contain("id=\"formula-list-panel\""));
+            Assert.That(html, Does.Contain("id=\"review-enabled\""));
             Assert.That(html, Does.Match("""<div class="bar"><div class="bar-row"><form id="jump".*?</form>\s*<div class="sheet-tools"><details class="sheet-legend">"""));
             Assert.That(html, Does.Match("""<div class="sheet-row">.*?<div id="tabs"[^>]*></div><div id="status" class="status"></div><button [^>]*id="workbook-view-formulas"[^>]*>数式一覧</button></div>"""));
             Assert.That(html, Does.Match("""<div class="selection-toolbar"><strong id="selected"[^>]*></strong>\s*<div class="cell-actions">"""));
             Assert.That(html, Does.Contain("<html lang=\"ja\" class=\"celltrace-report\">"));
-            Assert.That(html, Does.Contain(".celltrace-report :is(#sheet-scroll,#formula-list-scroll"));
+            // The report fills the window as the app does, with the sheet and the formula list in place.
+            Assert.That(html, Does.Contain("html.celltrace-report #sheet-scroll{flex:1;min-height:160px;max-height:none}"));
             Assert.That(html, Does.Contain("function showFormulaList()"));
             Assert.That(html, Does.Not.Contain("<link rel=\"stylesheet\""));
             // Non-ASCII text is embedded as is, while the data still cannot close its element.
@@ -80,26 +77,29 @@ public sealed partial class InteractiveWorkbookReportTests
                 Assert.That(csp, Does.Contain($"'sha256-{hash}'"));
             }
 
-            using (var payload = ParsePayload(html))
-            {
-                var reportBook = payload.RootElement.GetProperty("workbook");
-                Assert.That(reportBook.GetProperty("fileName").GetString(), Is.EqualTo("サンプル.xlsx"));
-                Assert.That(payload.RootElement.GetProperty("includeReview").GetBoolean(), Is.False);
-                var sheet = Enumerable.Single(reportBook.GetProperty("sheets").EnumerateArray());
-                Assert.That(sheet.GetProperty("name").GetString(), Is.EqualTo("公開"));
-                Assert.That(sheet.GetProperty("mergedRanges")[0].GetString(), Is.EqualTo("B1:C2"));
-                Assert.That(sheet.GetProperty("cells")[0].GetProperty("value").GetString(), Is.EqualTo(text));
-                Assert.That(sheet.GetProperty("cells")[1].GetProperty("value").GetString(), Is.EqualTo("42"));
-                Assert.That(sheet.GetProperty("cells")[0].TryGetProperty("annotations", out _), Is.False);
-                Assert.That(sheet.GetProperty("cells").GetArrayLength(), Is.EqualTo(2));
-            }
-
-            var sample = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"));
-            await report.ExecuteAsync(path, sample, new(WorkbookReportScope.SelectedSheets, true, ["売上明細"]));
-            using var reviewed = ParsePayload(File.ReadAllText(path));
-            Assert.That(reviewed.RootElement.GetProperty("includeReview").GetBoolean(), Is.True);
-            var reviewedSheet = Enumerable.Single(reviewed.RootElement.GetProperty("workbook").GetProperty("sheets").EnumerateArray());
-            Assert.That(reviewedSheet.GetProperty("reviewFindings").EnumerateArray().Any(result => result.GetProperty("address").GetString() == "I5"), Is.True);
+            using var payload = ParsePayload(html);
+            Assert.That(payload.RootElement.EnumerateObject().Select(property => property.Name), Is.EqualTo(["workbook"]),
+                "the report has no options: it holds the workbook and nothing else");
+            var reportBook = payload.RootElement.GetProperty("workbook");
+            Assert.That(reportBook.GetProperty("fileName").GetString(), Is.EqualTo("サンプル.xlsx"));
+            Assert.That(SheetNames(payload), Is.EqualTo(["公開", "内部"]), "hidden sheets show on screen too");
+            var sheet = reportBook.GetProperty("sheets")[0];
+            Assert.That(sheet.GetProperty("mergedRanges")[0].GetString(), Is.EqualTo("B1:C2"));
+            var cells = sheet.GetProperty("cells");
+            Assert.That(cells.GetArrayLength(), Is.EqualTo(3));
+            Assert.That(cells[0].GetProperty("value").GetString(), Is.EqualTo(text));
+            Assert.That(cells[0].GetProperty("annotations")[0].GetProperty("text").GetString(), Is.EqualTo("NOTE-TEXT"));
+            Assert.That(cells[0].GetProperty("annotations")[0].GetProperty("author").GetString(), Is.EqualTo("NOTE-AUTHOR"));
+            Assert.That(cells[1].GetProperty("value").GetString(), Is.EqualTo("42"));
+            Assert.That(cells[2].GetProperty("annotations")[0].GetProperty("text").GetString(), Is.EqualTo("EMPTY-CELL-NOTE"));
+            Assert.That(sheet.GetProperty("tables")[0].GetProperty("name").GetString(), Is.EqualTo("TABLE-NAME"));
+            Assert.That(reportBook.GetProperty("sheets")[1].GetProperty("cells")[0].GetProperty("value").GetString(),
+                Is.EqualTo("HIDDEN-SHEET-VALUE"));
+            Assert.That(reportBook.GetProperty("names")[0].GetProperty("refersTo").GetString(), Is.EqualTo("NAMED-VALUE"));
+            var external = reportBook.GetProperty("externalBooks")[0];
+            Assert.That(external.GetProperty("folder").GetString(), Is.EqualTo(@"C:\shared-folder"));
+            Assert.That(external.GetProperty("sheets")[0].GetProperty("cells")[0].GetProperty("value").GetString(),
+                Is.EqualTo("EXTERNAL-VALUE"));
             Assert.That(Directory.EnumerateFiles(directory.FullName).Any(candidate => candidate.EndsWith(".tmp", StringComparison.Ordinal)), Is.False);
         }
         finally
@@ -110,7 +110,36 @@ public sealed partial class InteractiveWorkbookReportTests
     }
 
     [Test]
-    public async Task RespectsSheetSelectionAndDoesNotModifyTheExcelFile()
+    public async Task CarriesTheFormulaReviewFindingsOfEverySheet()
+    {
+        var directory = Directory.CreateTempSubdirectory("CellTrace-review-");
+        var path = Path.Combine(directory.FullName, "viewer.html");
+        try
+        {
+            var sample = new ClosedXmlWorkbookReader().Read(Path.Combine(AppContext.BaseDirectory, "samples", "SalesSample.xlsx"));
+            var review = new ReviewWorkbook(new FormulaPatternReview());
+            await new ExportWorkbookReport(new HtmlWorkbookReportWriter(), review).ExecuteAsync(path, sample);
+            using var reviewed = ParsePayload(File.ReadAllText(path));
+            var sheets = reviewed.RootElement.GetProperty("workbook").GetProperty("sheets").EnumerateArray().ToArray();
+            Assert.That(sheets.Select(sheet => sheet.GetProperty("name").GetString()), Is.EqualTo(sample.Sheets.Select(sheet => sheet.Name)));
+            var sales = sheets.Single(sheet => sheet.GetProperty("name").GetString() == "売上明細");
+            Assert.That(sales.GetProperty("reviewFindings").EnumerateArray().Any(result => result.GetProperty("address").GetString() == "I5"), Is.True);
+            // The same findings the app's review shows on screen.
+            var expected = review.Execute(sample).Sheets.Sum(sheet => sheet.ReviewFindings?.Length ?? 0);
+            var found = sheets.Sum(sheet => sheet.TryGetProperty("reviewFindings", out var findings) ? findings.GetArrayLength() : 0);
+            Assert.That(found, Is.EqualTo(expected));
+            Assert.That(sheets.Sum(sheet => sheet.GetProperty("cells").GetArrayLength()),
+                Is.EqualTo(sample.Sheets.Sum(sheet => sheet.Cells.Length)), "every cell the app shows, styled empty cells too");
+        }
+        finally
+        {
+            File.Delete(path);
+            directory.Delete();
+        }
+    }
+
+    [Test]
+    public async Task ExportsEverySheetAndDoesNotModifyTheExcelFile()
     {
         var directory = Directory.CreateTempSubdirectory("CellTrace-export-");
         var sourcePath = Path.Combine(directory.FullName, "sample.xlsx");
@@ -132,54 +161,17 @@ public sealed partial class InteractiveWorkbookReportTests
             var workbook = new ClosedXmlWorkbookReader().Read(sourcePath);
             var export = new ExportWorkbookReport(new HtmlWorkbookReportWriter(), new ReviewWorkbook(new FormulaPatternReview()));
             File.WriteAllText(reportPath, "old report");
-            await export.ExecuteAsync(reportPath, workbook, new(WorkbookReportScope.AllSheets));
-            var allHtml = File.ReadAllText(reportPath);
-            using (var all = ParsePayload(allHtml))
+            await export.ExecuteAsync(reportPath, workbook);
+            var html = File.ReadAllText(reportPath);
+            using (var all = ParsePayload(html))
             {
                 Assert.That(SheetNames(all), Is.EqualTo(["集計", "入力 & 内部", "空シート"]));
-                Assert.That(allHtml, Does.Contain("PRIVATE-VALUE"));
-                Assert.That(allHtml, Does.Not.Contain("old report"));
+                Assert.That(html, Does.Contain("PRIVATE-VALUE"));
+                Assert.That(html, Does.Not.Contain("old report"));
             }
 
-            await export.ExecuteAsync(reportPath, workbook);
-            var visibleHtml = File.ReadAllText(reportPath);
-            using (var visible = ParsePayload(visibleHtml))
-            {
-                Assert.That(SheetNames(visible), Is.EqualTo(["集計", "空シート"]));
-                Assert.That(visibleHtml, Does.Not.Contain("PRIVATE-VALUE"));
-                var formula = visible.RootElement.GetProperty("workbook").GetProperty("sheets")[0]
-                    .GetProperty("cells")[0].GetProperty("formula").GetString();
-                Assert.That(formula, Does.Contain("!A2"));
-            }
-
-            await export.ExecuteAsync(reportPath, workbook, new(WorkbookReportScope.SelectedSheets, SheetNames: ["入力 & 内部"]));
-            var selectedHtml = File.ReadAllText(reportPath);
-            using (var selected = ParsePayload(selectedHtml))
-            {
-                Assert.That(SheetNames(selected), Is.EqualTo(["入力 & 内部"]));
-                Assert.That(selectedHtml, Does.Contain("PRIVATE-VALUE"));
-            }
-
-            await export.ExecuteAsync(reportPath, workbook, new(StartCell: new("集計", "A1")));
-            using (var opened = ParsePayload(File.ReadAllText(reportPath)))
-            {
-                var start = opened.RootElement.GetProperty("startCell");
-                Assert.That(start.GetProperty("sheet").GetString(), Is.EqualTo("集計"));
-                Assert.That(start.GetProperty("address").GetString(), Is.EqualTo("A1"));
-            }
-
-            await export.ExecuteAsync(reportPath, workbook, new(StartCell: new("入力 & 内部", "A2")));
-            using (var outside = ParsePayload(File.ReadAllText(reportPath)))
-                Assert.That(outside.RootElement.TryGetProperty("startCell", out _), Is.False,
-                    "a cell on a sheet left out has nothing to open on");
-            await export.ExecuteAsync(reportPath, workbook, new(WorkbookReportScope.SelectedSheets, SheetNames: ["入力 & 内部"]));
-
-            await Assert.ThatAsync(() =>
-                export.ExecuteAsync(reportPath, workbook, new(WorkbookReportScope.SelectedSheets, SheetNames: [])), Throws.TypeOf<ArgumentException>());
-            await Assert.ThatAsync(() =>
-                export.ExecuteAsync(reportPath, workbook, new(WorkbookReportScope.SelectedSheets, SheetNames: ["集計", "不存在"])), Throws.TypeOf<ArgumentException>());
             await Assert.ThatAsync(() => export.ExecuteAsync(sourcePath, workbook), Throws.TypeOf<NotSupportedException>());
-            Assert.That(File.ReadAllText(reportPath), Is.EqualTo(selectedHtml));
+            Assert.That(File.ReadAllText(reportPath), Is.EqualTo(html));
             Assert.That(File.ReadAllBytes(sourcePath), Is.EqualTo(original));
             Assert.That(Directory.EnumerateFiles(directory.FullName, "*.tmp"), Is.Empty);
         }
@@ -201,7 +193,7 @@ public sealed partial class InteractiveWorkbookReportTests
         var workbook = new WorkbookSnapshot("large.xlsx", [new("Sheet1", cells, [])], []);
         using var stream = new WriteTrackingStream();
 
-        InteractiveWorkbookReport.Render(stream, workbook, includeReview: false);
+        InteractiveWorkbookReport.Render(stream, workbook);
 
         Assert.That(stream.Length > value.Length * cells.Length, Is.True);
         Assert.That(stream.LargestWrite, Is.InRange(1, 1024 * 1024));

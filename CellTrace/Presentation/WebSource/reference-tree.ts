@@ -352,8 +352,6 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
 
   function makeReference(ref: FormulaReferenceDto, path: Set<string>, depth: number, branchKey: string) {
     if (ref.literal != null) return textRow(ref.alias + '（定数）', ref.literal);
-    if (api.unavailableLabel && !api.sheet(ref.sheet))
-      return textRow((ref.alias ? ref.alias + ' → ' : '') + cellName(ref.sheet, ref.addr), api.unavailableLabel);
     if (ref.r1 === ref.r2 && ref.c1 === ref.c2) {
       const addr = a1(ref.r1, ref.c1);
       return makeCell({ ...ref, addr }, api.lookup(ref.sheet, addr), path, depth, branchKey);
@@ -415,11 +413,9 @@ function createReferenceTree(root: CellKey, api: TraceUi, view: TraceView): HTML
       ? (external.value ?? '保存値なし')
       : hasCells
         ? totalsSummary(rangeTotals(sheet!, external)) + (sheet!.cellsOmitted ? ' · 保存値が多いため一部のみ' : '')
-        : book.reportMode
-          ? '範囲（保存値は出力していません）'
-          : sheet?.cellsOmitted
-            ? '範囲（保存値が多いため省略）'
-            : '範囲（保存値なし）';
+        : sheet?.cellsOmitted
+          ? '範囲（保存値が多いため省略）'
+          : '範囲（保存値なし）';
     row.append(label, valueText(text));
     return node;
   }
