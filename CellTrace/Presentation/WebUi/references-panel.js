@@ -110,7 +110,6 @@ function renderTraceTree(sheet, p) {
         display,
         sheet: name => book.sheets.get(norm(name)),
         preview: (link, target) => sourcePreview.bind(link, target, sheet),
-        unavailableLabel: book.reportMode ? '出力対象外' : undefined,
         open: ref => go(state(ref.sheet, ref.c1 && ref.r1 ? a1(ref.r1, ref.c1) : ref.addr), {
             range: hasBounds(ref) ? ref : null,
             focusGrid: true,

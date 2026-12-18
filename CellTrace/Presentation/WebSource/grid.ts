@@ -61,11 +61,7 @@ let grid: GridView | null = null;
 
 function getGridCapacity(columnWidth = defaultColumnWidth) {
   const scroll = $('sheet-scroll');
-  const height = book.reportMode
-    ? document.documentElement.clientHeight - 235
-    : typeof getComputedStyle === 'function'
-      ? sheetScrollHeight(scroll)
-      : NaN;
+  const height = typeof getComputedStyle === 'function' ? sheetScrollHeight(scroll) : NaN;
   // Keep the usual window at 22 × 10; show more cells when there is space without making the DOM unbounded.
   const rows = Number.isFinite(height)
     ? Math.min(100, Math.max(22, Math.ceil((height - gridRowHeight) / gridRowHeight)))

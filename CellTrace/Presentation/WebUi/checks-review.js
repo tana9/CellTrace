@@ -2,16 +2,18 @@
 'use strict';
 // The opt-in formula pattern review: turning it on from the formula list, asking the app to scan, and receiving
 // the findings.
-/** A new workbook starts with the review off, or on with its findings already in hand, as a report saved with them. */
+/** A new workbook starts with the review off, as the app shows it; a report has its findings in hand already. */
 function resetReview(withFindings) {
-    review.enabled = review.ready = withFindings;
+    review.enabled = false;
+    review.ready = withFindings;
     review.pending = review.failed = false;
 }
 function openReviewCell(target) {
     go(target, { focusGrid: true });
 }
 function setFormulaReview(enabled) {
-    if (book.reportMode)
+    // A report cannot scan again: it shows the findings it was saved with.
+    if (book.reportMode && !review.ready)
         return;
     review.enabled = enabled;
     review.failed = false;

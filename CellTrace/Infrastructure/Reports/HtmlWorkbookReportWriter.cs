@@ -6,7 +6,7 @@ namespace CellTrace.Infrastructure.Reports;
 
 internal sealed class HtmlWorkbookReportWriter : IWorkbookReportWriter
 {
-    public void Write(string path, WorkbookSnapshot workbook, WorkbookReportOptions options)
+    public void Write(string path, WorkbookSnapshot workbook)
     {
         var destination = Path.GetFullPath(path);
         var temp = Path.Combine(Path.GetDirectoryName(destination)!, $".celltrace-{Guid.NewGuid():N}.tmp");
@@ -14,7 +14,7 @@ internal sealed class HtmlWorkbookReportWriter : IWorkbookReportWriter
         {
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                InteractiveWorkbookReport.Render(stream, workbook, options.IncludeReview, options.StartCell);
+                InteractiveWorkbookReport.Render(stream, workbook);
             }
 
             File.Move(temp, destination, overwrite: true);

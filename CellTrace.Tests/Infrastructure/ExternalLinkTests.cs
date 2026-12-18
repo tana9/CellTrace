@@ -55,14 +55,12 @@ public sealed class ExternalLinkTests
                 ("B3", "42", CellValueType.Number), ("B4", "987654", CellValueType.Number), ("B5", "#N/A", CellValueType.Error)
             }));
 
-            // A report names the file but says neither its folder nor the range's values.
+            // A report shows the file as the app does: its folder and the range's values kept in this workbook.
             await new ExportWorkbookReport(new HtmlWorkbookReportWriter(), new ReviewWorkbook(new FormulaPatternReview()))
                 .ExecuteAsync(report, read);
             var html = File.ReadAllText(report);
-            Assert.That(html, Does.Contain("売上 2026.xlsx"));
-            Assert.That(html, Does.Not.Contain("共有\""));
-            Assert.That(html, Does.Not.Contain("987654"));
-            Assert.That(html, Does.Contain("\"externalBooks\":[{\"number\":1,\"name\":\"売上 2026.xlsx\",\"sheets\":[]}]"));
+            Assert.That(html, Does.Contain("\"externalBooks\":[{\"number\":1,\"name\":\"売上 2026.xlsx\",\"folder\":\"C:\\\\共有\""));
+            Assert.That(html, Does.Contain("987654"));
         }
         finally
         {
@@ -184,7 +182,7 @@ public sealed class ExternalLinkTests
         Assert.That(analyzer.Analyze("=[1]!Rate", "集計").UnresolvedReferences, Is.EqualTo(["外部ブック「売上.xlsx」の名前は未対応"]));
         Assert.That(analyzer.Analyze("=税込", "集計").UnresolvedReferences, Does.Contain("外部ブック「売上.xlsx」を参照する名前は未対応"));
 
-        // A report names only the files its own sheets use.
+        // A report keeps every file the workbook refers to, as the app shows them.
         CellSnapshot Cell(string formula) => new("A1", formula, "1", CellValueType.Number, CellValueState.Cached, "", 0,
             Analysis: analyzer.Analyze(formula, "集計"));
         var workbook = new WorkbookSnapshot("a.xlsx",
@@ -194,10 +192,11 @@ public sealed class ExternalLinkTests
         try
         {
             await new ExportWorkbookReport(new HtmlWorkbookReportWriter(), new ReviewWorkbook(new FormulaPatternReview()))
-                .ExecuteAsync(report, workbook, new(WorkbookReportScope.SelectedSheets, false, ["集計"]));
+                .ExecuteAsync(report, workbook);
             var html = File.ReadAllText(report);
             Assert.That(html, Does.Contain("売上.xlsx"));
-            Assert.That(html, Does.Not.Contain("人事.xlsx"));
+            Assert.That(html, Does.Contain("人事.xlsx"));
+            Assert.That(html, Does.Contain(@"""folder"":""C:\\共有"""), "with the folder the app shows");
         }
         finally
         {

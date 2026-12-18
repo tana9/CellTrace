@@ -1,5 +1,3 @@
-using CellTrace.Application.Viewer;
-using CellTrace.Application.Workbooks;
 using CellTrace.Domain.Workbooks;
 
 namespace CellTrace.Presentation.ViewModels;
@@ -20,9 +18,6 @@ internal interface IWorkbookView
     /// Returns whether the sheet changed.
     /// </summary>
     Task<bool> SwitchSheetAsync(int step);
-
-    /// <summary>The selected cell, or none while no workbook shows.</summary>
-    Task<ReportStartCell?> SelectedCellAsync();
 }
 
 /// <summary>The workbook view could not do what was asked; the reason is the inner exception.</summary>

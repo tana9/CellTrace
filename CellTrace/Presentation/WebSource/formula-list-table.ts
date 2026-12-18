@@ -53,11 +53,7 @@ function setFormulaGroupOpen(group: number, open: boolean, focus = false) {
   render();
 }
 function updateFormulaListReviewStatus() {
-  const report = book.reportMode;
   const count = review.ready ? [...book.sheets.values()].reduce((n, s) => n + s.reviewByAddress.size, 0) : 0;
-  // A report carries its findings or none; it cannot check again.
-  const option = $('review-enabled').parentElement;
-  if (option) option.hidden = report;
   ($('review-enabled') as HTMLInputElement).checked = review.enabled;
   $('formula-list-review-status').textContent = review.failed
     ? 'チェックできませんでした。もう一度お試しください。'
@@ -67,9 +63,7 @@ function updateFormulaListReviewStatus() {
         ? count
           ? '数式のずれ：' + formulaCountText(count) + '件'
           : '数式のずれ：候補なし'
-        : report
-          ? '数式のずれ：このHTMLには未収録'
-          : '';
+        : '';
 }
 /** The review was turned on or off, or its findings came: flagged values join or leave the list. */
 function refreshFormulaListReview() {

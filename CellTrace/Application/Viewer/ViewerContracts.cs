@@ -10,11 +10,10 @@ namespace CellTrace.Application.Viewer;
 // tools/CellTrace.TypeGen turns these types into TypeScript declarations.
 
 internal sealed record WorkbookTransferHeader(WorkbookSnapshot Workbook, int[] CellCounts);
-internal sealed record InteractiveReportPayload(WorkbookSnapshot Workbook, bool IncludeReview,
-    ReportStartCell? StartCell = null);
-
-/// <summary>A cell by its sheet and address, as A1: where an exported report opens.</summary>
-internal sealed record ReportStartCell(string Sheet, string Address);
+/// <summary>
+/// An exported report: the workbook as the app shows it, with the formula review's findings already in its sheets.
+/// </summary>
+internal sealed record InteractiveReportPayload(WorkbookSnapshot Workbook);
 internal sealed record FormulaReviewResponse(string Name, FormulaReviewFinding[] Findings);
 
 internal static class ViewerCommands

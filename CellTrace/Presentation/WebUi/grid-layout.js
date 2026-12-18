@@ -43,12 +43,10 @@ function revealInSheet(scroller, grid, button) {
         scroller.scrollLeft += target.left - left;
     else if (target.right > right)
         scroller.scrollLeft += target.right - right;
-    if (!book.reportMode) {
-        if (target.top < top || target.height > bottom - top)
-            scroller.scrollTop += target.top - top;
-        else if (target.bottom > bottom)
-            scroller.scrollTop += target.bottom - bottom;
-    }
+    if (target.top < top || target.height > bottom - top)
+        scroller.scrollTop += target.top - top;
+    else if (target.bottom > bottom)
+        scroller.scrollTop += target.bottom - bottom;
 }
 function revealInPage(button) {
     const page = document.scrollingElement;

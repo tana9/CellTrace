@@ -1,19 +1,14 @@
 'use strict';
 
-/** Names the workbook in the tab and in a banner above the viewer. */
+/** Names the workbook in the tab and in a banner above the viewer, which says too what the app window's header says. */
 function showReportTitle(name: string, welcome: HTMLElement) {
   document.title = name + ' | CellTrace';
   const banner = el('header');
   banner.className = 'report-banner';
-  banner.append(el('strong', name), el('span', 'CellTrace · 閲覧用HTML'));
+  const note = el('span', 'CellTrace · 閲覧用HTML · 読み取り専用 · 再計算なし');
+  note.title = 'Excelの起動、数式の再計算、外部参照の更新は行いません。';
+  banner.append(el('strong', name), note);
   welcome.before(banner);
-}
-
-/** Opens the report on the cell it was saved from, with the cells it rests on shown a few steps deep. */
-function openOnCell(cell: ReportStartCell) {
-  if (!book.sheets.has(norm(cell.sheet))) return;
-  go(state(cell.sheet, cell.address), { setOrigin: true, record: false });
-  openTreeTo(expandedTreeDepth);
 }
 
 function startInteractiveReport() {
@@ -24,8 +19,7 @@ function startInteractiveReport() {
     const payload = JSON.parse(data.textContent ?? '') as InteractiveReportPayload;
     data.remove();
     showReportTitle(payload.workbook.fileName, welcome);
-    loadWorkbook(payload.workbook, 0, { includeReview: payload.includeReview });
-    if (payload.startCell) openOnCell(payload.startCell);
+    loadWorkbook(payload.workbook, 0, true);
   } catch {
     $('workspace').hidden = true;
     welcome.replaceChildren(message);

@@ -744,7 +744,7 @@ const impactJump=address=>{
 };
 const impactRows=()=>levelOne().map(row=>row.label);
 const nextPage=()=>elements['trace-tree'].all().find(x=>x.textContent==='次の25件を表示');
-for(const loadImpact of ['loadWorkbook(impactWorkbook)','loadWorkbook(impactWorkbook,0,{includeReview:false})']){
+for(const loadImpact of ['loadWorkbook(impactWorkbook)','loadWorkbook(impactWorkbook,0,true)']){
  run(loadImpact);
  impactJump('C1');elements.impact.click();
  a.equal(elements['impact-count'].textContent,'123');
@@ -928,10 +928,16 @@ setTimeout(()=>{
   {name:'Orders',mergedRanges:[],cells:[...formulas,{address:'F22',formula:'=3+4',value:'7',valueState:'cached'}],
    reviewFindings:[{address:'E3',kind:'formulaMismatch',expectedFormula:'=Inputs!B2',above:'E2',below:'E4'}]}
  ]};
- run('loadWorkbook(listBook,0,{includeReview:true})');
+ run('loadWorkbook(listBook,0,true)');
  const e=key=>elements['formula-list-'+key];
  a.equal(e('panel').hidden,true);
+ // A report starts with the review off, as the app does, and turns on the findings saved in it.
+ a.equal(elements['review-enabled'].checked,false);
+ elements['review-enabled'].checked=true;elements['review-enabled'].change();
+ a.equal(run('review.enabled'),true);
  elements['workbook-view-formulas'].click();
+ a.equal(elements['sheet-view'].hidden,false,'the list opens under the sheet, as in the app');
+ e('expand').click();
  a.equal(elements['sheet-view'].hidden,true);
  a.equal(e('sheet').value,':current','the list starts on the sheet being viewed');
  a.equal(e('sheet').children.at(0).textContent,'表示中のシート（Inputs・0件）');
@@ -970,7 +976,9 @@ setTimeout(()=>{
  a.equal(run('here().addr'),'E4');
  run("loadWorkbook({fileName:'No formulas',sheets:[listBook.sheets[0]]})");
  elements['workbook-view-formulas'].click();
- a.equal(elements['sheet-view'].hidden,false,'outside a report the list opens below the sheet');
+ a.equal(elements['sheet-view'].hidden,true,'the widened list stays wide for the next workbook');
+ e('expand').click();
+ a.equal(elements['sheet-view'].hidden,false,'the list goes back below the sheet');
  a.equal(elements['formula-dock-splitter'].hidden,false);
  a.equal(e('empty').hidden,false);
  a.equal(e('empty').textContent,'このブックに数式はありません。');
@@ -1124,23 +1132,6 @@ console.log('PASS: a conditional format\'s data bar shows its length and colour'
  run('loadWorkbook(workbook)');
 }
 console.log('PASS: diagonal lines and fonts other than the usual one show');
-// A report saved from a cell opens on it, with the cells it rests on shown a few steps deep.
-{
- const bootstrap=fs.readFileSync('CellTrace/Presentation/WebUi/report-bootstrap.js','utf8').replace(/startInteractiveReport\(\);\s*$/,'');
- vm.runInContext(bootstrap,ctx);
- const f=(address,formula,refs)=>({address,formula,value:'1',valueType:'Number',valueState:'cached',analysis:{refs:refs.map(r=>({sheet:'S',addr:r,r1:+r.slice(1),r2:+r.slice(1),c1:1,c2:1})),warnings:[]}});
- run(`loadWorkbook(${JSON.stringify({fileName:'Path.xlsx',sheets:[{name:'S',mergedRanges:[],cells:[f('A1','=A2',['A2']),f('A2','=A3',['A3']),f('A3','=A4',['A4']),f('A4','=A5',['A5']),{address:'A5',value:'1',valueType:'Number',valueState:'input'}]}]})},0,{includeReview:false})`);
- run("openOnCell({sheet:'S',address:'A1'})");
- const selectedCell=()=>run('nav.current.sheet+"!"+nav.current.addr');
- a.equal(selectedCell(),'S!A1');
- a.equal(run('nav.mode'),'src','the sources tree shows');
- const toggles=elements['trace-tree'].all().filter(n=>n.className==='trace-toggle');
- a.deepEqual(toggles.map(t=>t.attrs['aria-expanded']),['true','true','true','false'],'three steps open, the fourth closed');
- run("openOnCell({sheet:'無い',address:'A1'})");
- a.equal(selectedCell(),'S!A1','a sheet the report lacks is ignored');
- run('loadWorkbook(workbook)');
-}
-console.log('PASS: a report opens on the cell it was saved from');
 {
  run(`loadWorkbook(${JSON.stringify({fileName:'Lines.xlsx',sheets:[{name:'S',mergedRanges:[],
   cellStyles:[{fill:'#E2EFDA'},{fill:'#FCE4D6'},{fill:'#FFFF00'}],rowStyles:[{first:2,last:3,style:0}],columnStyles:[{first:2,last:2,style:1}],
@@ -1426,24 +1417,22 @@ console.log('PASS: compact sheet status and on-demand explanations');
 console.log('PASS: named search and history icons and reachable close action');
 {
  const css=fs.readdirSync('CellTrace/Presentation/WebUi').filter(f=>f.endsWith('.css')).map(f=>fs.readFileSync('CellTrace/Presentation/WebUi/'+f,'utf8')).join('\n');
- a.match(css,/\.celltrace-report :is\(#sheet-scroll,#formula-list-scroll[^)]*\)\{max-height:none\}/);
+ a.match(css,/html:not\(\.celltrace-report\) #sheet-scroll,html\.celltrace-report #sheet-scroll\{flex:1;min-height:160px;max-height:none\}/,'the report fills the window as the app does');
  ctx.scrollFixture={
   area:{scrollTop:0,scrollLeft:0,clientHeight:80,clientWidth:100,getBoundingClientRect:()=>({left:0,top:0})},
   grid:{tHead:{offsetHeight:28}},
   button:{getBoundingClientRect:()=>({top:850,bottom:875,left:110,right:190,width:80,height:25})}
  };
- run('document.scrollingElement = {scrollTop:0}; loadWorkbook(workbook,0,{includeReview:false})');
- ctx.scrollFixture.area.scrollTop=0;
- run('keepCellVisible(scrollFixture.area,scrollFixture.grid,scrollFixture.button)');
- a.equal(ctx.scrollFixture.area.scrollTop,0,'export must not scroll a nested vertical container');
- a.ok(ctx.scrollFixture.area.scrollLeft>0,'horizontal scrolling still reveals a wide cell');
- a.ok(run('document.scrollingElement.scrollTop')>0,'document scroll reveals the target below the viewport');
- run('document.scrollingElement = null; loadWorkbook(workbook)');
- run('keepCellVisible(scrollFixture.area,scrollFixture.grid,scrollFixture.button)');
- a.ok(ctx.scrollFixture.area.scrollTop>0,'native viewer retains its internal scroll behavior');
+ for(const load of ['loadWorkbook(workbook,0,true)','loadWorkbook(workbook)']){
+  run(load);
+  Object.assign(ctx.scrollFixture.area,{scrollTop:0,scrollLeft:0});
+  run('keepCellVisible(scrollFixture.area,scrollFixture.grid,scrollFixture.button)');
+  a.ok(ctx.scrollFixture.area.scrollTop>0,'the sheet scrolls down to the cell: '+load);
+  a.ok(ctx.scrollFixture.area.scrollLeft>0,'and across to a wide cell: '+load);
+ }
  delete ctx.scrollFixture;
 }
-console.log('PASS: exported sheet uses page vertical scrolling while the desktop viewer retains its own scroller');
+console.log('PASS: an exported sheet scrolls to a cell as the app does');
 },0);
 
 // Many matches are listed a page at a time; the list is capped at 2,000, but F3 can reach all results.
@@ -1980,10 +1969,10 @@ console.log('PASS: the reference tree copies as indented text');
  a.equal(run(`formulaRows(book.sheets.get(norm('S')))[0].searchText.includes('売上.xlsx')`),true,'the formula list finds the file name');
  const tree=run("referenceTreeText($('trace-tree'))");
  a.ok(tree.includes('[売上.xlsx]Data!B3（外部ブック）\t42'),tree);
- // A report carries neither the folder nor the range's values, and says the values are left out.
- run(`loadWorkbook(${JSON.stringify({...external,externalBooks:undefined})},0,{includeReview:false})`);
+ // A report shows the folder and the range's values as the app does.
+ run(`loadWorkbook(${JSON.stringify(external)},0,true)`);
  run("go(state('S','B1'),{record:false})");
- a.equal(levelOne().at(-1).value,'範囲（保存値は出力していません）');
+ a.deepEqual(levelOne().map(r=>[r.label,r.value]),rows,'the report\'s tree is the app\'s');
  run("setReferenceMode('src')");
  run('loadWorkbook(workbook)');
 }
@@ -2020,8 +2009,8 @@ console.log('PASS: other workbooks\' cells show with their kept values');
  choose('external','any');
  run("go(state('S','A2'));showCellInFormulaList(state('S','A2'))");
  a.equal(list('external').value,'','a formula the filter would hide clears it');a.ok(shown().includes('S!A2'));
- // A report without folders tells files of one name apart by number.
- run(`loadWorkbook(${JSON.stringify({...data,externalBooks:data.externalBooks.map(({folder,...b})=>b)})},0,{includeReview:false})`);
+ // Links whose folders are not known tell files of one name apart by number.
+ run(`loadWorkbook(${JSON.stringify({...data,externalBooks:data.externalBooks.map(({folder,...b})=>b)})})`);
  elements['workbook-view-formulas'].click();
  a.ok(options().includes('売上.xlsx・[3]（1件）'),options().join());
  run('loadWorkbook(workbook)');

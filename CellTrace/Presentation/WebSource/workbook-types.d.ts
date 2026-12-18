@@ -27,7 +27,6 @@ interface ExternalSheetDto extends DeepReadonly<Omit<WireExternalSheet, 'cells'>
 type LookupArgumentDto = DeepReadonly<import('./generated/lookup-argument').LookupArgument>;
 type WireTransferHeader = import('./generated/workbook-transfer-header').WorkbookTransferHeader;
 type WireReport = import('./generated/interactive-report-payload').InteractiveReportPayload;
-type ReportStartCell = import('./generated/report-start-cell').ReportStartCell;
 type WireReviewResponse = import('./generated/formula-review-response').FormulaReviewResponse;
 
 type DeepReadonly<T> = { readonly [K in keyof T]: DeepReadonly<T[K]> };
@@ -154,7 +153,6 @@ interface TraceUi {
   sheet: (name: string) => SheetDto | undefined;
   open: (target: TraceTarget) => void;
   preview?: (button: HTMLButtonElement, target: TraceTarget) => void;
-  unavailableLabel?: string;
   /** Show a formula's IFs as rows with their condition, branches and the branch taken (the sources tree). */
   showIfs?: boolean;
   /** What the root says when nothing branches from it; by default why a cell has no sources. */

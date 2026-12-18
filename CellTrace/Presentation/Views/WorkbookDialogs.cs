@@ -1,7 +1,5 @@
 using System.Windows;
-using CellTrace.Application.Viewer;
 using CellTrace.Application.Workbooks;
-using CellTrace.Domain.Workbooks;
 using CellTrace.Presentation.ViewModels;
 using Microsoft.Win32;
 
@@ -22,13 +20,6 @@ internal sealed class WorkbookDialogs : IWorkbookDialogs
         if (initialDirectory is not null)
             dialog.InitialDirectory = initialDirectory;
         return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
-    }
-
-    public WorkbookReportOptions? AskReportOptions(WorkbookSnapshot workbook, ReportStartCell? selectedCell)
-    {
-        var options = new ReportOptionsViewModel(workbook, selectedCell);
-        var dialog = new ReportOptionsDialog { Owner = Owner, DataContext = options };
-        return dialog.ShowDialog() == true ? options.BuildOptions() : null;
     }
 
     public string? PickReportPath(string suggestedFileName)

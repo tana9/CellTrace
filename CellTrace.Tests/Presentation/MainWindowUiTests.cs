@@ -162,21 +162,6 @@ public sealed class MainWindowUiTests
         });
     }
 
-    [Test]
-    public void ReportOptionsDialogClosesWithAResultFromXaml()
-    {
-        if (Environment.GetEnvironmentVariable("CELLTRACE_RUN_UI_TESTS") != "1")
-            Assert.Ignore("Run task test:ui on Windows.");
-
-        var options = new ReportOptionsViewModel(new WorkbookSnapshot("Book.xlsx", [new("Sheet1", [], [])], []));
-        var dialog = new ReportOptionsDialog { DataContext = options, ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
-        dialog.Dispatcher.InvokeAsync(
-            () => dialog.ContinueButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)),
-            DispatcherPriority.ApplicationIdle);
-
-        Assert.That(dialog.ShowDialog(), Is.True);
-    }
-
     private static void RunMainWindow(Func<MainWindow, MainWindowViewModel, RecordingPlacement, Task> scenario,
         Action<RecordingPlacement>? closed = null)
     {
