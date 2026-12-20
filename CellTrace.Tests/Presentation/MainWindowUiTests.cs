@@ -111,7 +111,7 @@ public sealed class MainWindowUiTests
             Assert.That(await browser.ExecuteScriptAsync("""
                 (() => {
                     const links = [...document.querySelectorAll('.sidebar a')];
-                    return links.length === document.querySelectorAll('#guide h2, #guide h3').length
+                    return links.length === document.querySelectorAll('#guide h2, #guide h3, #guide h4').length
                         && links.every(link => document.getElementById(link.getAttribute('href').slice(1)));
                 })()
                 """), Is.EqualTo("true"), "Every generated table-of-contents link must target a heading.");
@@ -122,15 +122,15 @@ public sealed class MainWindowUiTests
                     field.dispatchEvent(new Event('input'));
                     return !document.querySelector('#search-results').hidden
                         && document.querySelector('#guide').hidden
-                        && [...document.querySelectorAll('.result-link')].some(item => item.textContent === 'INDIRECT');
+                        && [...document.querySelectorAll('.result-link')].some(item => item.textContent === 'INDIRECT の参照先');
                 })()
                 """), Is.EqualTo("true"), "Search finds sections even with full-width input.");
             Assert.That(await browser.ExecuteScriptAsync("""
                 (() => {
-                    [...document.querySelectorAll('.result-link')].find(item => item.textContent === 'INDIRECT').click();
+                    [...document.querySelectorAll('.result-link')].find(item => item.textContent === 'INDIRECT の参照先').click();
                     return !document.querySelector('#guide').hidden
                         && document.querySelector('#search-results').hidden
-                        && document.activeElement.textContent === 'INDIRECT';
+                        && document.activeElement.textContent === 'INDIRECT の参照先';
                 })()
                 """), Is.EqualTo("true"), "Selecting a search result opens and focuses the heading.");
             Assert.That(await browser.ExecuteScriptAsync("""
