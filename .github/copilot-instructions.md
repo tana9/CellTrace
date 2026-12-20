@@ -52,7 +52,7 @@ task sample
 task release
 ```
 
-The release executable is written to `artifacts/release/CellTrace.exe`. UI tests are ignored unless `CELLTRACE_RUN_UI_TESTS=1`; `task test:ui` sets this environment variable.
+The release executable is written to `artifacts/release/CellTrace.exe`, with the bundled sample beside it as `Sample.xlsx`. The "サンプルを開く" button is shown only in Debug builds. UI tests are ignored unless `CELLTRACE_RUN_UI_TESTS=1`; `task test:ui` sets this environment variable.
 
 ## Architecture
 

@@ -11,7 +11,7 @@ Gitの作者名・メールアドレスはファイルとは別に履歴から�
 
 ## EXEを別途配布する前
 
-- [ ] `dotnet test CellTrace.slnx` と `task release` を実行し、`artifacts/release/CellTrace.exe` だけを新しいフォルダへコピーして起動する。同梱サンプルを開き、HTML出力を試す。
+- [ ] `dotnet test CellTrace.slnx` と `task release` を実行し、`artifacts/release` の `CellTrace.exe` と `Sample.xlsx` だけを新しいフォルダへコピーして起動する。`Sample.xlsx` を開き、HTML出力を試す。
 - [ ] 解決済みのランタイム依存関係のバージョンを [第三者コンポーネント一覧](../THIRD_PARTY_NOTICES.md) と照合する。
-- [ ] 上記一覧と、各パッケージ／ランタイムの**ライセンス・著作権表示・第三者通知の原文**を配布物に添付する。例えば `CellTrace.exe`、`LICENSE`、`THIRD_PARTY_NOTICES.md`、`licenses/` をZIPにまとめる。実行に必要なファイルはEXE 1本のまま。
-- [ ] 公開予定の配布物を最終確認する。開発用PDB、途中のビルド出力、サンプル以外のExcelやHTMLは添付しない。
+- [ ] 上記一覧と、各パッケージ／ランタイムの**ライセンス・著作権表示・第三者通知の原文**を配布物に添付する。例えば `CellTrace.exe`、`Sample.xlsx`、`LICENSE`、`THIRD_PARTY_NOTICES.md`、`licenses/` をZIPにまとめる。実行に必要なファイルはEXE 1本のまま。
+- [ ] 公開予定の配布物を最終確認する。開発用PDB、途中のビルド出力、`Sample.xlsx` 以外のExcelやHTMLは添付しない。

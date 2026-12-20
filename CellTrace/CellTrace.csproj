@@ -27,5 +27,7 @@
     <EmbeddedResource Include="samples\SalesSample.xlsx" LogicalName="CellTrace.Samples.SalesSample.xlsx" />
     <EmbeddedResource Include="Presentation\Help\UserGuide.html" LogicalName="CellTrace.Help.UserGuide.html" />
     <None Update="samples\SalesSample.xlsx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <!-- The release ships the sample as Sample.xlsx beside the single-file executable. -->
+    <None Include="samples\SalesSample.xlsx" Link="Sample.xlsx" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 </Project>

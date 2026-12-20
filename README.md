@@ -13,7 +13,7 @@ Excelブックの**保存値・数式・参照関係**を確認する、読み�
 
 1. Windowsで `CellTrace.exe` を起動します。起動には [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) が必要です。
 2. 「Excelを開く…」で `.xlsx` / `.xlsm` を選ぶか、ファイルを画面へドロップします。
-3. セルを選び、右側で数式・参照元・影響先を確認します。「サンプルを開く」なら架空の売上ブックを試せます。まず `集計!B3` の参照元をクリックすると、売上明細へ移動します。
+3. セルを選び、右側で数式・参照元・影響先を確認します。同梱の `Sample.xlsx` を開くと、架空の売上ブックで試せます。まず `集計!B3` の参照元をクリックすると、売上明細へ移動します。
 
 [操作ガイド](docs/USER_GUIDE.md)（アプリの「?」か F1 でも開けます）
 
@@ -31,7 +31,7 @@ dotnet run --project CellTrace/CellTrace.csproj
 dotnet test --solution CellTrace.slnx
 ```
 
-[Go Task](https://taskfile.dev/) を使う場合は、リポジトリ直下で `task release` を実行します。出力は `artifacts/release/CellTrace.exe` です。実行ファイルは1本で、.NETランタイム・Web画面・サンプルを同梱します。WebView2 Runtimeは実行先に別途必要です。
+[Go Task](https://taskfile.dev/) を使う場合は、リポジトリ直下で `task release` を実行します。出力は `artifacts/release` の `CellTrace.exe` と `Sample.xlsx`（試用サンプル）です。実行ファイルは1本で、.NETランタイムとWeb画面を含みます。ツールバーの「サンプルを開く」は開発用で、Debugビルドにだけ表示します。WebView2 Runtimeは実行先に別途必要です。
 
 Web画面のスクリプトは `CellTrace/Presentation/WebSource` のTypeScriptを編集します。`WebUi` のJavaScriptは生成物なので直接編集しません。編集後は `npm ci`、`npm run format`、`npm run build:web`、`npm run check:web` の順に実行します。整形はPrettierで、CIでは `npm run check:format` で確認します。C#は `.editorconfig` に従い、`dotnet format CellTrace.slnx` で整形します（CIでは `--verify-no-changes` で確認）。改行コードは `.gitattributes` でLFに統一しています。同梱サンプル `CellTrace/samples/SalesSample.xlsx` は `CellTrace.Tests/Infrastructure/SalesSample.cs` から生成します。生成コードを変えたら `task sample` で作り直してください（テストが、同梱ファイルと生成結果の内容の一致を確認します）。生成済みJavaScriptはリポジトリに含まれるため、通常のC#ビルドだけならNode.jsは不要です。
 

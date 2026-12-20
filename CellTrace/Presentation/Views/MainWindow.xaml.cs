@@ -10,7 +10,14 @@ public partial class MainWindow : Window
 {
     private HelpWindow? _help;
 
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+#if !DEBUG
+        // A shortcut for development only. The release ships Sample.xlsx beside the app instead.
+        SampleButton.Visibility = Visibility.Collapsed;
+#endif
+    }
 
     private void OnHelpClick(object sender, RoutedEventArgs e) => ShowHelp();
 
