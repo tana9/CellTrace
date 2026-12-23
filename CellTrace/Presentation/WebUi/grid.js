@@ -93,7 +93,7 @@ function windowRows(sheet, r0, usualRows, rowSpace) {
 function drawCurrentGrid(sheet, point) {
     gridCapacity = getGridCapacity(sheet.defaultColumnWidthPx);
     const { addr } = here();
-    const frame = gridWindow(sheet, point);
+    const { frame, rowsDrawn, columnsDrawn } = windowAround(sheet, point);
     if (!grid ||
         grid.sheet !== sheet ||
         grid.r0 !== frame.r0 ||
@@ -102,8 +102,32 @@ function drawCurrentGrid(sheet, point) {
         grid.columns !== frame.columns ||
         grid.hiddenSelection !== frame.hiddenSelection)
         grid = buildGrid(sheet, frame);
+    if (sheetIsLaidOut())
+        scrollToWindow(grid, !rowsDrawn, !columnsDrawn);
+    $('grid').tabIndex = -1;
     showGridRange(frame, sheet);
     return decorateGrid(grid, point, addr, currentGridHighlight());
+}
+/** The window to draw for a cell: the drawn one's rows and columns where they hold the cell, else ones around it. */
+function windowAround(sheet, point) {
+    const frame = gridWindow(sheet, point);
+    const drawn = grid;
+    if (!drawn || drawn.sheet !== sheet || !sheetIsLaidOut())
+        return { frame, rowsDrawn: false, columnsDrawn: false };
+    const { r1, r2, c1, c2 } = sheet.merges.find(m => includes(m, point)) ?? {
+        r1: point.r,
+        r2: point.r,
+        c1: point.c,
+        c2: point.c,
+    };
+    const { r0, c0, rows, columns, frozenRows, frozenColumns } = drawn;
+    const rowsDrawn = r1 <= frozenRows.length || (r1 < r0 + rows && r2 >= r0);
+    const columnsDrawn = c1 <= frozenColumns.length || (c1 < c0 + columns && c2 >= c0);
+    if (rowsDrawn)
+        Object.assign(frame, { r0, rows, frozenRows });
+    if (columnsDrawn)
+        Object.assign(frame, { c0, columns, frozenColumns });
+    return { frame, rowsDrawn, columnsDrawn };
 }
 /** The window's range, and whether the sheet had too many formatted empty cells to show them all. */
 function showGridRange({ r0, c0, rows, columns }, sheet) {
@@ -218,6 +242,7 @@ function buildGrid(s, frame) {
     };
     applyGridSpill(view);
     pinFrozenPanes(view);
+    placeGrid(view);
     return view;
 }
 // The cell drawn at row r, column c; a merged area shows its top-left cell.
@@ -309,6 +334,7 @@ function columnWidthHandle(sheet, column, col, th, scroll, updateGridWidth) {
         if (grid) {
             applyGridSpill(grid);
             pinFrozenPanes(grid);
+            placeGrid(grid);
         }
     }, scroll, excelColumnWidth(sheet, column), ab(column));
     return handle;
@@ -320,8 +346,10 @@ function resizeCurrentGrid() {
     if (!sheet || !point)
         return;
     const capacity = getGridCapacity(sheet.defaultColumnWidthPx);
-    if (capacity.rows === gridCapacity.rows && capacity.columns === gridCapacity.columns)
+    if (capacity.rows === gridCapacity.rows && capacity.columns === gridCapacity.columns) {
+        coverVisibleCells();
         return;
+    }
     const table = $('grid'), scroll = $('sheet-scroll');
     const focused = table.contains(document.activeElement);
     const position = readScroll(scroll);
@@ -331,6 +359,7 @@ function resizeCurrentGrid() {
         selection.focus({ preventScroll: true });
         keepCellVisible(scroll, table, selection);
     }
+    coverVisibleCells();
 }
 /**
  * Keeps the frozen rows and columns in view while the sheet scrolls, as Excel does: each stays below the column

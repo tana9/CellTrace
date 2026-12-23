@@ -45,6 +45,43 @@ public sealed class WorkbookViewerUiTests
     }
 
     [Test]
+    public void ScrollsToTheSheetsLastRowWithoutMovingTheSelection()
+    {
+        RunViewer(async browser =>
+        {
+            var selected = await EvaluateAsync<string>(browser, """
+                (() => {
+                    // The sample's sheets are short, so load a long one.
+                    const cells = Array.from({ length: 1000 }, (_, i) =>
+                        ({ address: 'A' + (i + 1), value: 'row ' + (i + 1), valueType: 'Text', valueState: 'input' }));
+                    loadWorkbook({ fileName: 'long.xlsx', sheets: [{ name: 'long', mergedRanges: [], cells }] });
+                    document.querySelector('#sheet-scroll').scrollTop = 1e9;
+                    return document.querySelector('#selected').textContent;
+                })()
+                """);
+            const string lastRowShows = """
+                (() => {
+                    const area = document.querySelector('#sheet-scroll');
+                    const last = sheetExtent(grid.sheet).r;
+                    const head = grid.rowHeads.get(last)?.getBoundingClientRect();
+                    const bottom = area.getBoundingClientRect().top + area.clientHeight;
+                    return last === 1000 && area.scrollTop > area.clientHeight && !!head
+                        && head.height > 0 && head.bottom <= bottom + 1 && head.bottom > bottom - 60;
+                })()
+                """;
+            var shows = false;
+            for (var attempt = 0; attempt < 40 && !shows; attempt++)
+            {
+                await Task.Delay(50);
+                shows = await EvaluateAsync<bool>(browser, lastRowShows);
+            }
+
+            Assert.That(shows, Is.True, "Scrolling must reach the sheet's last row, not only the rows drawn first.");
+            Assert.That(await SelectedCellAsync(browser), Is.EqualTo(selected));
+        });
+    }
+
+    [Test]
     public void OpensFormulaListAndReturnsToTheSelectedCell()
     {
         RunViewer(async browser =>

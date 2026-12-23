@@ -4,6 +4,9 @@
 .grid{border-spacing:0;table-layout:fixed;isolation:isolate}.grid thead{position:sticky;top:0;z-index:3}.grid td,.grid th{border-right:1px solid var(--line);border-bottom:1px solid var(--line);height:var(--row-height,28px);padding:0}.grid tr.row-hidden{visibility:collapse}
 .grid th{background:#f0f5f2;color:#4e685d;font-size:11px;font-weight:650;text-align:center}.grid th:first-child{width:41px;position:sticky;left:0;z-index:2}.grid thead th:first-child{z-index:4}.grid th.active-head{background:#dcf0e5;color:#04563f;font-weight:750}
 .grid td{background:#fff}.grid .merged{background:#eaf3ee}.grid .sum{color:#0b5241;font-weight:660}
+.grid:focus{outline:none}
+/* Below the drawn rows: gives the sheet its full size to scroll. The sheet stays put while its window is drawn again. */
+.sheet-extent{margin-top:-1px;visibility:hidden;pointer-events:none}#sheet-scroll{overflow-anchor:none}
 .cell{width:100%;height:calc(var(--row-height,28px) - 1px);border:0;border-radius:0;background:transparent;padding:1px 7px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 .cell.number{text-align:right;font-variant-numeric:tabular-nums}.cell:hover{background:#f1f7f3}.cell.ref{background:var(--link-bg);box-shadow:inset 0 0 0 1px #4b8dbb}.cell.selected{box-shadow:inset 0 0 0 2px #087354;background:var(--accent-bg)}.cell.selected.ref{box-shadow:inset 0 0 0 2px #087354,inset 0 0 0 4px #a4cbe7}.cell.dependent{background:var(--dependent-bg);outline:1px dashed var(--dependent);outline-offset:-2px}.cell:focus-visible{outline-offset:-3px}.merged .cell{font-weight:700}
 /* Text runs over the empty cells on its right as in Excel; clicks there still reach those cells. */

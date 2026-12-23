@@ -30,7 +30,7 @@ function render({ focusGrid = false, viewport = null, announceJump = false, reve
   const relationship = tracedFormula(sheet, addr) ?? { refs: [], warnings: [] };
   renderSelection(sheet, addr, cell(sheet, addr), relationship.refs);
   renderReviewDetail(sheet, review.enabled ? sheetData.reviewByAddress.get(addr) : undefined, openReviewCell);
-  const selection = formulaListIsOpen() ? null : drawCurrentGrid(sheetData, point);
+  let selection = formulaListIsOpen() ? null : drawCurrentGrid(sheetData, point);
   renderRangeSummary(formulaListIsOpen() ? undefined : sheetData);
   if ((focusGrid || revealGrid) && selection) {
     if (focusGrid) selection.focus({ preventScroll: true });
@@ -38,6 +38,8 @@ function render({ focusGrid = false, viewport = null, announceJump = false, reve
   }
   renderReferences(sheet, point, relationship);
   if (viewport) restoreViewport(viewport);
+  // The scroll position is settled now: draw whatever of it the window around the cell leaves out.
+  selection = coverVisibleCells() ?? selection;
   if (announceJump && selection) selection.className += ' jump-target';
   followSheetInFormulaList(target);
 }

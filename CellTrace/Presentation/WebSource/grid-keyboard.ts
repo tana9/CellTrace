@@ -209,7 +209,9 @@ $('grid').addEventListener('keydown', e => {
     void copySelectedCell('value');
     return;
   }
-  if (!(e.target instanceof HTMLElement) || !e.target.classList.contains('cell') || e.altKey || e.metaKey) return;
+  // The table itself has the focus while the selected cell is scrolled out of the drawn window.
+  if (!(e.target instanceof HTMLElement) || e.altKey || e.metaKey) return;
+  if (e.target !== $('grid') && !e.target.classList.contains('cell')) return;
   if (e.key === 'Escape' && !e.shiftKey) {
     if (clearRangeSelection()) e.preventDefault();
     return;
