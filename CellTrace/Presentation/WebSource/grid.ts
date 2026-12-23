@@ -160,6 +160,12 @@ function drawCurrentGrid(sheet: ViewerSheet, point: CellPosition) {
 function windowAround(sheet: ViewerSheet, point: CellPosition) {
   const frame = gridWindow(sheet, point);
   const drawn = grid;
+  if (sheetIsLaidOut()) {
+    // A window past the sheet's start ends with the content; what shows before it is drawn once the sheet has scrolled.
+    const last = contentLimit(sheet, point);
+    if (frame.r0 > 1) frame.rows = Math.min(frame.rows, last.r - frame.r0 + 1);
+    if (frame.c0 > 1) frame.columns = Math.min(frame.columns, last.c - frame.c0 + 1);
+  }
   if (!drawn || drawn.sheet !== sheet || !sheetIsLaidOut()) return { frame, rowsDrawn: false, columnsDrawn: false };
   const { r1, r2, c1, c2 } = sheet.merges.find(m => includes(m, point)) ?? {
     r1: point.r,
@@ -416,10 +422,13 @@ function resizeCurrentGrid() {
     point = pt(nav.current.addr);
   if (!sheet || !point) return;
   const capacity = getGridCapacity(sheet.defaultColumnWidthPx);
-  if (capacity.rows === gridCapacity.rows && capacity.columns === gridCapacity.columns) {
+  if (sheetIsLaidOut() && grid?.sheet === sheet) {
+    // The sheet stays where it was scrolled to, even away from the selection: a scroll bar coming or going resizes it.
+    gridCapacity = capacity;
     coverVisibleCells();
     return;
   }
+  if (capacity.rows === gridCapacity.rows && capacity.columns === gridCapacity.columns) return;
   const table = $('grid'),
     scroll = $('sheet-scroll');
   const focused = table.contains(document.activeElement);
@@ -430,7 +439,6 @@ function resizeCurrentGrid() {
     selection.focus({ preventScroll: true });
     keepCellVisible(scroll, table, selection);
   }
-  coverVisibleCells();
 }
 
 /**

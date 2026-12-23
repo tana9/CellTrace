@@ -111,6 +111,49 @@ public sealed class WorkbookViewerUiTests
     }
 
     [Test]
+    public void KeysAndScrollingStopAtTheLastCellWithContent()
+    {
+        RunViewer(async browser =>
+        {
+            var reached = await EvaluateAsync<string[]>(browser, """
+                (() => {
+                    const cells = Array.from({ length: 6000 }, (_, i) => ({
+                        address: a1(1 + Math.floor(i / 60), 1 + i % 60), value: 'x', valueType: 'Text', valueState: 'input' }));
+                    loadWorkbook({ fileName: 'end.xlsx', sheets: [{ name: 'end', mergedRanges: [], cells }] });
+                    const area = document.querySelector('#sheet-scroll');
+                    const press = (key, options = {}) => document.activeElement.dispatchEvent(
+                        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }));
+                    const from = (address, ...keys) => {
+                        go(state('end', address), { focusGrid: true });
+                        for (const [key, options] of keys) press(key, options);
+                        return nav.current.addr;
+                    };
+                    const reached = [
+                        from('BH99', ['ArrowDown'], ['ArrowDown'], ['ArrowRight']),
+                        from('BG100', ['Enter'], ['Tab'], ['Tab']),
+                        from('C90', ['PageDown'], ['PageDown']),
+                        from('BH100', ['ArrowDown', { ctrlKey: true }], ['ArrowRight', { ctrlKey: true }]),
+                        // A cell past the content is still reached by its address, and goes no further out by key.
+                        from('BK120', ['ArrowDown'], ['ArrowRight'], ['ArrowUp']),
+                    ];
+                    from('A1');
+                    from('BH100');
+                    area.scrollTop = area.scrollLeft = 1e9;
+                    coverVisibleCells();
+                    reached.push(a1(grid.r0 + grid.rows - 1, grid.c0 + grid.columns - 1));
+                    // A change of size leaves the sheet where it was scrolled to, away from the selection.
+                    area.scrollTop = area.scrollLeft = 0;
+                    coverVisibleCells();
+                    gridCapacity = { rows: 1, columns: 1, rowSpace: 28 };
+                    resizeCurrentGrid();
+                    return [...reached, `${area.scrollTop},${area.scrollLeft}`];
+                })()
+                """);
+            Assert.That(reached, Is.EqualTo(["BH100", "BH100", "C100", "BH100", "BK119", "BH100", "0,0"]));
+        });
+    }
+
+    [Test]
     public void OpensFormulaListAndReturnsToTheSelectedCell()
     {
         RunViewer(async browser =>

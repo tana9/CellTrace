@@ -92,6 +92,12 @@ function sheetExtent(sheet: ViewerSheet): { r: number; c: number } {
   return extent;
 }
 
+/** How far moves from the cell may go: to the last row and column with content, or the cell's own if past them. */
+function contentLimit(sheet: ViewerSheet, point: { r: number; c: number }) {
+  const extent = sheetExtent(sheet);
+  return { r: Math.max(extent.r, point.r), c: Math.max(extent.c, point.c) };
+}
+
 /** Places the drawn window where it belongs on the sheet, and lets the sheet scroll to its last row and column. */
 function placeGrid(view: GridView) {
   const { sheet, r0, c0, rows, columns, frozenRows, frozenColumns } = view;

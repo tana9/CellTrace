@@ -206,8 +206,11 @@ function stepDrag() {
   const reached = dragReached();
   const at = reached && pt(reached.addr);
   if (!start || !reached || !at) return stopDragScroll();
-  const r = Math.min(1048576, Math.max(1, at.r + dragScroll.dr)),
-    c = Math.min(16384, Math.max(1, at.c + dragScroll.dc));
+  const sheet = book.sheets.get(norm(reached.sheet));
+  if (!sheet) return stopDragScroll();
+  const last = contentLimit(sheet, at);
+  const r = Math.min(last.r, Math.max(1, at.r + dragScroll.dr)),
+    c = Math.min(last.c, Math.max(1, at.c + dragScroll.dc));
   dragTo(state(reached.sheet, a1(r, c)));
 }
 function stopDragScroll() {

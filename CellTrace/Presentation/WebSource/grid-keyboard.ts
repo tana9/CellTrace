@@ -239,8 +239,9 @@ $('grid').addEventListener('keydown', e => {
       row: row => rowIsHidden(sheet, row),
       column: column => columnIsHidden(sheet, column),
     };
-    const next = nextGridAddress(point, enterTab, sheet.merges, hidden);
-    if (next) go(state(name, next), { focusGrid: true, record: false });
+    const next = withinContent(nextGridAddress(point, enterTab, sheet.merges, hidden), point, sheet, hidden);
+    if (next && next !== selectionAddress(addr, sheet.merges))
+      go(state(name, next), { focusGrid: true, record: false });
     return;
   }
   const address = gridKeyTarget(e, point, sheet);
@@ -262,16 +263,31 @@ function isGridMoveKey(e: KeyboardEvent) {
 function gridKeyTarget(e: KeyboardEvent, point: CellPosition, sheet: ViewerSheet) {
   const step = arrowSteps.get(e.key);
   const hidden: HiddenLines = { row: row => rowIsHidden(sheet, row), column: column => columnIsHidden(sheet, column) };
-  return step && !e.ctrlKey
-    ? nextGridAddress(point, step, sheet.merges, hidden)
-    : keyboardTargetAddress(
-        e.key,
-        e.ctrlKey,
-        point,
-        sheet,
-        { space: gridCapacity.rowSpace, height: row => rowHeight(sheet, row) },
-        hidden,
-      );
+  const target =
+    step && !e.ctrlKey
+      ? nextGridAddress(point, step, sheet.merges, hidden)
+      : keyboardTargetAddress(
+          e.key,
+          e.ctrlKey,
+          point,
+          sheet,
+          { space: gridCapacity.rowSpace, height: row => rowHeight(sheet, row) },
+          hidden,
+        );
+  return withinContent(target, point, sheet, hidden);
+}
+/**
+ * Stops a move at the sheet's last row and column with content, where scrolling stops too. From a cell past them,
+ * reached by its address, a move goes no further out.
+ */
+function withinContent(target: string | null, point: CellPosition, sheet: ViewerSheet, hidden: HiddenLines) {
+  const to = target && pt(target);
+  if (!to) return null;
+  const last = contentLimit(sheet, point);
+  if (to.r <= last.r && to.c <= last.c) return target;
+  const r = visibleRow(Math.min(to.r, last.r), -1, hidden),
+    c = visibleColumn(Math.min(to.c, last.c), -1, hidden);
+  return selectionAddress(a1(r, c), sheet.merges);
 }
 
 /**

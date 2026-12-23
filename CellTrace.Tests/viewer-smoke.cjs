@@ -83,7 +83,7 @@ key('ArrowLeft');a.equal(elements.selected.textContent,'売上明細!A1');
 key('ArrowRight');a.equal(elements.selected.textContent,'売上明細!G1','the hidden column F is passed over');
 key('ArrowLeft');a.equal(elements.selected.textContent,'売上明細!A1');
 elements.address.value='集計!J22';elements.jump.submit({preventDefault(){}});
-key('ArrowRight');key('ArrowDown');a.equal(elements.selected.textContent,'集計!K23');
+key('ArrowRight');key('ArrowDown');a.equal(elements.selected.textContent,'集計!J23','past the last column with content a key goes no further right');
 console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and viewport shift');
 
 // Hidden columns are passed over, as in Excel. 売上明細 hides the empty column F between E and G.
@@ -98,7 +98,7 @@ console.log('PASS: four arrow keys, focus retention, merged cells, bounds, and v
  const cell=(address,value)=>({address,value,valueType:'Text',valueState:'input'});
  run(`loadWorkbook(${JSON.stringify({fileName:'Hidden.xlsx',sheets:[{name:'S',mergedRanges:['C2:E2'],
   columnWidths:[{firstColumn:1,lastColumn:1,width:10,isHidden:true},{firstColumn:4,lastColumn:4,width:10,isHidden:true},{firstColumn:6,lastColumn:6,width:10,isHidden:true}],
-  cells:[cell('A1','hidden'),cell('B1','b'),cell('C2','merged'),cell('F3','last')]}]})})`);
+  cells:[cell('A1','hidden'),cell('B1','b'),cell('C2','merged'),cell('F3','last'),{address:'G1',value:null,valueType:'Blank',valueState:'blank'}]}]})})`);
  at('S!C1');key('Home');a.equal(selected(),'S!B1','Home goes to the first column that shows');
  key('Home',{ctrlKey:true});a.equal(selected(),'S!B1');
  key('End',{ctrlKey:true});a.equal(selected(),'S!E3','Ctrl+End stops at the last column that shows');
@@ -126,10 +126,11 @@ console.log('PASS: arrows, Ctrl+arrows, Home and Ctrl+End pass over hidden colum
  const cell=(address,value)=>({address,value,valueType:'Text',valueState:'input'});
  run(`loadWorkbook(${JSON.stringify({fileName:'Rows.xlsx',sheets:[{name:'S',mergedRanges:[],defaultRowHeight:15,
   rowHeights:[{firstRow:1,lastRow:1,height:15,isHidden:true},{firstRow:3,lastRow:4,height:15,isHidden:true},{firstRow:6,lastRow:6,height:2,isHidden:false}],
-  cells:[cell('A2','first'),cell('A5','last')]}]})})`);
+  cells:[cell('A2','first'),cell('A5','last'),{address:'A26',value:null,valueType:'Blank',valueState:'blank'}]}]})})`);
  a.equal(run("book.sheets.get(norm('S')).rowHeightRanges[2].height"),6,'a very low row stays clickable');
  at('S!B5');key('Home',{ctrlKey:true});a.equal(selected(),'S!A2','Ctrl+Home goes to the first row that shows');
  key('PageDown');a.equal(selected(),'S!A26','a page counts only the rows that show: 5 to 26');
+  key('PageDown');a.equal(selected(),'S!A26','keys stop at the last row with content, a format included');
  key('PageUp');a.equal(selected(),'S!A2');
  key('ArrowUp');a.equal(selected(),'S!A2','nothing shows above: the selection stays');
  run('loadWorkbook(workbook)');
@@ -158,7 +159,7 @@ console.log('PASS: a long run of hidden rows costs no cells and leaves no gap at
  run(`loadWorkbook(${JSON.stringify({fileName:'Heights.xlsx',sheets:[{name:'S',mergedRanges:[],defaultRowHeight:15,
   rowHeights:[{firstRow:1,lastRow:1,height:15,isHidden:true},{firstRow:3,lastRow:4,height:15,isHidden:true},{firstRow:6,lastRow:6,height:3,isHidden:false}],
   cells:[cell('A2','first')]},{name:'T',mergedRanges:[],defaultRowHeight:15,
-  rowHeights:[{firstRow:3,lastRow:10,height:30,isHidden:false}],cells:[cell('A1','first')]}]})})`);
+  rowHeights:[{firstRow:3,lastRow:10,height:30,isHidden:false}],cells:[cell('A1','first'),{address:'A30',value:null,valueType:'Blank',valueState:'blank'}]}]})})`);
  at('S!A2');
  // 22 rows of 28px fill 616px; three hidden rows and a 6px row leave 510px, so four more rows come in.
  a.equal(run('grid.rows'),26,'hidden and low rows make room for more rows in the window');
@@ -182,7 +183,7 @@ console.log('PASS: the window and PgUp/PgDn follow the rows\' heights');
  key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!'+next,'over blanks to the next filled cell');
  key('ArrowDown',{ctrlKey:true});key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!'+later);
  key('ArrowUp',{ctrlKey:true});a.equal(selected(),'集計!'+layout.ctrlStep('集計',later,-1,0));
- at('B'+used.r);key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B1048576','past the used range: the sheet edge');
+ at('B'+used.r);key('ArrowDown',{ctrlKey:true});a.equal(selected(),'集計!B'+used.r,'nothing below the last row with content: the selection stays');
  at('C3');key('ArrowRight',{ctrlKey:true});a.equal(selected(),'集計!'+layout.address(3,used.c),'nothing filled ahead: the used range edge');
  at('B9');a.equal(key('Home'),true);a.equal(selected(),'集計!A9');
  a.equal(key('End',{ctrlKey:true}),true);a.equal(selected(),'集計!'+layout.address(used.r,used.c));
@@ -461,8 +462,8 @@ treeLink('Test!C26').click();
 a.equal(elements.selected.textContent,'Test!C26');
 a.equal(elements.forward.disabled,true); // A different journey replaces the forward history.
 const originalBackCount=run('nav.back.length');
-key('ArrowRight');key('ArrowDown');
-a.equal(elements.selected.textContent,'Test!D27');
+key('ArrowLeft');key('ArrowDown');
+a.equal(elements.selected.textContent,'Test!B27');
 a.equal(run('nav.back.length'),originalBackCount);
 elements.back.click();a.equal(elements.selected.textContent,'Test!A1');
 run('loadWorkbook(workbook)');
