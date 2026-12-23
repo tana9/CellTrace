@@ -43,7 +43,7 @@ internal sealed partial class WorkbookReportExportViewModel : ObservableObject
         if (!CanExport || _dialogs is null || _host.Workbook is not { } source)
             return;
 
-        var suggested = Path.GetFileNameWithoutExtension(source.FileName) + "-CellTrace-Viewer.html";
+        var suggested = Path.GetFileNameWithoutExtension(source.FileName) + ".html";
         if (_dialogs.PickReportPath(suggested) is { } path)
             await ExportAsync(path, source);
     }

@@ -332,9 +332,9 @@ public sealed class MainWindowViewModelTests : IDisposable
         await state.AttachViewAsync(new FakeView());
         await state.OpenAsync(Workbook("売上.xlsx"));
 
-        await state.ReportExport.ExportAsync(@"C:\out\売上-CellTrace.html", state.Workbook!);
-        Assert.That(writer.Path, Is.EqualTo(@"C:\out\売上-CellTrace.html"));
-        Assert.That(state.Status, Is.EqualTo("HTMLを保存しました: 売上-CellTrace.html"));
+        await state.ReportExport.ExportAsync(@"C:\out\売上.html", state.Workbook!);
+        Assert.That(writer.Path, Is.EqualTo(@"C:\out\売上.html"));
+        Assert.That(state.Status, Is.EqualTo("HTMLを保存しました: 売上.html"));
 
         writer.Failure = new InvalidOperationException("disk gone");
         await state.ReportExport.ExportAsync(@"C:\out\again.html", state.Workbook!);
@@ -374,7 +374,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         Assert.That(state.ReportExport.ExportCommand.CanExecute(null), Is.True);
 
         await state.ReportExport.ExportCommand.ExecuteAsync(null); // path cancelled
-        Assert.That(dialogs.SuggestedNames, Is.EqualTo(["売上-CellTrace-Viewer.html"]));
+        Assert.That(dialogs.SuggestedNames, Is.EqualTo(["売上.html"]));
         Assert.That(writer.Path, Is.Null);
 
         dialogs.ReportPath = @"C:\out\売上.html";
