@@ -189,13 +189,29 @@ function showVisibleRange(sheet) {
     const r0 = scroll.scrollTop > 0 ? rows.at(rows.from) : 1, c0 = scroll.scrollLeft > 0 ? columns.at(columns.from) : 1;
     showGridRange({ r0, c0, rows: lastWholeLine(rows) - r0 + 1, columns: lastWholeLine(columns) - c0 + 1 }, sheet);
 }
-/** Moves the sheet to the drawn window's start on the sides given, where a move left the window drawn before. */
-function scrollToWindow(view, vertical, horizontal) {
+/**
+ * How far to scroll to a row or column that was not drawn. One within two screens of what shows, such as the next one for
+ * an arrow key or a page for PgDn, only just comes into view, so that the sheet does not leap; null for one further away.
+ */
+function shortScroll(shown, start, end) {
+    const screen = shown.to - shown.from;
+    const distance = start < shown.from ? start - shown.from : Math.max(0, Math.min(end - shown.to, start - shown.from));
+    return Math.abs(distance) <= 2 * screen ? distance : null;
+}
+/** Scrolls to the cell on the sides given, where it was not drawn: just into view, or to its window's start if far. */
+function scrollToPoint(view, point, vertical, horizontal) {
+    const { sheet, r0, c0, frozenRows, frozenColumns } = view;
     const scroll = $('sheet-scroll');
-    if (vertical)
-        scroll.scrollTop = rowTop(view.sheet, view.r0) - rowTop(view.sheet, view.frozenRows.length + 1);
-    if (horizontal)
-        scroll.scrollLeft = columnLeft(view.sheet, view.c0) - columnLeft(view.sheet, view.frozenColumns.length + 1);
+    if (vertical) {
+        const near = shortScroll(visibleRows(sheet), rowTop(sheet, point.r), rowTop(sheet, point.r + 1));
+        scroll.scrollTop =
+            near === null ? rowTop(sheet, r0) - rowTop(sheet, frozenRows.length + 1) : scroll.scrollTop + near;
+    }
+    if (horizontal) {
+        const near = shortScroll(visibleColumns(sheet), columnLeft(sheet, point.c), columnLeft(sheet, point.c + 1));
+        scroll.scrollLeft =
+            near === null ? columnLeft(sheet, c0) - columnLeft(sheet, frozenColumns.length + 1) : scroll.scrollLeft + near;
+    }
 }
 $('sheet-scroll').addEventListener('scroll', () => {
     // A new table would drop the column's handle while it is dragged.

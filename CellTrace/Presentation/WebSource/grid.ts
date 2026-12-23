@@ -151,7 +151,7 @@ function drawCurrentGrid(sheet: ViewerSheet, point: CellPosition) {
     grid.hiddenSelection !== frame.hiddenSelection
   )
     grid = buildGrid(sheet, frame);
-  if (sheetIsLaidOut()) scrollToWindow(grid, !rowsDrawn, !columnsDrawn);
+  if (sheetIsLaidOut()) scrollToPoint(grid, point, !rowsDrawn, !columnsDrawn);
   $('grid').tabIndex = -1;
   showGridRange(frame, sheet);
   return decorateGrid(grid, point, addr, currentGridHighlight());

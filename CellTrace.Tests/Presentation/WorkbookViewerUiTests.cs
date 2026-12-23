@@ -82,6 +82,35 @@ public sealed class WorkbookViewerUiTests
     }
 
     [Test]
+    public void ArrowKeysScrollTheSheetOneCellAtATime()
+    {
+        RunViewer(async browser =>
+        {
+            // The longest scroll of one key press each way, over far more cells than are drawn at once.
+            var leaps = await EvaluateAsync<double[]>(browser, """
+                (() => {
+                    const cells = Array.from({ length: 6000 }, (_, i) => ({
+                        address: a1(1 + Math.floor(i / 60), 1 + i % 60), value: 'x', valueType: 'Text', valueState: 'input' }));
+                    loadWorkbook({ fileName: 'keys.xlsx', sheets: [{ name: 'keys', mergedRanges: [], cells }] });
+                    go(state('keys', 'A1'), { focusGrid: true });
+                    const area = document.querySelector('#sheet-scroll');
+                    return [['ArrowDown', 90], ['ArrowRight', 55], ['ArrowUp', 90], ['ArrowLeft', 55]].map(([key, times]) => {
+                        let longest = 0;
+                        for (let i = 0; i < times; i++) {
+                            const { scrollTop, scrollLeft } = area;
+                            document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+                            longest = Math.max(longest, Math.abs(area.scrollTop - scrollTop), Math.abs(area.scrollLeft - scrollLeft));
+                        }
+                        return longest;
+                    });
+                })()
+                """);
+            Assert.That(leaps, Has.Length.EqualTo(4).And.All.InRange(20, 100), "Each key press scrolls by about one cell.");
+            Assert.That(await SelectedCellAsync(browser), Is.EqualTo("keys!A1"));
+        });
+    }
+
+    [Test]
     public void OpensFormulaListAndReturnsToTheSelectedCell()
     {
         RunViewer(async browser =>
